@@ -48,6 +48,7 @@ static struct k_spinlock s_guardian_lock;
 static volatile bool s_guardian_ready;
 static volatile bool s_guardian_reboot_requested;
 static volatile uint32_t s_guardian_fault_service;
+static volatile uint32_t s_guardian_fault_code;
 static volatile uint32_t s_guardian_fault_time;
 static int64_t s_startup_feed_deadline_ms;
 
@@ -68,7 +69,8 @@ static void guardian_record_fault(void *context, sw_guardian_fault_t fault,
                                   uint32_t now_ms)
 {
     (void)context;
-    s_guardian_fault_service = (uint32_t)fault;
+    s_guardian_fault_service = sw_guardian_fault_service(&s_guardian);
+    s_guardian_fault_code = (uint32_t)fault;
     s_guardian_fault_time = now_ms;
 }
 
