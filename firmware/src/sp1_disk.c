@@ -188,7 +188,8 @@ static bool disk_commit_song(void *context, uint16_t index, uint32_t start,
 
     /* Keep the pre-commit allocator value for best-effort rollback if the
      * metadata flush fails. The catalog entry was already provisional. */
-    const sw_sp1_disk_header_t old_header = header;
+    sw_sp1_disk_header_t old_header = {0};
+    if (ok) old_header = header;
     if (ok) {
         header.next_free_block = start + total_blocks;
         ok = write_header_unlocked(d, &header);
