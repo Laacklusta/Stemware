@@ -11,7 +11,8 @@ extern "C" {
 typedef enum {
     SW_GUARDIAN_AUDIO   = 1u << 0,
     SW_GUARDIAN_STORAGE = 1u << 1,
-    SW_GUARDIAN_APP     = 1u << 2
+    SW_GUARDIAN_APP     = 1u << 2,
+    SW_GUARDIAN_CONTROLS = 1u << 3
 } sw_guardian_service_t;
 
 typedef enum {
