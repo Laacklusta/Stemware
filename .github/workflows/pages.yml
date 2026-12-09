@@ -30,7 +30,7 @@ jobs:
       - name: Compile actual C player and Guardian to WASM
         run: |
           mkdir -p web/wasm
-          emcc firmware/src/player.c guardian/src/guardian.c wasm/bridge.c \\\n            -Ifirmware/include -Iguardian/include \\\n            -std=c11 -O2 -Wall -Wextra -Werror \\\n            -s WASM=1 -s MODULARIZE=1 -s EXPORT_ES6=1 \\\n            -s ENVIRONMENT=web -s ALLOW_MEMORY_GROWTH=1 \\\n            -s EXPORTED_FUNCTIONS='[\"_sw_web_init\",\"_sw_web_command\",\"_sw_web_tick\",\"_sw_web_set_stem\",\"_sw_web_set_master\",\"_sw_web_stem_gain\",\"_sw_web_output_gain\",\"_sw_web_transport\",\"_sw_web_report\",\"_sw_web_guardian_poll\",\"_sw_web_feeds\",\"_sw_web_faults\",\"_sw_web_reboots\",\"_sw_web_fault_service\"]' \\\n            -s EXPORTED_RUNTIME_METHODS='[\"ccall\",\"cwrap\"]' \\\n            -o web/wasm/stemware-core.js
+          emcc firmware/src/player.c guardian/src/guardian.c wasm/bridge.c -Ifirmware/include -Iguardian/include -std=c11 -O2 -Wall -Wextra -Werror -s WASM=1 -s MODULARIZE=1 -s EXPORT_ES6=1 -s ENVIRONMENT=web -s ALLOW_MEMORY_GROWTH=1 -s EXPORTED_FUNCTIONS='["_sw_web_init","_sw_web_command","_sw_web_tick","_sw_web_set_stem","_sw_web_set_master","_sw_web_stem_gain","_sw_web_output_gain","_sw_web_transport","_sw_web_report","_sw_web_guardian_poll","_sw_web_feeds","_sw_web_faults","_sw_web_reboots","_sw_web_fault_service"]' -s EXPORTED_RUNTIME_METHODS='["ccall","cwrap"]' -o web/wasm/stemware-core.js
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload static site
