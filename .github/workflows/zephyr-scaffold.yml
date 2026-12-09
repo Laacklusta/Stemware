@@ -1,0 +1,84 @@
+name: Zephyr SP-1 scaffold build
+
+on:
+  push:
+    branches: [main, "feature/**"]
+    paths:
+      - "platform/zephyr/**"
+      - "firmware/**"
+      - "guardian/**"
+      - "docs/ZEPHYR-BACKEND.md"
+      - ".github/workflows/zephyr-scaffold.yml"
+  pull_request:
+    paths:
+      - "platform/zephyr/**"
+      - "firmware/**"
+      - "guardian/**"
+      - "docs/ZEPHYR-BACKEND.md"
+      - ".github/workflows/zephyr-scaffold.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  zephyr-scaffold:
+    name: Compile-only SP-1 Zephyr scaffold
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout Stemware
+        uses: actions/checkout@v4
+        with:
+          path: stemware
+          persist-credentials: false
+
+      - name: Checkout pinned Wakes board support
+        uses: actions/checkout@v4
+        with:
+          repository: Worldwave/Wakes
+          ref: 4956b79cc4465cc6a5e88346c35d03ea69e3f333
+          path: wakes-sp1
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Zephyr 4.3.1 and SDK 0.17.4
+        uses: zephyrproject-rtos/action-zephyr-setup@be8136a8bba01580485d98b7ad2d32477c36a49a # v1.0.15
+        with:
+          app-path: wakes-sp1
+          sdk-version: "0.17.4"
+          toolchains: arm-zephyr-eabi
+
+      - name: Apply Wakes' required Zephyr patches
+        shell: bash
+        run: |
+          set -euxo pipefail
+          ZEPHYR_DIR="$(west list -f '{abspath}' zephyr)"
+          git -C "$ZEPHYR_DIR" apply --check "$GITHUB_WORKSPACE/wakes-sp1/zephyr-patches/nordic-cmsis-system-core-clock.patch"
+          git -C "$ZEPHYR_DIR" apply "$GITHUB_WORKSPACE/wakes-sp1/zephyr-patches/nordic-cmsis-system-core-clock.patch"
+          git -C "$ZEPHYR_DIR" apply --check "$GITHUB_WORKSPACE/wakes-sp1/zephyr-patches/udc_nrf-fast-paths.patch"
+          git -C "$ZEPHYR_DIR" apply "$GITHUB_WORKSPACE/wakes-sp1/zephyr-patches/udc_nrf-fast-paths.patch"
+
+      - name: Run scaffold safety checks
+        run: python3 stemware/platform/zephyr/tests/check_safety.py
+
+      - name: Build SP-1 Zephyr scaffold (no flash image)
+        shell: bash
+        run: |
+          set -euxo pipefail
+          west build -p always -b stem_player stemware/platform/zephyr -- \
+            "-DBOARD_ROOT=$GITHUB_WORKSPACE/wakes-sp1"
+
+      - name: Verify no flashable BIN or HEX was generated
+        shell: bash
+        run: |
+          set -euo pipefail
+          if find build/zephyr -maxdepth 1 -type f \( -name '*.bin' -o -name '*.hex' \) | grep -q .; then
+            echo "::error::Compile-only scaffold unexpectedly produced a BIN/HEX image."
+            exit 1
+          fi
+          echo "PASS: no BIN or HEX firmware image was generated."
