@@ -12,7 +12,7 @@
 #include <string.h>
 
 #define SW_USB_RX_RING_SIZE 65536u
-#define SW_USB_READ_TIMEOUT_MS 30000u
+#define SW_USB_READ_TIMEOUT_MS 1500u
 
 RING_BUF_DECLARE(s_rx_ring, SW_USB_RX_RING_SIZE);
 
@@ -51,14 +51,10 @@ static bool cdc_read_exact(void *context, uint8_t *data, uint32_t length)
         received += ring_buf_get(&s_rx_ring, data + received, length - received);
         if (received == length) return true;
 
-        uint32_t dtr = 0u;
-        if (uart_line_ctrl_get(s_cdc, UART_LINE_CTRL_DTR, &dtr) != 0 || dtr == 0u)
-            return false;
         if (k_uptime_get() >= deadline) return false;
 
         /* Yield to the UDC/CDC worker instead of spinning and starving USB RX. */
         k_sleep(K_TICKS(1));
-        feed_wdt();
     }
     return true;
 }
@@ -122,7 +118,9 @@ void sw_marisko_usb_zephyr_poll(void)
 
     /* Match Marisko's polling contract: do not enter the blocking parser until
      * a complete fixed-size command header is already buffered. */
-    if (!connected || ring_buf_size_get(&s_rx_ring) < SW_MARISKO_USB_HEADER_SIZE)
+    /* Raw libusb Rome clients need not assert CDC DTR. Use DTR only as a
+     * disconnect hint; buffered bulk data is the command-ready signal. */
+    if (ring_buf_size_get(&s_rx_ring) < SW_MARISKO_USB_HEADER_SIZE)
         return;
 
     if (!sw_marisko_usb_handle_one(&s_server)) {
