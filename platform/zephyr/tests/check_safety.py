@@ -8,6 +8,7 @@ CONF = (ROOT / "platform/zephyr/prj.conf").read_text(encoding="utf-8")
 ADAPTER = (ROOT / "platform/zephyr/src/sp01_platform.c").read_text(encoding="utf-8")
 MAIN = (ROOT / "platform/zephyr/src/main.c").read_text(encoding="utf-8")
 BUILD = (ROOT / "platform/zephyr/CMakeLists.txt").read_text(encoding="utf-8")
+EMMC_ADAPTER = (ROOT / "platform/zephyr/src/marisko_emmc.c").read_text(encoding="utf-8")
 
 required = [
     "CONFIG_WATCHDOG=n",
@@ -26,8 +27,15 @@ assert "sw_app_init(&app, &platform" in MAIN
 assert "k_sleep(K_FOREVER)" in MAIN
 assert "firmware/src/app.c" in BUILD
 assert "guardian/src/guardian.c" in BUILD
+assert "marisko/emmc.c" in BUILD
+assert "src/marisko_emmc.c" in BUILD
+assert "src/marisko_usb_zephyr.c" in BUILD
+assert "firmware/src/sp1_disk.c" in BUILD
+assert "disk_format" not in EMMC_ADAPTER
+assert "sw_marisko_usb_zephyr_init(" not in MAIN
+assert "sw_marisko_emmc_init(" not in MAIN
 
 for forbidden in ("gpio_pin_configure", "i2c_write", "i2s_configure", "wdt_install_timeout"):
     assert forbidden not in ADAPTER, f"unverified hardware access found: {forbidden}"
 
-print("PASS: Zephyr scaffold is compile-only, fail-closed, and links the portable core.")
+print("PASS: Marisko upload adapters compile while hardware startup remains fail-closed and no flash image is generated.")
