@@ -8,7 +8,7 @@
 <section><h2>Stem upload & mixer</h2><p class="muted">Upload one audio file per stem. WAV, MP3, FLAC and other formats supported by your browser's audio decoder can be used. Each file is decoded to PCM16, then the C audio engine mixes the four tracks. Stems loop independently for testing.</p><div id="stems"></div><label>Master <input id="master" type="range" min="0" max="100" value="100"><b id="masterval">100%</b></label><p id="uploadStatus" class="muted">No stems loaded.</p></section>
 <section><h2>Guardian / watchdog simulation</h2><p>Required services: audio, storage/eMMC, app loop. C Guardian deadline is 1 second.</p><div id="services"></div><button onclick="restore()">Restore all</button><button onclick="reset()">Reset core</button><p>Watchdog feeds <b id="feeds">0</b> · Faults <b id="faults">0</b> · Reboot requests <b id="reboots">0</b></p><pre id="log">Waiting for WASM…</pre></section>
 <script type="module">
-import createStemware from './wasm/stemware-core.js?v=export-heap16-3';
+import createStemware from './wasm/stemware-core.js?v=direct-pcm-ccall-1';
 const M=await createStemware();
 const exports={
  sw_web_init:M._sw_web_init,sw_web_command:M._sw_web_command,sw_web_tick:M._sw_web_tick,
@@ -17,7 +17,7 @@ const exports={
  sw_web_transport:M._sw_web_transport,sw_web_report:M._sw_web_report,
  sw_web_guardian_poll:M._sw_web_guardian_poll,sw_web_feeds:M._sw_web_feeds,
  sw_web_faults:M._sw_web_faults,sw_web_reboots:M._sw_web_reboots,
- sw_web_upload_stem:M._sw_web_upload_stem,sw_web_alloc:M._sw_web_alloc,
+ sw_web_upload_stem:M._sw_web_upload_stem,sw_web_upload_stem_data:M._sw_web_upload_stem_data,sw_web_alloc:M._sw_web_alloc,
  sw_web_free:M._sw_web_free,sw_web_render:M._sw_web_render
 };
 const c=(n,...a)=>{const fn=exports[n];if(typeof fn!=='function')throw new Error('WASM export missing: '+n);return fn(...a)};
@@ -60,9 +60,7 @@ document.querySelectorAll('[data-file]').forEach(e=>e.onchange=async()=>{
   const channels=Array.from({length:decoded.numberOfChannels},(_,ch)=>decoded.getChannelData(ch));
   const pcm=new Int16Array(decoded.length);
   for(let n=0;n<decoded.length;n++){let sum=0;for(const ch of channels)sum+=ch[n];let x=sum/channels.length;pcm[n]=Math.max(-32768,Math.min(32767,Math.round(x<0?x*32768:x*32767)))}
-  const ptr=v('sw_web_alloc',pcm.byteLength);if(!ptr)throw new Error('WASM memory allocation failed.');
-  if(!(M.HEAP16 instanceof Int16Array))throw new Error('WASM PCM memory view unavailable; reload after the latest build.');
-  M.HEAP16.set(pcm,ptr>>1);const ok=c('sw_web_upload_stem',i,ptr,pcm.length);v('sw_web_free',ptr);
+  const ok=M.ccall('sw_web_upload_stem_data','number',['number','array','number'],[i,pcm,pcm.length]);
   if(!ok)throw new Error('C audio engine rejected this stem.');
   s[i].file=file.name;s[i].frames=pcm.length;document.querySelector('#file'+i).textContent=file.name+' · '+(pcm.length/decoded.sampleRate).toFixed(1)+'s · '+decoded.sampleRate+' Hz';
   status.textContent=names.filter((_,k)=>s[k].frames>0).length+' of 4 stems loaded. Press Play to audition.';log('Loaded '+names[i]+': '+file.name+' ('+pcm.length+' PCM frames)');
