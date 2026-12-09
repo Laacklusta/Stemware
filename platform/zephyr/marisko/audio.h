@@ -26,6 +26,9 @@ typedef enum {
  * Returns false if the I2S device isn't ready. */
 bool audio_init(void);
 
+/* Optional Guardian heartbeat from the dedicated I2S feed thread. */
+void audio_set_heartbeat_hook(void (*hook)(void));
+
 /* Select what the feed thread emits. */
 void audio_set_source(audio_source_t src);
 
