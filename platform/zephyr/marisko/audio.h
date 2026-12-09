@@ -31,6 +31,7 @@ bool audio_shutdown(uint32_t timeout_ms);
 
 /* Optional Guardian heartbeat from the dedicated I2S feed thread. */
 void audio_set_heartbeat_hook(void (*hook)(void));
+void audio_set_storage_busy(bool busy);
 
 /* Select what the feed thread emits. */
 void audio_set_source(audio_source_t src);
