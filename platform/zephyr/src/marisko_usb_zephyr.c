@@ -26,6 +26,7 @@ static sw_marisko_usb_server_t s_server;
 static bool s_started;
 static bool s_dtr_was_set;
 static int64_t s_last_command_ms;
+static void (*s_storage_heartbeat_hook)(void);
 
 static void cdc_irq(const struct device *dev, void *user_data)
 {
@@ -71,6 +72,13 @@ static bool cdc_write_all(void *context, const uint8_t *data, uint32_t length)
     for (uint32_t i = 0u; i < length; ++i)
         uart_poll_out(s_cdc, data[i]);
     return true;
+}
+
+static void cdc_storage_progress(void *context)
+{
+    (void)context;
+    if (s_storage_heartbeat_hook != NULL)
+        s_storage_heartbeat_hook();
 }
 
 static void cdc_pause_audio(void *context)
@@ -144,6 +152,7 @@ bool sw_marisko_usb_zephyr_init(void)
         .read_exact = cdc_read_exact,
         .write_all = cdc_write_all,
         .pause_audio = cdc_pause_audio,
+        .storage_progress = cdc_storage_progress,
         .song_committed = cdc_song_committed
     };
     if (!sw_marisko_usb_server_init(&s_server, &io, &storage_ops)) {
@@ -222,6 +231,11 @@ void sw_marisko_usb_zephyr_deinit(void)
  * underlying command server is Stemware's restricted Rome implementation:
  * it intentionally does not expose DISK_FORMAT, WRITE_PROBE, WRITE_STRESS,
  * raw writes, or POWER_OFF commands. */
+void usb_set_storage_heartbeat_hook(void (*hook)(void))
+{
+    s_storage_heartbeat_hook = hook;
+}
+
 bool usb_cdc_init(void)
 {
     return sw_marisko_usb_zephyr_init();
