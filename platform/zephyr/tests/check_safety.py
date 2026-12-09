@@ -38,6 +38,9 @@ assert "sw_app_init(&app, &platform" in MAIN
 assert "k_sleep(K_FOREVER)" in MAIN
 assert "guardian_start()" in MARISKO_MAIN
 assert "audio_set_heartbeat_hook(guardian_audio_heartbeat)" in MARISKO_MAIN
+assert "guardian_storage_heartbeat" in MARISKO_MAIN
+assert "sw_marisko_usb_zephyr_set_storage_heartbeat_hook(guardian_storage_heartbeat)" in MARISKO_MAIN
+assert "storage_progress" in USB_ADAPTER
 assert "sw_marisko_emmc_set_watchdog_feed_hook(guardian_watchdog_service)" in MARISKO_MAIN
 assert "firmware/src/app.c" in BUILD
 assert "guardian/src/guardian.c" in BUILD
