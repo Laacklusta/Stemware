@@ -2,6 +2,8 @@
 #include <soc.h>
 
 #include "util.h"
+#include "marisko_emmc.h"
+#include "stemware/guardian.h"
 #include "leds.h"
 #include "saadc.h"
 #include "pwm.h"
@@ -36,6 +38,75 @@ static const uint8_t vol_r46[8] = {0x7F, 0x48, 0x3C, 0x30, 0x24, 0x18, 0x0C, 0x0
  * ui_main()'s vol +/- handling to know which codec path to adjust. volatile
  * for that cross-thread visibility (same reasoning as g_settings_dirty). */
 static volatile bool s_hp_out;
+
+/* Startup gets a strictly bounded grace period to feed the bootloader-owned
+ * watchdog while the board drivers initialize. After startup, every reload
+ * is authorized by Guardian's AUDIO/STORAGE/APP deadlines. */
+static sw_guardian_t s_guardian;
+static volatile bool s_guardian_ready;
+static volatile bool s_guardian_reboot_requested;
+static volatile uint32_t s_guardian_fault_service;
+static volatile uint32_t s_guardian_fault_time;
+static int64_t s_startup_feed_deadline_ms;
+
+static void guardian_hw_feed(void *context)
+{
+    (void)context;
+    for (int ch = 0; ch < 8; ++ch)
+        NRF_WDT->RR[ch] = WDT_RR_RR_Reload;
+}
+
+static void startup_watchdog_service(void)
+{
+    if (k_uptime_get() <= s_startup_feed_deadline_ms)
+        guardian_hw_feed(NULL);
+}
+
+static void guardian_record_fault(void *context, sw_guardian_fault_t fault,
+                                  uint32_t now_ms)
+{
+    (void)context;
+    s_guardian_fault_service = (uint32_t)fault;
+    s_guardian_fault_time = now_ms;
+}
+
+static void guardian_request_reboot(void *context)
+{
+    (void)context;
+    s_guardian_reboot_requested = true;
+}
+
+static void guardian_watchdog_service(void)
+{
+    if (s_guardian_ready)
+        sw_guardian_poll(&s_guardian, k_uptime_get_32());
+}
+
+static void guardian_audio_heartbeat(void)
+{
+    if (s_guardian_ready)
+        (void)sw_guardian_report(&s_guardian, SW_GUARDIAN_AUDIO,
+                                 k_uptime_get_32());
+}
+
+static bool guardian_start(void)
+{
+    const sw_guardian_ops_t ops = {
+        .context = NULL,
+        .feed_watchdog = guardian_hw_feed,
+        .record_fault = guardian_record_fault,
+        .request_reboot = guardian_request_reboot
+    };
+    if (!sw_guardian_init(&s_guardian, &ops,
+                          SW_GUARDIAN_AUDIO | SW_GUARDIAN_STORAGE | SW_GUARDIAN_APP,
+                          1000u, k_uptime_get_32()))
+        return false;
+
+    s_guardian_ready = true;
+    audio_set_heartbeat_hook(guardian_audio_heartbeat);
+    sw_marisko_emmc_set_watchdog_feed_hook(guardian_watchdog_service);
+    return true;
+}
 
 /* On any fatal error (incl. stack-overflow fault with HW_STACK_PROTECTION):
  * light all 8 LEDs solid and feed the WDT forever, so a crash is visible. */
@@ -147,6 +218,8 @@ static void enter_system_off(void)
 	 * — that step is the power-off pop.) */
 	if (g_settings_dirty) settings_flush();
 
+	audio_pause();
+	audio_set_source(AUDIO_SRC_SILENCE);
 	codec_power_down();
 	emmc_power_down();
 	feed_wdt();
@@ -571,6 +644,9 @@ static void ui_main(void *a, void *b, void *c)
 
 int main(void)
 {
+	s_startup_feed_deadline_ms = k_uptime_get() + 4500;
+	sw_marisko_emmc_set_watchdog_feed_hook(startup_watchdog_service);
+
 	/* Drop the main thread BELOW the audio feed thread (preempt 5) so the feed
 	 * is never starved by main's button/USB/jack work. Main only needs to run
 	 * often enough for input + the watchdog; the feed yields to it whenever its
@@ -698,8 +774,6 @@ int main(void)
 		}
 	}
 
-	usb_cdc_init();
-
 	/* Boot animation: a light bounces back and forth across the 4 playback
 	 * LEDs, fading each neighbor for depth. Confirms the device is alive
 	 * before eMMC/codec bring-up even starts — useful on its own, since a
@@ -739,12 +813,12 @@ int main(void)
 	 * cold boot. */
 	for (int i = 0; i < NUM_TRK_LEDS; i++) pwm0_set_duty(i, 0);
 
-	/* eMMC init. On failure: pb_led[1] blinks N times = which init step failed
-	 * (1-9). On SUCCESS nothing lights — an idle, not-playing device is dark by
-	 * design, so "no LEDs" means healthy, not dead. (This used to claim
-	 * "pb_led[0] solid = success"; no code ever did that.) */
-	if (!emmc_init()) {
+	/* Bring up the existing SP1F disk, Marisko codec/I2S playback, and the
+	 * restricted Rome-compatible USB upload server. No format command exists;
+	 * an unsupported/unformatted disk is left unchanged and startup fails. */
+	if (!usb_cdc_init()) {
 		uint8_t step = emmc_fail_step();
+		if (step == 0u) step = 9u; /* codec/audio/USB bring-up failure */
 		for (;;) {
 			for (uint8_t i = 0; i < step; i++) {
 				set_pb_on(1);
@@ -757,49 +831,23 @@ int main(void)
 		}
 	}
 
-	feed_wdt();
-
-	/* Audio codec bring-up. Register state available over USB via CODEC_DIAG. */
-	bool codec_ok = codec_init();
-	feed_wdt();
-
-	/* Scan disk for the first valid song before starting I2S (no concurrent DMA). */
+	/* Restore saved master volume without rewriting any disk metadata. */
 	static disk_header_t s_dh;
-	static disk_song_entry_t s_se;
-	uint32_t song_block_start = 0, song_block_count = 0;
-	uint16_t first_song_idx = 0, total_songs = 0;
-	bool song_found = false;
-	bool hdr_valid = disk_read_header(&s_dh);
-	/* Restore saved master volume. settings_magic guards against reading a
-	 * vol_level of 0 from a header written before this field existed (that
-	 * padding was always zeroed by disk_format, so an old header reads
-	 * magic=0 here, not DISK_SETTINGS_MAGIC) -- fall back to the existing
-	 * night-friendly default (s_vol_level's initializer, 3) in that case. */
-	if (hdr_valid && s_dh.settings_magic == DISK_SETTINGS_MAGIC && s_dh.vol_level <= 7)
+	if (disk_read_header(&s_dh) &&
+	    s_dh.settings_magic == DISK_SETTINGS_MAGIC && s_dh.vol_level <= 7)
 		s_vol_level = s_dh.vol_level;
-	if (hdr_valid && s_dh.song_count > 0) {
-		total_songs = s_dh.song_count;
-		for (uint16_t i = 0; i < s_dh.song_count; i++) {
-			/* Skip zero-length entries too (an upload that never committed):
-			 * loading one starts the feed on the 440 Hz error tone. */
-			if (disk_read_song(i, &s_se) && s_se.name[0] != '\0' && s_se.block_count > 0) {
-				song_found       = true;
-				first_song_idx   = i;
-				song_block_start = s_se.block_start;
-				song_block_count = s_se.block_count;
-				break;
-			}
-		}
-	}
-	feed_wdt();
 
-	/* I2S bring-up + ADPCM playback. Starts paused; play button toggles. */
-	if (codec_ok && audio_init()) {
-		if (song_found) {
-			audio_set_source(AUDIO_SRC_ADPCM);
-			audio_set_playlist(total_songs, first_song_idx);
-			audio_set_levels_enabled(s_dh.version >= 2);  /* baked VU on v2 discs */
-			audio_load_song(song_block_start, song_block_count);
+	/* From this point on, watchdog reloads require all three services to make
+	 * progress. A timeout latches a fault and stops feeding; the main loop
+	 * enters the safe power-off path, or the bootloader watchdog resets us if
+	 * the main thread itself is stuck. */
+	if (!guardian_start()) {
+		for (;;) {
+			set_pb_on(1);
+			delay_ms(100);
+			all_pb_off();
+			delay_ms(100);
+			feed_wdt();
 		}
 	}
 	feed_wdt();
@@ -837,6 +885,14 @@ int main(void)
 	bool    fn_raw_prev = false;  /* physical P0.27 state, for detecting a full release */
 
 	while (1) {
+		if (s_guardian_reboot_requested)
+			enter_system_off();
+
+		const uint32_t guardian_now = k_uptime_get_32();
+		if (s_guardian_ready) {
+			(void)sw_guardian_report(&s_guardian, SW_GUARDIAN_APP, guardian_now);
+			(void)sw_guardian_report(&s_guardian, SW_GUARDIAN_STORAGE, guardian_now);
+		}
 		bool uploading = usb_upload_active();
 
 		/* Clear the gate-hold taint only on a genuine full release of the
@@ -931,6 +987,9 @@ int main(void)
 
 		usb_cdc_poll();
 
+		if (s_guardian_ready)
+			(void)sw_guardian_report(&s_guardian, SW_GUARDIAN_STORAGE,
+			                         k_uptime_get_32());
 		feed_wdt();
 		if (!uploading)
 			k_msleep(playing ? 18 : 30);   /* faster while playing → smoother VU */
