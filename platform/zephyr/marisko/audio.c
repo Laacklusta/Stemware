@@ -468,6 +468,14 @@ tone_fallback:
 
 /* ── Feed thread ─────────────────────────────────────────────────────────────── */
 
+static void audio_feed_stop(void)
+{
+    if (s_i2s != NULL)
+        (void)i2s_trigger(s_i2s, I2S_DIR_TX, I2S_TRIGGER_DROP);
+    s_running = false;
+    s_feed_stopped = true;
+}
+
 static void feed_main(void *a, void *b, void *c)
 {
 	(void)a; (void)b; (void)c;
@@ -477,9 +485,11 @@ static void feed_main(void *a, void *b, void *c)
 	 * and graceful if a write can't be queued. */
 	int primed = 0;
 	for (int i = 0; i < (int)NUM_BLOCKS - 1; i++) {
+		if (s_shutdown_requested) { audio_feed_stop(); return; }
 		void *blk;
 		if (k_mem_slab_alloc(&s_tx_slab, &blk, K_FOREVER) != 0) break;
 		fill_block((int32_t *)blk);
+		if (s_shutdown_requested) { k_mem_slab_free(&s_tx_slab, blk); audio_feed_stop(); return; }
 		if (i2s_write(s_i2s, blk, BLOCK_BYTES) != 0) {
 			k_mem_slab_free(&s_tx_slab, blk);
 			break;
@@ -487,18 +497,20 @@ static void feed_main(void *a, void *b, void *c)
 		primed++;
 		audio_heartbeat();
 	}
-	if (primed == 0) return;
+	if (s_shutdown_requested || primed == 0) { audio_feed_stop(); return; }
 
-	if (i2s_trigger(s_i2s, I2S_DIR_TX, I2S_TRIGGER_START) != 0) return;
+	if (i2s_trigger(s_i2s, I2S_DIR_TX, I2S_TRIGGER_START) != 0) { audio_feed_stop(); return; }
 	s_running = true;
 
 	while (1) {
+		if (s_shutdown_requested) { audio_feed_stop(); return; }
 		void *blk;
 
 		/* Alloc-timeout = TX underrun (eMMC stall drained the queue) or i2s
 		 * error state. Recover and keep going — NEVER exit the thread, or audio
 		 * dies for good and play can't restart it. */
 		if (k_mem_slab_alloc(&s_tx_slab, &blk, K_MSEC(I2S_TIMEOUT_MS)) != 0) {
+			if (s_shutdown_requested) { audio_feed_stop(); return; }
 			s_recoveries++;
 			i2s_trigger(s_i2s, I2S_DIR_TX, I2S_TRIGGER_DROP);
 			/* DROP returns all queued buffers to the slab. Re-prime the FULL
@@ -506,6 +518,7 @@ static void feed_main(void *a, void *b, void *c)
 			 * before the next ~20 ms eMMC prefetch read completes and underruns
 			 * again, cascading. Full runway lets a transient underrun self-heal. */
 			for (int i = 0; i < (int)NUM_BLOCKS - 1; i++) {
+				if (s_shutdown_requested) { audio_feed_stop(); return; }
 				/* Bounded, NOT K_FOREVER: this assumed DROP always returns every
 				 * queued buffer to the slab. If DROP fails (i2s in an error
 				 * state) nothing is freed, and a K_FOREVER alloc parks the feed
@@ -542,6 +555,8 @@ static void feed_main(void *a, void *b, void *c)
 
 bool audio_init(void)
 {
+	s_shutdown_requested = false;
+	s_feed_stopped = false;
 	codec_note_audio(0, 1);
 	s_i2s = DEVICE_DT_GET(DT_NODELABEL(i2s0));
 	if (!device_is_ready(s_i2s)) { codec_note_audio(0, 2); return false; }
@@ -582,6 +597,17 @@ bool audio_init(void)
 	codec_note_audio_running(s_running);
 	codec_note_audio(0, 4);
 	return true;
+}
+
+bool audio_shutdown(uint32_t timeout_ms)
+{
+    audio_pause();
+    if (s_i2s == NULL || s_feed_stopped) return true;
+    s_shutdown_requested = true;
+    const int64_t deadline = k_uptime_get() + timeout_ms;
+    while (!s_feed_stopped && k_uptime_get() < deadline)
+        k_sleep(K_MSEC(1));
+    return s_feed_stopped;
 }
 
 void audio_set_source(audio_source_t src)
