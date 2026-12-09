@@ -118,7 +118,7 @@ bool sw_marisko_usb_zephyr_init(void)
         for (uint16_t i = 0u; i < disk_header.song_count; ++i) {
             sw_sp1_disk_song_t song;
             if (sw_sp1_disk_read_song(&s_storage.disk, i, &song) &&
-                song.name[0] != '\\0' && song.block_count != 0u) {
+                song.name[0] != '\0' && song.block_count != 0u) {
                 audio_set_source(AUDIO_SRC_ADPCM);
                 audio_set_playlist(disk_header.song_count, i);
                 audio_load_song(song.block_start, song.block_count);
