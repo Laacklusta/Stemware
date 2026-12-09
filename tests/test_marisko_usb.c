@@ -20,6 +20,8 @@ typedef struct {
     uint32_t aborts;
     uint32_t committed;
     uint32_t catalog_reads;
+    uint32_t pause_calls;
+    uint32_t song_commit_calls;
 } fixture_t;
 
 static bool read_exact(void *ctx, uint8_t *data, uint32_t length)
@@ -37,6 +39,16 @@ static bool write_all(void *ctx,const uint8_t *data,uint32_t length)
     memcpy(f->output+f->output_length,data,length);
     f->output_length+=length;
     return true;
+}
+static void pause_audio(void *ctx)
+{
+    fixture_t *f=ctx;f->pause_calls++;
+}
+static void song_committed(void *ctx,uint16_t idx,uint32_t start,uint32_t blocks)
+{
+    fixture_t *f=ctx;
+    assert(idx==f->song_index&&start==f->next_block&&blocks==2u);
+    f->song_commit_calls++;
 }
 static bool begin_song(void *ctx,const uint8_t name[24],uint32_t audio,
                        uint32_t levels,uint16_t *idx,uint32_t *start)
@@ -108,7 +120,7 @@ int main(void)
       .multi_end=multi_end,.read_block=read_block,.commit_song=commit_song,
       .abort_song=abort_song,.read_disk_info=read_disk_info,
       .read_catalog_block=read_catalog_block};
-    sw_marisko_usb_io_t io={.context=&f,.read_exact=read_exact,.write_all=write_all};
+    sw_marisko_usb_io_t io={.context=&f,.read_exact=read_exact,.write_all=write_all,\n      .pause_audio=pause_audio,.song_committed=song_committed};
     sw_marisko_usb_server_t server;
     assert(sw_marisko_usb_server_init(&server,&io,&storage));
 
@@ -147,7 +159,7 @@ int main(void)
     assert(f.output[4623]==3u&&f.output[4624]==0u);
     expect_ok(&f,4625u); /* one batch ACK */
     expect_ok(&f,4630u); /* SONG_COMMIT */
-    assert(f.committed==1u&&f.next_block==11u);
+    assert(f.committed==1u&&f.next_block==11u);\n    assert(f.pause_calls==1u&&f.song_commit_calls==1u);
     assert(memcmp(f.disk[9],payload,512)==0);
     assert(memcmp(f.disk[10],payload+512,512)==0);
 
@@ -159,7 +171,7 @@ int main(void)
     command(&g,SW_MARISKO_CMD_SONG_MULTIBLOCK,multi_header,2u);
     assert(sw_marisko_usb_handle_one(&server));
     assert(!sw_marisko_usb_handle_one(&server));
-    assert(g.aborts==1u);
+    assert(g.aborts==1u&&g.pause_calls==1u&&g.song_commit_calls==0u);
 
     /* Rome's read-only inspection commands return the raw 512-byte header and
      * all eight catalog blocks (4096 bytes) without touching storage. */
