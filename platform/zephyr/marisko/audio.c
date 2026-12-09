@@ -659,8 +659,9 @@ void audio_skip(int dir) { if (atomic_get(&s_storage_busy) == 0) s_skip_req = (d
 
 void audio_set_storage_busy(bool busy)
 {
+    const bool was_busy = atomic_get(&s_storage_busy) != 0;
     atomic_set(&s_storage_busy, busy ? 1 : 0);
-    if (busy) {
+    if (busy && !was_busy) {
         audio_pause();
         audio_loop_stop();
         s_skip_req = 0;
