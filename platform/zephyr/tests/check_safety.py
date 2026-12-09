@@ -45,6 +45,8 @@ assert "sw_app_init(&app, &platform" in MAIN
 assert "k_sleep(K_FOREVER)" in MAIN
 assert "guardian_start()" in MARISKO_MAIN
 assert "SW_GUARDIAN_CONTROLS" in MARISKO_MAIN
+assert "2000u, k_uptime_get_32()" in MARISKO_MAIN
+assert "k_uptime_get() + 12000" in MARISKO_MAIN
 assert "guardian_report_service(SW_GUARDIAN_CONTROLS)" in MARISKO_MAIN
 assert "audio_shutdown(1000u)" in MARISKO_MAIN
 assert "audio_shutdown(1000u)" in MARISKO_MAIN
