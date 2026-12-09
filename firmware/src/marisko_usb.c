@@ -207,3 +207,19 @@ void sw_marisko_usb_disconnect(sw_marisko_usb_server_t *s)
     if (sw_marisko_upload_state(&s->upload) == SW_MARISKO_UPLOAD_ACTIVE)
         sw_marisko_upload_abort(&s->upload);
 }
+
+bool sw_marisko_usb_upload_active(const sw_marisko_usb_server_t *s)
+{
+    return s != NULL &&
+           sw_marisko_upload_state(&s->upload) == SW_MARISKO_UPLOAD_ACTIVE;
+}
+
+uint32_t sw_marisko_usb_upload_progress_permille(const sw_marisko_usb_server_t *s)
+{
+    if (s == NULL || s->upload.total_blocks == 0u ||
+        sw_marisko_upload_state(&s->upload) != SW_MARISKO_UPLOAD_ACTIVE)
+        return 0u;
+    const uint64_t progress =
+        (uint64_t)s->upload.blocks_written * 1000u / s->upload.total_blocks;
+    return (uint32_t)(progress > 1000u ? 1000u : progress);
+}
