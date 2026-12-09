@@ -690,7 +690,7 @@ static void ui_main(void *a, void *b, void *c)
 
 int main(void)
 {
-	s_startup_feed_deadline_ms = k_uptime_get() + 4500;
+	s_startup_feed_deadline_ms = k_uptime_get() + 12000;
 	sw_marisko_emmc_set_watchdog_feed_hook(startup_watchdog_service);
 
 	/* Drop the main thread BELOW the audio feed thread (preempt 5) so the feed
