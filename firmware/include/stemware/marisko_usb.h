@@ -12,7 +12,10 @@ extern "C" {
 
 #define SW_MARISKO_USB_STATUS_OK  0x00u
 #define SW_MARISKO_USB_STATUS_ERR 0xFFu
-#define SW_MARISKO_USB_CMD_PING   0x01u
+#define SW_MARISKO_USB_CMD_PING       0x01u
+#define SW_MARISKO_USB_CMD_DISK_INFO  0x02u
+#define SW_MARISKO_USB_CMD_CATALOG_READ 0x08u
+#define SW_MARISKO_USB_CATALOG_BYTES  (8u * SW_MARISKO_BLOCK_SIZE)
 #define SW_MARISKO_USB_HEADER_SIZE 5u
 
 /* read_exact must be bounded, yield while waiting for USB and service the
