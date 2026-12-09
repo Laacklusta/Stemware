@@ -7,6 +7,9 @@ project(stemware_sp1_zephyr_scaffold C)
 target_sources(app PRIVATE
   src/main.c
   src/sp01_platform.c
+  src/marisko_storage.c
+  marisko/emmc.c
+  marisko/disk.c
   ../../firmware/src/app.c
   ../../firmware/src/player.c
   ../../firmware/src/audio.c
@@ -23,4 +26,5 @@ target_include_directories(app PRIVATE
   ../../guardian/include
   ../sp01/include
   src
+  marisko
 )
