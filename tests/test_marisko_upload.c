@@ -212,6 +212,7 @@ int main(void)
      * Address arithmetic and recovery must remain exact beyond 16-bit offsets. */
     store.origin = 57888u;
     store.next_block = 57888u;
+    store.commit_ok = true;
     store.fail_once_before_persist = true;
     assert(sw_marisko_upload_begin(&upload,&ops,name,2u,0u));
     assert(upload.start_block == 57888u);
