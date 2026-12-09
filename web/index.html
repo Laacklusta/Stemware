@@ -28,7 +28,7 @@ let t=performance.now(),stalled=[false,false,false],events=[],audioCtx=null,proc
 const now=()=>Math.floor(performance.now()-t),q=x=>Math.round(x*32767/100);
  const heap16=()=>{const buffer=M.wasmMemory?.buffer??M.HEAP16?.buffer;if(!buffer)throw new Error('WASM linear memory is not exposed by this build.');return new Int16Array(buffer)};
 function log(x){events.unshift(now()+' ms · '+x);events=events.slice(0,12);document.querySelector('#log').textContent=events.join('\n')}
-function init(){v('sw_web_init',300,1000,now());services.forEach(b=>v('sw_web_report',b,now()));log('C firmware core initialized')}
+function init(){v('sw_web_init',300,1000,now());names.forEach((_,i)=>apply(i));v('sw_web_set_master',q(50));services.forEach(b=>v('sw_web_report',b,now()));log('C firmware core initialized · safe mixer levels applied')}
 async function ensureAudio(){
  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error('Web Audio is not supported in this browser.');
  if(!audioCtx)audioCtx=new AC();
