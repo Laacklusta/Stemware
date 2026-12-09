@@ -29,26 +29,8 @@ bool disk_write_header(const disk_header_t *hdr)
     return emmc_write_block(DISK_HEADER_BLOCK, (const uint8_t *)hdr);
 }
 
-bool disk_format(void)
-{
-    static disk_header_t hdr;
-    memset(&hdr, 0, sizeof(hdr));
-    hdr.magic            = DISK_MAGIC;
-    hdr.version          = DISK_VERSION;
-    hdr.song_count       = 0;
-    hdr.next_free_block  = DISK_DATA_START_BLOCK;
-    if (!disk_write_header(&hdr)) return false;
-
-    emmc_bus_lock();
-    memset(s_cat_buf, 0, sizeof(s_cat_buf));
-    bool ok = true;
-    for (uint8_t b = 0; b < DISK_CATALOG_BLOCKS; b++) {
-        if (!emmc_write_block(DISK_CATALOG_START + b, s_cat_buf)) { ok = false; break; }
-    }
-    emmc_bus_unlock();
-    return ok;
-}
-
+/* Stemware intentionally omits disk_format(): this firmware must never
+ * initialize, erase, or zero the user's eMMC catalog. */
 static uint32_t cat_block(uint16_t idx)
 {
     return DISK_CATALOG_START + idx / DISK_SONGS_PER_BLOCK;
