@@ -33,10 +33,9 @@ uint32_t sw_audio_render(sw_audio_t *a, const uint16_t gains[SW_AUDIO_STEM_COUNT
         for (uint8_t s = 0u; s < SW_AUDIO_STEM_COUNT; ++s) {
             if (a->samples[s] == NULL || a->frame_count[s] == 0u || gains[s] == 0u) continue;
             uint32_t pos = a->cursor[s];
+            if (pos >= a->frame_count[s]) continue;
             mixed += ((int32_t)a->samples[s][pos] * (int32_t)gains[s]) / 32767;
-            pos++;
-            if (pos >= a->frame_count[s]) pos = 0u;
-            a->cursor[s] = pos;
+            a->cursor[s] = pos + 1u;
         }
         if (mixed > INT16_MAX) mixed = INT16_MAX;
         if (mixed < INT16_MIN) mixed = INT16_MIN;
