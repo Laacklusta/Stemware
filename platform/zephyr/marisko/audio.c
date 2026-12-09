@@ -561,6 +561,8 @@ bool audio_init(void)
 {
 	s_shutdown_requested = false;
 	s_feed_stopped = false;
+	atomic_set(&s_storage_busy, 0);
+	atomic_set(&s_skip_req, 0);
 	codec_note_audio(0, 1);
 	s_i2s = DEVICE_DT_GET(DT_NODELABEL(i2s0));
 	if (!device_is_ready(s_i2s)) { codec_note_audio(0, 2); return false; }
