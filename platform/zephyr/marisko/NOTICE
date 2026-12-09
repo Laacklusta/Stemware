@@ -9,6 +9,7 @@ https://github.com/jackiscool123123121/marisko (MIT License):
 - leds.c / leds.h
 - pwm.c / pwm.h
 - saadc.c / saadc.h
+- usb.h (API contract only; the original USB command implementation is not included)
 - battery.c / battery.h
 - util.h
 
