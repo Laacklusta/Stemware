@@ -58,6 +58,10 @@ typedef struct {
     bool (*commit_song)(void *context, uint16_t song_index, uint32_t start_block,
                         uint32_t audio_blocks, uint32_t total_blocks);
     void (*abort_song)(void *context, uint16_t song_index);
+    /* Optional read-only Rome inspection commands. */
+    bool (*read_disk_info)(void *context, uint8_t data[SW_MARISKO_BLOCK_SIZE]);
+    bool (*read_catalog_block)(void *context, uint8_t index,
+                               uint8_t data[SW_MARISKO_BLOCK_SIZE]);
 } sw_marisko_upload_ops_t;
 
 typedef bool (*sw_marisko_upload_read_fn)(void *context,
