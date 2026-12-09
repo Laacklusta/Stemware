@@ -56,10 +56,13 @@ readback verification, exact-address retries, incomplete-upload rejection,
 and abort-on-failure. The host regression test uses a fake eMMC and simulates
 both false-negative and genuine write rejection cases.
 
-The protocol server is transport-agnostic and covered by a byte-stream host test,
-but it is not yet connected to the Zephyr USB CDC driver or a physical SP-1 eMMC
-driver. The current Zephyr hardware backend remains fail-closed. No disk format, partition, EXT_CSD setting, or flash
-operation is performed by these host tests.
+The protocol server is covered by a byte-stream host test and now has a Zephyr
+CDC ACM transport adapter in `platform/zephyr/src/marisko_usb_zephyr.c`. The
+storage callbacks are connected through `platform/zephyr/src/marisko_emmc.c`
+to Marisko's MIT-licensed low-level eMMC driver. Both are compiled into the
+Zephyr target, but `main.c` deliberately does not initialize them yet: the
+overall hardware backend remains fail-closed pending watchdog, audio-quiesce,
+and physical recovery validation. No hardware writes are performed by CI.
 
 ## SP1F v3 metadata
 
@@ -76,7 +79,10 @@ The allocator validates the existing magic/version, song count, data start,
 and device capacity. It does not expose a format operation and refuses to
 allocate when the header is absent or invalid. A new song gets a provisional
 catalog entry; abort clears that entry without advancing `next_free_block`.
-Commit flushes the data extent before advancing the header allocator.
+Commit flushes the data extent before advancing the header allocator, then
+flushes the metadata update. If that metadata flush fails, it attempts to
+restore the old allocator value before the upload layer removes the provisional
+catalog entry.
 
 The host test uses a fake block device. It verifies that uploads preserve the
 v3 metadata rules, reuse deleted catalog holes, and refuse to format or
