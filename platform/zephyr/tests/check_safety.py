@@ -19,6 +19,9 @@ DISK_C = (ROOT / "platform/zephyr/marisko/disk.c").read_text(encoding="utf-8")
 DISK_H = (ROOT / "platform/zephyr/marisko/disk.h").read_text(encoding="utf-8")
 
 required = [
+    'CONFIG_KERNEL_BIN_NAME="stemware"',
+    "CONFIG_USE_DT_CODE_PARTITION=y",
+    "CONFIG_FLASH_LOAD_OFFSET=0x20000",
     "CONFIG_WATCHDOG=n",
     "CONFIG_BUILD_OUTPUT_BIN=n",
     "CONFIG_BUILD_OUTPUT_HEX=n",
