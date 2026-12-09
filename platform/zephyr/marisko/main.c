@@ -119,7 +119,7 @@ static bool guardian_start(void)
     };
     if (!sw_guardian_init(&s_guardian, &ops,
                           SW_GUARDIAN_AUDIO | SW_GUARDIAN_STORAGE | SW_GUARDIAN_APP,
-                          1000u, k_uptime_get_32()))
+                          2000u, k_uptime_get_32()))
         return false;
 
     s_guardian_ready = true;
