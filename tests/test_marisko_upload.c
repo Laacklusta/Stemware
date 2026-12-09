@@ -132,6 +132,14 @@ int main(void)
         for (uint32_t i=0;i<512u;i++)
             blocks[b][i]=(uint8_t)(b*31u+i);
 
+    /* A successful reservation followed by an invalid wrapped extent must
+     * abort the provisional catalog entry rather than leak it. */
+    store.next_block = UINT32_MAX - 1u;
+    assert(!sw_marisko_upload_begin(&upload,&ops,name,2u,0u));
+    assert(sw_marisko_upload_error(&upload)==SW_MARISKO_UPLOAD_ERROR_RANGE);
+    assert(store.aborts==1u);
+    store.next_block = 9u;
+
     /* Audio blocks + level blocks share one contiguous eMMC extent. */
     assert(sw_marisko_upload_begin(&upload,&ops,name,3u,1u));
     assert(upload.start_block==9u && upload.total_blocks==4u);
@@ -171,7 +179,7 @@ int main(void)
     assert(sw_marisko_upload_begin(&upload,&ops,name,2u,0u));
     assert(!sw_marisko_upload_commit(&upload));
     assert(sw_marisko_upload_error(&upload)==SW_MARISKO_UPLOAD_ERROR_INCOMPLETE);
-    assert(store.aborts==1u);
+    assert(store.aborts==2u);
 
     /* Single-block CMD24 path remains available outside a CMD25 session. */
     assert(sw_marisko_upload_begin(&upload,&ops,name,1u,0u));
@@ -184,6 +192,6 @@ int main(void)
     assert(sw_marisko_upload_single_block(&upload,blocks[0]));
     assert(!sw_marisko_upload_commit(&upload));
     assert(sw_marisko_upload_error(&upload)==SW_MARISKO_UPLOAD_ERROR_COMMIT);
-    assert(store.aborts==2u);
+    assert(store.aborts==3u);
     return 0;
 }
