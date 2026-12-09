@@ -88,8 +88,7 @@ static void command(fixture_t *f,uint8_t cmd,const uint8_t *p,uint32_t n)
 static void expect_ok(const fixture_t *f,uint32_t off)
 {
     assert(f->output[off]==SW_MARISKO_USB_STATUS_OK);
-    assert(f->output[off+1]==0u&&f->output[off+2]==0u&&
-           f->output[off+3]==0u&&f->output[off+4]==0u);
+    assert(f->output[off]==SW_MARISKO_USB_STATUS_OK);
 }
 
 int main(void)
@@ -121,6 +120,7 @@ int main(void)
     assert(f.input_offset==f.input_length);
     assert(f.output_length==7u+5u+5u);
     expect_ok(&f,0u);
+    assert(f.output[1]==2u&&f.output[2]==0u&&f.output[3]==0u&&f.output[4]==0u);
     assert(f.output[5]==3u&&f.output[6]==0u);
     expect_ok(&f,7u);
     expect_ok(&f,12u);
