@@ -11,6 +11,11 @@ target_sources(app PRIVATE
   src/marisko_usb_zephyr.c
   marisko/emmc.c
   marisko/disk.c
+  marisko/codec.c
+  marisko/audio.c
+  marisko/leds.c
+  marisko/pwm.c
+  marisko/disk.c
   marisko/audio.c
   marisko/codec.c
   marisko/leds.c
