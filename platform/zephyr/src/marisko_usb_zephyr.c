@@ -93,7 +93,10 @@ static void update_upload_ui_state(void)
 static void cdc_storage_progress(void *context)
 {
     (void)context;
-    update_upload_ui_state();
+    /* Keep the UI suppressed through the post-commit audio_load_song callback;
+     * the command poll refreshes atomics after the whole command completes. */
+    if (sw_marisko_usb_upload_active(&s_server))
+        update_upload_ui_state();
     if (s_storage_heartbeat_hook != NULL)
         s_storage_heartbeat_hook();
 }
@@ -101,6 +104,10 @@ static void cdc_storage_progress(void *context)
 static void cdc_pause_audio(void *context)
 {
     (void)context;
+    /* Publish upload state before pausing so the higher-priority UI thread
+     * cannot restart playback during catalog reservation. */
+    atomic_set(&s_upload_active, 1);
+    atomic_set(&s_upload_progress, 0);
     audio_pause();
 }
 
