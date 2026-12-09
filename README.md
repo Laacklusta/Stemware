@@ -4,7 +4,7 @@ Independent firmware recreation for the Teenage Engineering / Kanye West Stem Pl
 
 Stemware aims to reproduce the original player experience while incorporating carefully researched reliability and transfer improvements. Marisko is a reference implementation and research source, not the firmware base.
 
-> Status: portable firmware core in development; no flashable SP-01 image. The application lifecycle, four-stem transport/mixer policy, Guardian supervision, Bluetooth output policy, checksummed transfer staging, and a Marisko-compatible CMD25 song-upload/recovery core exist as host-portable C. A compile-only Zephyr integration scaffold now links the portable core against the public Wakes SP-1 board definition. SP-1 hardware drivers, audio decoding and original DSP effects, persistent storage, controls, and the CYW20706 A2DP-source radio application are not yet implemented or hardware-verified. Do not flash experimental builds.
+> Status: portable firmware core in development; no flashable SP-01 image. The application lifecycle, four-stem transport/mixer policy, Guardian supervision, Bluetooth output policy, checksummed transfer staging, a Rome-compatible USB song-command server, Marisko-style CMD25 upload/recovery, and an SP1F v3 catalog/allocation layer exist as host-portable C. A compile-only Zephyr integration scaffold now links the portable core against the public Wakes SP-1 board definition. SP-1 hardware drivers, audio decoding and original DSP effects, persistent storage, controls, and the CYW20706 A2DP-source radio application are not yet implemented or hardware-verified. Do not flash experimental builds.
 
 ## Current core
 
@@ -14,7 +14,9 @@ Stemware aims to reproduce the original player experience while incorporating ca
 - Frame-synchronous PCM mixing: all loaded stems advance together, including muted/solo-excluded stems.
 - Per-stem Q15 gain, mute and solo controls plus master gain.
 - Bluetooth headphone-output policy state machine (A2DP source driver still required).
-- Marisko/Rome-compatible song-upload state machine: SONG_BEGIN, single-block CMD24 path, CMD25 multi-block batches, readback verification after ambiguous write rejection, exact-address retries, and commit/abort checks. The live USB CDC dispatcher and physical eMMC adapter are not connected yet.
+- Marisko/Rome-compatible song-upload state machine: SONG_BEGIN, single-block CMD24 path, CMD25 multi-block batches, readback verification after ambiguous write rejection, exact-address retries, and commit/abort checks.
+- Rome-compatible 5-byte USB command framing for PING and song upload commands, streaming data through a fixed 512-byte buffer.
+- SP1F v3 header/catalog allocation logic with capacity checks, provisional song entries, deleted-slot reuse, audio/level extents and commit/abort handling. The physical USB CDC transport and eMMC driver are not connected yet.
 - Separate ordered, checksummed upload staging with per-chunk and whole-payload CRC-32.
 - Configurable pause/resume amplitude envelope. This is only a transport/mixer primitive; it is not yet the original tape-stop pitch effect.
 - SP-1 hardware contract capturing documented nRF52840, flash window, I2S pin mapping and audio format.
@@ -26,7 +28,7 @@ Stemware aims to reproduce the original player experience while incorporating ca
 | firmware/audio | Audio decoding, synchronized four-stem DSP, tape effects and I2S DMA |
 | firmware/bluetooth | CYBT-353027-02 A2DP-source control and Bluetooth audio routing |
 | firmware/controls | Original buttons, gestures and LEDs |
-| firmware/storage | eMMC, library metadata and safe writes |
+| firmware/storage | SP1F v3 metadata and allocation (host-tested); physical eMMC driver still pending |
 | firmware/marisko_upload | Marisko-compatible song upload state machine and CMD25 recovery |
 | firmware/usb | Host connection and high-throughput transfers |
 | guardian | Watchdog policy, fault identification and reset request |
