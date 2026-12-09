@@ -4,6 +4,11 @@
 #include <soc.h>
 #include <stdint.h>
 
+/* Stemware integration hook. The Marisko driver must never reload the
+ * bootloader-owned watchdog directly; Guardian/platform code may install an
+ * authorized callback after its health policy is initialized. */
+void sw_marisko_emmc_watchdog_feed(void);
+
 /* Standard GPIO output config: push-pull, input connected */
 #define GPIO_OUT_CNF \
 	((GPIO_PIN_CNF_DIR_Output    << GPIO_PIN_CNF_DIR_Pos)   | \
@@ -12,8 +17,7 @@
 
 static inline void feed_wdt(void)
 {
-	for (int ch = 0; ch < 8; ch++)
-		NRF_WDT->RR[ch] = WDT_RR_RR_Reload;
+	sw_marisko_emmc_watchdog_feed();
 }
 
 /* ~1 ms per count at 64 MHz (12000 NOPs). Not precise — use only for init delays. */
