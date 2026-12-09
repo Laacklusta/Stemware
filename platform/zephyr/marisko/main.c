@@ -118,7 +118,8 @@ static bool guardian_start(void)
         .request_reboot = guardian_request_reboot
     };
     if (!sw_guardian_init(&s_guardian, &ops,
-                          SW_GUARDIAN_AUDIO | SW_GUARDIAN_STORAGE | SW_GUARDIAN_APP,
+                          SW_GUARDIAN_AUDIO | SW_GUARDIAN_STORAGE | SW_GUARDIAN_APP |
+                          SW_GUARDIAN_CONTROLS,
                           2000u, k_uptime_get_32()))
         return false;
 
@@ -433,6 +434,7 @@ static void ui_main(void *a, void *b, void *c)
 	uint8_t trk_stable   = 0;
 
 	while (1) {
+		guardian_report_service(SW_GUARDIAN_CONTROLS);
 		/* Faders → per-stem mix gain. Sample ONE fader per tick (round-robin):
 		 * each fader updates every 4 ticks ≈ 32 ms, still real-time. Hold the
 		 * previous gain on a failed read (no stutter). With oversampling bypassed
