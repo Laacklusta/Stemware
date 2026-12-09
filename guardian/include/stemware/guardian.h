@@ -8,8 +8,6 @@
 extern "C" {
 #endif
 
-/* Service bits are one-hot values. Reserve bit 0 for the audio engine,
- * bit 1 for storage, and bit 2 for the application/control loop. */
 typedef enum {
     SW_GUARDIAN_AUDIO   = 1u << 0,
     SW_GUARDIAN_STORAGE = 1u << 1,
@@ -33,27 +31,29 @@ typedef struct {
     uint32_t required_services;
     uint32_t timeout_ms;
     uint32_t last_progress_ms[32];
+    uint32_t fault_service_bit;
+    uint32_t fault_time_ms;
     bool fault_latched;
     bool initialized;
 } sw_guardian_t;
 
-/* Initialize with a required-service mask and a nonzero timeout.
- * Startup grace is provided by setting each required service's initial
- * progress time to now_ms. Hardware watchdog setup is platform-owned. */
 bool sw_guardian_init(sw_guardian_t *guardian,
                       const sw_guardian_ops_t *ops,
                       uint32_t required_services,
                       uint32_t timeout_ms,
                       uint32_t now_ms);
 
-/* Call only when the named service has completed meaningful work. */
+/* Report only after meaningful, bounded work has completed. */
 bool sw_guardian_report(sw_guardian_t *guardian,
                         uint32_t service_bit,
                         uint32_t now_ms);
 
-/* Call from the supervisor loop. It feeds the hardware watchdog only if
- * every required service has reported within timeout_ms. */
+/* Feeds hardware watchdog only while every required service is in deadline. */
 void sw_guardian_poll(sw_guardian_t *guardian, uint32_t now_ms);
+
+/* Diagnostics: zero means no service timeout has been latched. */
+uint32_t sw_guardian_fault_service(const sw_guardian_t *guardian);
+uint32_t sw_guardian_fault_time(const sw_guardian_t *guardian);
 
 #ifdef __cplusplus
 }
