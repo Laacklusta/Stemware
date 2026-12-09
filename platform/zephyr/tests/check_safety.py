@@ -8,6 +8,9 @@ CONF = (ROOT / "platform/zephyr/prj.conf").read_text(encoding="utf-8")
 ADAPTER = (ROOT / "platform/zephyr/src/sp01_platform.c").read_text(encoding="utf-8")
 MAIN = (ROOT / "platform/zephyr/src/main.c").read_text(encoding="utf-8")
 BUILD = (ROOT / "platform/zephyr/CMakeLists.txt").read_text(encoding="utf-8")
+KCONFIG = (ROOT / "platform/zephyr/Kconfig").read_text(encoding="utf-8")
+PREFLIGHT = (ROOT / "platform/zephyr/prj_hardware_preflight.conf").read_text(encoding="utf-8")
+MARISKO_MAIN = (ROOT / "platform/zephyr/marisko/main.c").read_text(encoding="utf-8")
 EMMC_ADAPTER = (ROOT / "platform/zephyr/src/marisko_emmc.c").read_text(encoding="utf-8")
 EMMC_UTIL = (ROOT / "platform/zephyr/marisko/util.h").read_text(encoding="utf-8")
 USB_ADAPTER = (ROOT / "platform/zephyr/src/marisko_usb_zephyr.c").read_text(encoding="utf-8")
@@ -21,12 +24,21 @@ required = [
 for setting in required:
     assert setting in CONF, f"missing compile-only safety setting: {setting}"
 
-assert "Stemware SP-1 hardware activation is not implemented" in ADAPTER
+assert "default n" in KCONFIG
+assert "CONFIG_STEMWARE_ENABLE_SP1_HARDWARE=y" not in CONF
+assert "CONFIG_STEMWARE_ENABLE_SP1_HARDWARE=y" in PREFLIGHT
+assert "CONFIG_BUILD_OUTPUT_BIN=n" in PREFLIGHT
+assert "CONFIG_BUILD_OUTPUT_HEX=n" in PREFLIGHT
+assert "#include \"../marisko/main.c\"" in MAIN
+assert "sw_app_init(&app, &platform" in MAIN
 assert ".controls_init = hardware_not_ready" in ADAPTER
 assert ".audio_init = hardware_not_ready" in ADAPTER
 assert ".storage_init = hardware_not_ready" in ADAPTER
 assert "sw_app_init(&app, &platform" in MAIN
 assert "k_sleep(K_FOREVER)" in MAIN
+assert "guardian_start()" in MARISKO_MAIN
+assert "audio_set_heartbeat_hook(guardian_audio_heartbeat)" in MARISKO_MAIN
+assert "sw_marisko_emmc_set_watchdog_feed_hook(guardian_watchdog_service)" in MARISKO_MAIN
 assert "firmware/src/app.c" in BUILD
 assert "guardian/src/guardian.c" in BUILD
 assert "marisko/emmc.c" in BUILD
@@ -35,6 +47,9 @@ assert "marisko/codec.c" in BUILD
 assert "marisko/audio.c" in BUILD
 assert "marisko/leds.c" in BUILD
 assert "marisko/pwm.c" in BUILD
+assert "marisko/saadc.c" in BUILD
+assert "marisko/battery.c" in BUILD
+assert "src/marisko_main_reference.c" in BUILD
 assert "src/marisko_emmc.c" in BUILD
 assert "src/marisko_usb_zephyr.c" in BUILD
 assert "firmware/src/sp1_disk.c" in BUILD
@@ -49,4 +64,4 @@ assert "SW_USB_UPLOAD_IDLE_TIMEOUT_MS" in USB_ADAPTER, "raw libusb disconnects n
 for forbidden in ("gpio_pin_configure", "i2c_write", "i2s_configure", "wdt_install_timeout"):
     assert forbidden not in ADAPTER, f"unverified hardware access found: {forbidden}"
 
-print("PASS: Marisko upload adapters compile while hardware startup remains fail-closed and no flash image is generated.")
+print("PASS: default target remains fail-closed; opt-in hardware runtime has a no-flash preflight configuration.")
