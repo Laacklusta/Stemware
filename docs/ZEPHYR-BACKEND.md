@@ -42,7 +42,7 @@ The script checks the external board definition and delegates to west. The build
 
 1. **Board and boot contract:** verify exact SP-1 board revision, bootloader partition, image offset, reserved flash pages, reset reasons, and the bootloader's watchdog behavior.
 2. **Clock and power ownership:** document which clocks and peripherals are already initialized by the bootloader. Do not reset them speculatively.
-3. **Audio:** port codec/I²S behavior behind a narrow driver interface. Confirm CS42L42/TAS2505 reset and power sequencing, 3.072 MHz oscillator behavior, 48 kHz frame clock, slot width, DMA buffer lifetime, and shutdown.
+3. **Audio:** port codec/I²S behavior behind a narrow driver interface. The pinned Wakes reference configures 16-bit stereo I²S at 48 kHz, with 96-frame (2 ms) default blocks. The nRF52840 is clock-slave: the external 3.072 MHz oscillator supplies SCK and CS42L42 masters LRCK. Confirm CS42L42/TAS2505 reset and power sequencing, DMA buffer lifetime, and shutdown before enabling the path.
 4. **Watchdog and recovery:** prove that the Zephyr watchdog driver can safely adopt/feed the bootloader-started watchdog without reconfiguring protected channels. Validate the SYSTEM_OFF recovery path and reset-reason handling.
 5. **Storage:** establish the exact eMMC part, geometry, bus timing, partition map, filesystem, and interrupted-write behavior. Start with read-only diagnostics; never format during bring-up.
 6. **Controls and Bluetooth:** map controls/LEDs against the exact revision. Keep CYBT UART disabled until signal ownership and protocol are verified. A2DP source firmware is a separate project.
@@ -52,7 +52,7 @@ The script checks the external board definition and delegates to west. The build
 
 - No hardware driver is enabled.
 - No watchdog feed implementation is enabled.
-- No codec register writes or I²S DMA is present.
+- No codec register writes or I²S DMA is present. The board contract's audio format and clock topology are now regression-tested against the pinned Wakes reference, but the driver itself remains absent.
 - No eMMC access or formatting is present.
 - No CYW20706 firmware, UART commands, or A2DP source is present.
 - This target is not a firmware release and must not be installed on the user's SP-01.
