@@ -121,7 +121,6 @@ static bool storage_commit_song(void *context, uint16_t index,
         /* Best-effort rollback. An interrupted power loss between metadata
          * writes is not atomic on the legacy on-disk format; don't claim it is. */
         (void)disk_write_song(index, &old_entry);
-        (void)disk_write_block; /* intentionally no generic raw metadata path */
         old_header.next_free_block = start;
         (void)disk_write_header(&old_header);
         (void)emmc_cache_flush();
