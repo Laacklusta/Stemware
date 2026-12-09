@@ -255,11 +255,6 @@ void sw_marisko_usb_zephyr_deinit(void)
  * underlying command server is Stemware's restricted Rome implementation:
  * it intentionally does not expose DISK_FORMAT, WRITE_PROBE, WRITE_STRESS,
  * raw writes, or POWER_OFF commands. */
-void usb_set_storage_heartbeat_hook(void (*hook)(void))
-{
-    s_storage_heartbeat_hook = hook;
-}
-
 bool usb_cdc_init(void)
 {
     return sw_marisko_usb_zephyr_init();
