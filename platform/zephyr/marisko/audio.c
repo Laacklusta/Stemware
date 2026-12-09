@@ -172,7 +172,7 @@ static void loop_preload(void)
  * that owns the eMMC during playback) — no cross-thread bus race. */
 static uint16_t s_song_count;     /* total catalog entries */
 static uint16_t s_cur_song;       /* current catalog index */
-static volatile int s_skip_req;   /* +1 = next, -1 = prev (rocker); 0 = none */
+static atomic_t s_skip_req; /* +1 = next, -1 = prev, 0 = none */
 
 static void lvl_setup(uint32_t block_start, uint32_t block_count);
 
@@ -401,9 +401,10 @@ static void fill_block(int32_t *buf)
 				s_pred[i] = s_loop_pred[i];
 				s_sidx[i] = s_loop_sidx[i];
 			}
-		} else if (s_skip_req != 0 || s_cur_block >= s_song_block_count) {
-			change_song(s_skip_req < 0 ? -1 : 1);  /* rocker skip, or natural end */
-			s_skip_req  = 0;
+		} else if (atomic_get(&s_skip_req) != 0 || s_cur_block >= s_song_block_count) {
+			const int skip_request = atomic_get(&s_skip_req);
+			change_song(skip_request < 0 ? -1 : 1);  /* rocker skip, or natural end */
+			atomic_set(&s_skip_req, 0);
 			s_cur_block = 0;
 			s_pf_pos = s_pf_count = 0;   /* force refill from block 0 */
 			for (int i = 0; i < 8; i++) { s_pred[i] = 0; s_sidx[i] = 0; }
@@ -655,7 +656,7 @@ void audio_set_levels_enabled(bool enabled) { s_lvl_enabled = enabled; }
 
 void audio_play(void)  { if (atomic_get(&s_storage_busy) == 0 && !s_shutdown_requested) s_playing = true; }
 void audio_pause(void) { s_playing = false; }
-void audio_skip(int dir) { if (atomic_get(&s_storage_busy) == 0) s_skip_req = (dir < 0) ? -1 : 1; }
+void audio_skip(int dir) { if (atomic_get(&s_storage_busy) == 0) atomic_set(&s_skip_req, (dir < 0) ? -1 : 1); }
 
 void audio_set_storage_busy(bool busy)
 {
@@ -664,7 +665,7 @@ void audio_set_storage_busy(bool busy)
     if (busy && !was_busy) {
         audio_pause();
         audio_loop_stop();
-        s_skip_req = 0;
+        atomic_set(&s_skip_req, 0);
     }
 }
 
