@@ -30,6 +30,11 @@ assert "k_sleep(K_FOREVER)" in MAIN
 assert "firmware/src/app.c" in BUILD
 assert "guardian/src/guardian.c" in BUILD
 assert "marisko/emmc.c" in BUILD
+assert "marisko/disk.c" in BUILD
+assert "marisko/codec.c" in BUILD
+assert "marisko/audio.c" in BUILD
+assert "marisko/leds.c" in BUILD
+assert "marisko/pwm.c" in BUILD
 assert "src/marisko_emmc.c" in BUILD
 assert "src/marisko_usb_zephyr.c" in BUILD
 assert "firmware/src/sp1_disk.c" in BUILD
