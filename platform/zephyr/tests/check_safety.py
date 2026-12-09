@@ -9,6 +9,8 @@ ADAPTER = (ROOT / "platform/zephyr/src/sp01_platform.c").read_text(encoding="utf
 MAIN = (ROOT / "platform/zephyr/src/main.c").read_text(encoding="utf-8")
 BUILD = (ROOT / "platform/zephyr/CMakeLists.txt").read_text(encoding="utf-8")
 EMMC_ADAPTER = (ROOT / "platform/zephyr/src/marisko_emmc.c").read_text(encoding="utf-8")
+EMMC_UTIL = (ROOT / "platform/zephyr/marisko/util.h").read_text(encoding="utf-8")
+USB_ADAPTER = (ROOT / "platform/zephyr/src/marisko_usb_zephyr.c").read_text(encoding="utf-8")
 
 required = [
     "CONFIG_WATCHDOG=n",
@@ -34,6 +36,9 @@ assert "firmware/src/sp1_disk.c" in BUILD
 assert "disk_format(" not in EMMC_ADAPTER
 assert "sw_marisko_usb_zephyr_init(" not in MAIN
 assert "sw_marisko_emmc_init(" not in MAIN
+assert "NRF_WDT->RR" not in EMMC_UTIL, "Marisko driver must not bypass Guardian with direct WDT feeds"
+assert "sw_marisko_emmc_watchdog_feed();" in EMMC_UTIL
+assert "if (!connected ||" not in USB_ADAPTER, "raw Rome/libusb clients may not assert DTR"
 
 for forbidden in ("gpio_pin_configure", "i2c_write", "i2s_configure", "wdt_install_timeout"):
     assert forbidden not in ADAPTER, f"unverified hardware access found: {forbidden}"
