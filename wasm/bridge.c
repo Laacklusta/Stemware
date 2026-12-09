@@ -76,7 +76,7 @@ uint32_t sw_web_render(uint32_t ptr,uint32_t frames) {
  for(uint8_t i=0u;i<SW_AUDIO_STEM_COUNT;i++) gains[i]=sw_player_stem_output_gain(&player,i);
  return sw_audio_render(&audio,gains,(int16_t *)(uintptr_t)ptr,frames);
 }
-void sw_web_report(int service,uint32_t now) { (void)sw_guardian_report(&guardian,(uint32_t)service,now); }
+int sw_web_report(int service,uint32_t now) { return sw_guardian_report(&guardian,(uint32_t)service,now) ? 1 : 0; }
 void sw_web_guardian_poll(uint32_t now) { sw_guardian_poll(&guardian,now); }
 uint32_t sw_web_feeds(void) { return watchdog_feeds; }
 uint32_t sw_web_faults(void) { return fault_count; }
