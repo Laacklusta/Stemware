@@ -2,70 +2,53 @@
 
 Independent firmware recreation for the Teenage Engineering / Kanye West Stem Player SP-01.
 
-Stemware aims to reproduce the original player experience while incorporating carefully researched reliability and transfer improvements. Marisko is a **reference implementation and research source**, not the firmware base.
+Stemware aims to reproduce the original player experience while incorporating carefully researched reliability and transfer improvements. Marisko is a reference implementation and research source, not the firmware base.
 
-> **Status: early development scaffold; no flashable SP-01 image.**
-> The portable Guardian policy core is implemented and host-tested. Device drivers and player features are not yet implemented or hardware-verified. Do not flash experimental builds to a player.
+> Status: portable firmware core in development; no flashable SP-01 image. The application lifecycle, four-stem transport/mixer policy and Guardian supervision core exist as host-portable C. SP-1 hardware drivers, actual audio decoding/DSP, storage, controls and Bluetooth are not yet implemented or hardware-verified. Do not flash experimental builds.
 
-## Project goals
+## Current core
 
-- Original four-stem playback and mixing behavior.
-- Original controls, gestures, LED feedback, and output behavior.
-- Original-style tape stop/start on pause and resume, plus scrub, rewind, fast-forward, slow playback, looping, and gate effects.
-- Bluetooth pairing and Bluetooth audio using the SP-01's dedicated Bluetooth module.
-- Reliable USB music transfer and eMMC storage management, informed by public Marisko research without inheriting its architecture.
-- Stemware Guardian: watchdog supervision, crash records, boot validation, safe mode, recovery transport, and rollback-capable updates.
+- Ordered startup and bounded service polling for controls, storage and audio.
+- Guardian-only watchdog feeding, exact service deadlines, fault-source diagnostics and one-shot reset request.
+- Four-stem transport state machine with play, pause, stop and toggle.
+- Per-stem Q15 gain, mute and solo controls plus master gain.
+- Configurable pause/resume amplitude envelope. This is only a transport/mixer primitive; it is not yet the original tape-stop pitch effect.
+- SP-1 hardware contract capturing documented nRF52840, flash window, I2S pin mapping and audio format.
 
-## Design principles
-
-1. **Independent implementation.** Recreate documented behavior; do not treat Marisko as a codebase to fork.
-2. **Hardware facts before assumptions.** Keep board-specific pins, clocks, codec setup, Bluetooth UART commands, and storage geometry behind explicit platform interfaces until verified against the SP-01 hardware.
-3. **Never risk the only boot path.** Recovery and update design must be validated before enabling unattended firmware updates.
-4. **Fail safe.** A watchdog must be fed only by a supervisor after checking subsystem health, not by a timer that continues running when the application is deadlocked.
-5. **No false claims.** Features remain marked planned until implemented and tested on real hardware.
-
-## Planned architecture
+## Planned subsystems
 
 | Component | Responsibility |
 |---|---|
-| `firmware/boot/` | Boot validation, image selection, recovery entry |
-| `firmware/app/` | Main application and lifecycle |
-| `firmware/audio/` | Four-stem mixer, DSP, tape transport effects |
-| `firmware/bluetooth/` | Bluetooth module control and audio routing |
-| `firmware/controls/` | Buttons, gestures, LEDs |
-| `firmware/storage/` | eMMC, library metadata, safe writes |
-| `firmware/usb/` | Host connection and high-throughput transfers |
-| `guardian/` | Watchdog policy, crash journal, boot health |
-| `platform/sp01/` | Verified SP-01 hardware drivers and board configuration |
-| `docs/` | Reverse-engineering notes, protocols, test plans |
+| firmware/audio | Audio decoding, synchronized four-stem DSP, tape effects and I2S DMA |
+| firmware/bluetooth | CYBT-353027-02 control and Bluetooth audio routing |
+| firmware/controls | Original buttons, gestures and LEDs |
+| firmware/storage | eMMC, library metadata and safe writes |
+| firmware/usb | Host connection and high-throughput transfers |
+| guardian | Watchdog policy, fault identification and reset request |
+| platform/sp01 | Verified SP-1 hardware drivers and board configuration |
 
-## Current feature status
+## Build and test on a host
 
-See [docs/STATUS.md](docs/STATUS.md) for the implementation and validation matrix. A feature being listed as a goal does not mean it is already working.
+    cmake -S . -B build -DBUILD_TESTING=ON
+    cmake --build build
+    ctest --test-dir build --output-on-failure
 
-## Build and test the Guardian core
+GitHub Actions runs the same host tests. This validates portable logic only; it does not produce a flashable SP-1 image.
 
-The portable C11 Guardian policy library can be built and tested on a host with CMake:
+## SP-1 safety constraints
 
-```sh
-cmake -S . -B build -DBUILD_TESTING=ON
-cmake --build build
-ctest --test-dir build --output-on-failure
-```
+The public SP-1 developer Wiki documents an application start address of 0x00020000, an application maximum size of 0x000DEFFF, and a bootloader-started watchdog with an approximately five-second reset window. It also warns that the SP-1 has no hard reset button or reset pin and that the application must provide a tested SYSTEM_OFF route back to the bootloader.
 
-This verifies the health-supervision policy only. The platform must still connect `feed_watchdog`, `record_fault`, and `request_reboot` to verified SP-01 drivers. The application must report meaningful progress; a periodic timer alone must never satisfy the health checks.
+Stemware treats the bootloader watchdog as already running. Only Guardian may feed it, after checking audio, storage and application progress. See docs/BOOT-AND-SAFETY.md.
 
-## Hardware bring-up
-
-The initial repository is intentionally hardware-neutral. A concrete firmware build target will be selected only after the SP-01 board definition, boot chain, memory map, peripheral wiring, and recovery path are verified. This avoids producing a misleading generic image that could damage a device. See [docs/HARDWARE-RESEARCH.md](docs/HARDWARE-RESEARCH.md).
-
-## Safety
+## Safety principles
 
 - Do not flash unverified images.
-- Do not write firmware images to eMMC as if it were ordinary song storage.
-- Power loss during storage or firmware updates must be treated as an expected fault case.
-- A software watchdog cannot recover from a corrupted first-stage bootloader or every power-loss scenario; a separately protected recovery bootloader is required.
+- Do not write firmware images to eMMC as if they were ordinary song storage.
+- Treat power loss during storage or firmware updates as an expected fault.
+- A software watchdog cannot recover corrupted boot code, damaged hardware, or every power-loss scenario.
+- A protected recovery bootloader and validated update layout are required for meaningful rollback guarantees.
 
 ## License
 
-License to be selected after the provenance and licensing of any reference-derived material is reviewed. Stemware's independent code and documentation must retain clear attribution for external references.
+License to be selected after provenance and licensing of any reference-derived material is reviewed.
