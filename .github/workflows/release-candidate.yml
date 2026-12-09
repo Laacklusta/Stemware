@@ -87,6 +87,7 @@ jobs:
         with:
           name: stemware-experimental-sp01-candidate
           if-no-files-found: error
+          include-hidden-files: true
           path: |
             build-release/zephyr/stemware.bin
             build-release/zephyr/stemware.bin.sha256
