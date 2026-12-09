@@ -80,6 +80,12 @@ jobs:
           set -euo pipefail
           cd build-release/zephyr
           sha256sum stemware.bin > stemware.bin.sha256
+          cat > FLASH-OFFSET.txt <<'EOF'
+          Application image start: 0x00020000
+          Application slot end (exclusive): 0x000FF000
+          Flash only to the application slot. Never full-chip erase.
+          This image has not been physically validated on an SP-1.
+          EOF
           cat stemware.bin.sha256
 
       - name: Upload experimental candidate artifacts
@@ -94,3 +100,5 @@ jobs:
             build-release/zephyr/stemware.elf
             build-release/zephyr/stemware.map
             build-release/zephyr/.config
+            build-release/zephyr/FLASH-OFFSET.txt
+            stemware/docs/HARDWARE-TEST-PLAN.md
