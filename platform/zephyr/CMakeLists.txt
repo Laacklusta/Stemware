@@ -13,6 +13,7 @@ target_sources(app PRIVATE
   ../../firmware/src/bluetooth.c
   ../../firmware/src/transfer.c
   ../../firmware/src/marisko_upload.c
+  ../../firmware/src/marisko_usb.c
   ../../guardian/src/guardian.c
 )
 
