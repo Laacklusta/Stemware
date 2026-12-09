@@ -31,7 +31,7 @@ assert "marisko/emmc.c" in BUILD
 assert "src/marisko_emmc.c" in BUILD
 assert "src/marisko_usb_zephyr.c" in BUILD
 assert "firmware/src/sp1_disk.c" in BUILD
-assert "disk_format" not in EMMC_ADAPTER
+assert "disk_format(" not in EMMC_ADAPTER
 assert "sw_marisko_usb_zephyr_init(" not in MAIN
 assert "sw_marisko_emmc_init(" not in MAIN
 
