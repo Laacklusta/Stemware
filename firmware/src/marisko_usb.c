@@ -38,18 +38,6 @@ static bool send_error(sw_marisko_usb_server_t *s)
     return send_response(s, SW_MARISKO_USB_STATUS_ERR, NULL, 0u);
 }
 
-static bool send_stream_header(sw_marisko_usb_server_t *s, uint32_t length)
-{
-    uint8_t header[SW_MARISKO_USB_HEADER_SIZE] = {
-        SW_MARISKO_USB_STATUS_OK,
-        (uint8_t)length,
-        (uint8_t)(length >> 8),
-        (uint8_t)(length >> 16),
-        (uint8_t)(length >> 24)
-    };
-    return s->io.write_all(s->io.context, header, sizeof(header));
-}
-
 static bool send_catalog_read(sw_marisko_usb_server_t *s)
 {
     if (s->storage.read_catalog_block == NULL) return send_error(s);
@@ -67,8 +55,9 @@ static bool send_catalog_read(sw_marisko_usb_server_t *s)
      * nRF52840's small application stack. */
     uint8_t block[SW_MARISKO_BLOCK_SIZE];
     for (uint8_t i = 0u; i < 8u; ++i) {
-        if (!s->storage.read_catalog_block(s->storage.context, i, block) ||
-            !s->io.write_all(s->io.context, block, sizeof(block)))
+        if (!s->storage.read_catalog_block(s->storage.context, i, block))
+            memset(block, 0, sizeof(block));
+        if (!s->io.write_all(s->io.context, block, sizeof(block)))
             return false;
     }
     return true;
@@ -125,32 +114,6 @@ bool sw_marisko_usb_handle_one(sw_marisko_usb_server_t *s)
 
     if (command == SW_MARISKO_USB_CMD_CATALOG_READ && payload_length == 0u)
         return send_catalog_read(s);
-
-    if (command == SW_MARISKO_USB_CMD_DISK_INFO && payload_length == 0u) {
-        uint8_t info[SW_MARISKO_BLOCK_SIZE];
-        if (s->storage.read_disk_info == NULL ||
-            !s->storage.read_disk_info(s->storage.context, info))
-            return send_error(s);
-        return send_ok(s, info, sizeof(info));
-    }
-
-    if (command == SW_MARISKO_USB_CMD_CATALOG_READ && payload_length == 0u) {
-        if (s->storage.read_catalog_block == NULL)
-            return send_error(s);
-        if (!send_stream_header(s, SW_MARISKO_USB_CATALOG_BYTES))
-            return false;
-
-        uint8_t block[SW_MARISKO_BLOCK_SIZE];
-        const uint8_t zeros[SW_MARISKO_BLOCK_SIZE] = {0};
-        for (uint8_t index = 0u; index < 8u; ++index) {
-            const uint8_t *data = zeros;
-            if (s->storage.read_catalog_block(s->storage.context, index, block))
-                data = block;
-            if (!s->io.write_all(s->io.context, data, SW_MARISKO_BLOCK_SIZE))
-                return false;
-        }
-        return true;
-    }
 
     if (command == SW_MARISKO_CMD_SONG_BEGIN) {
         if (payload_length != 28u && payload_length != 32u) {
