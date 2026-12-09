@@ -74,6 +74,11 @@ static bool cdc_write_all(void *context, const uint8_t *data, uint32_t length)
     return true;
 }
 
+void sw_marisko_usb_zephyr_set_storage_heartbeat_hook(void (*hook)(void))
+{
+    s_storage_heartbeat_hook = hook;
+}
+
 static void cdc_storage_progress(void *context)
 {
     (void)context;
