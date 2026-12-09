@@ -10,7 +10,7 @@ The Wakes board definition is supplied as an external `BOARD_ROOT`; Stemware doe
 
 **This target is compile-only. Do not flash it.**
 
-The Zephyr adapter intentionally refuses controls initialization, so `sw_app_init()` exits before storage or audio initialization. The application then idles. The configuration disables the watchdog driver, console, and generated BIN/HEX outputs. It does not configure GPIO, I²C, I²S, eMMC, USB, Bluetooth, or the SP-1 watchdog.
+The Zephyr adapter intentionally refuses controls initialization, so `sw_app_init()` exits before storage or audio initialization. The application then idles. The configuration disables the watchdog driver, console, and generated BIN/HEX outputs. Marisko's eMMC driver, the SP1F block adapter, and the Rome-compatible USB CDC transport are compiled, but `main.c` never initializes them. The app fails closed before storage/audio startup, so no GPIO, I²C, I²S, eMMC, USB transfer, Bluetooth, or SP-1 watchdog operation is activated.
 
 This is deliberate. The SP-1 bootloader may already own clocks and a running watchdog; Wakes also documents that the device has no hardware reset pin and that the CYBT UART pins must not be driven by UART0. A compile-only build cannot prove safe hardware startup or watchdog servicing.
 
@@ -42,7 +42,7 @@ The script checks the external board definition and delegates to west. The build
 
 1. **Board and boot contract:** verify exact SP-1 board revision, bootloader partition, image offset, reserved flash pages, reset reasons, and the bootloader's watchdog behavior.
 2. **Clock and power ownership:** document which clocks and peripherals are already initialized by the bootloader. Do not reset them speculatively.
-3. **Audio:** port codec/I²S behavior behind a narrow driver interface. The pinned Wakes reference configures 16-bit stereo I²S at 48 kHz, with 96-frame (2 ms) default blocks. The nRF52840 is clock-slave: the external 3.072 MHz oscillator supplies SCK and CS42L42 masters LRCK. Confirm CS42L42/TAS2505 reset and power sequencing, DMA buffer lifetime, and shutdown before enabling the path.
+3. **Audio:** port codec/I²S behavior behind a narrow driver interface. The board clock topology is shared, but sample word size and DMA block size are firmware choices: Wakes uses 16-bit stereo at 48 kHz with 96-frame (2 ms) blocks; Marisko uses 24-bit samples right-aligned in 32-bit DMA words with 128-frame blocks. Both use the external 3.072 MHz SCK and CS42L42-mastered 48 kHz LRCK. The nRF52840 is clock-slave. Confirm codec reset/power sequencing, DMA buffer lifetime, and shutdown before enabling either path.
 4. **Watchdog and recovery:** prove that the Zephyr watchdog driver can safely adopt/feed the bootloader-started watchdog without reconfiguring protected channels. Validate the SYSTEM_OFF recovery path and reset-reason handling.
 5. **Storage:** establish the exact eMMC part, geometry, bus timing, partition map, filesystem, and interrupted-write behavior. Start with read-only diagnostics; never format during bring-up.
 6. **Controls and Bluetooth:** map controls/LEDs against the exact revision. Keep CYBT UART disabled until signal ownership and protocol are verified. A2DP source firmware is a separate project.
@@ -52,7 +52,7 @@ The script checks the external board definition and delegates to west. The build
 
 - No hardware driver is enabled.
 - No watchdog feed implementation is enabled.
-- No codec register writes or I²S DMA is present. The board contract's audio format and clock topology are now regression-tested against the pinned Wakes reference, but the driver itself remains absent.
-- No eMMC access or formatting is present.
+- No codec register writes or I²S DMA is enabled. The board contract regression test distinguishes the Wakes and Marisko word/block formats; the actual audio driver remains absent.
+- The Marisko eMMC driver and SP1F v3 adapter are compiled but not called. Initialization is designed to read/validate the existing header only; no format command is exposed. No physical eMMC access has been performed.
 - No CYW20706 firmware, UART commands, or A2DP source is present.
 - This target is not a firmware release and must not be installed on the user's SP-01.
