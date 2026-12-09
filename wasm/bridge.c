@@ -40,6 +40,10 @@ int sw_web_upload_stem(int stem,uint32_t ptr,uint32_t frames) {
  if(!audio_ready || ptr==0u)return 0;
  return sw_audio_load_pcm16(&audio,(uint8_t)stem,(const int16_t *)(uintptr_t)ptr,frames);
 }
+int sw_web_upload_stem_data(int stem,const int16_t *samples,uint32_t frames) {
+ if(!audio_ready || samples==NULL)return 0;
+ return sw_audio_load_pcm16(&audio,(uint8_t)stem,samples,frames);
+}
 uint32_t sw_web_stem_frames(int stem) { return sw_audio_frames(&audio,(uint8_t)stem); }
 uint32_t sw_web_render(uint32_t ptr,uint32_t frames) {
  if(!audio_ready || ptr==0u || frames==0u)return 0u;
