@@ -3,8 +3,9 @@ cmake_minimum_required(VERSION 3.20.0)
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(stemware_sp1_zephyr_scaffold C)
 
-# Compile the Marisko hardware reference drivers beside Stemware's portable
-# policy/core. main.c remains fail-closed and does not initialize them yet.
+# Compile Marisko's hardware runtime and Stemware's portable policy/core.
+# main.c selects the inert scaffold by default; a separate Kconfig preflight
+# compiles the real runtime without producing a flashable image.
 target_sources(app PRIVATE
   src/main.c
   src/marisko_main_reference.c
