@@ -50,6 +50,30 @@ static bool send_stream_header(sw_marisko_usb_server_t *s, uint32_t length)
     return s->io.write_all(s->io.context, header, sizeof(header));
 }
 
+static bool send_catalog_read(sw_marisko_usb_server_t *s)
+{
+    if (s->storage.read_catalog_block == NULL) return send_error(s);
+
+    const uint8_t header[SW_MARISKO_USB_HEADER_SIZE] = {
+        SW_MARISKO_USB_STATUS_OK,
+        (uint8_t)SW_MARISKO_USB_CATALOG_BYTES,
+        (uint8_t)(SW_MARISKO_USB_CATALOG_BYTES >> 8),
+        (uint8_t)(SW_MARISKO_USB_CATALOG_BYTES >> 16),
+        (uint8_t)(SW_MARISKO_USB_CATALOG_BYTES >> 24)
+    };
+    if (!s->io.write_all(s->io.context, header, sizeof(header))) return false;
+
+    /* Stream the 8 catalog blocks; don't place a 4 KiB response on the
+     * nRF52840's small application stack. */
+    uint8_t block[SW_MARISKO_BLOCK_SIZE];
+    for (uint8_t i = 0u; i < 8u; ++i) {
+        if (!s->storage.read_catalog_block(s->storage.context, i, block) ||
+            !s->io.write_all(s->io.context, block, sizeof(block)))
+            return false;
+    }
+    return true;
+}
+
 static bool read_usb_block(void *context, uint8_t block[SW_MARISKO_BLOCK_SIZE])
 {
     sw_marisko_usb_server_t *s = (sw_marisko_usb_server_t *)context;
@@ -90,6 +114,17 @@ bool sw_marisko_usb_handle_one(sw_marisko_usb_server_t *s)
 
     if (command == SW_MARISKO_USB_CMD_PING && payload_length == 0u)
         return send_ok(s, NULL, 0u);
+
+    if (command == SW_MARISKO_USB_CMD_DISK_INFO && payload_length == 0u) {
+        uint8_t info[SW_MARISKO_BLOCK_SIZE];
+        if (s->storage.read_disk_info == NULL ||
+            !s->storage.read_disk_info(s->storage.context, info))
+            return send_error(s);
+        return send_ok(s, info, sizeof(info));
+    }
+
+    if (command == SW_MARISKO_USB_CMD_CATALOG_READ && payload_length == 0u)
+        return send_catalog_read(s);
 
     if (command == SW_MARISKO_USB_CMD_DISK_INFO && payload_length == 0u) {
         uint8_t info[SW_MARISKO_BLOCK_SIZE];
