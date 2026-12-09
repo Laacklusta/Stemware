@@ -4,8 +4,8 @@ Independent firmware recreation for the Teenage Engineering / Kanye West Stem Pl
 
 Stemware aims to reproduce the original player experience while incorporating carefully researched reliability and transfer improvements. Marisko is a **reference implementation and research source**, not the firmware base.
 
-> **Status: project scaffold / hardware bring-up not yet verified.**
-> This repository does not yet contain a flashable SP-01 firmware image. Do not flash experimental builds to a player.
+> **Status: early development scaffold; no flashable SP-01 image.**
+> The portable Guardian policy core is implemented and host-tested. Device drivers and player features are not yet implemented or hardware-verified. Do not flash experimental builds to a player.
 
 ## Project goals
 
@@ -43,16 +43,28 @@ Stemware aims to reproduce the original player experience while incorporating ca
 
 See [docs/STATUS.md](docs/STATUS.md) for the implementation and validation matrix. A feature being listed as a goal does not mean it is already working.
 
-## Development
+## Build and test the Guardian core
 
-The initial repository is intentionally hardware-neutral. A concrete build target will be selected only after the SP-01 board definition, boot chain, memory map, and peripheral wiring are verified. This avoids producing a misleading generic image that could damage a device.
+The portable C11 Guardian policy library can be built and tested on a host with CMake:
+
+```sh
+cmake -S . -B build -DBUILD_TESTING=ON
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+This verifies the health-supervision policy only. The platform must still connect `feed_watchdog`, `record_fault`, and `request_reboot` to verified SP-01 drivers. The application must report meaningful progress; a periodic timer alone must never satisfy the health checks.
+
+## Hardware bring-up
+
+The initial repository is intentionally hardware-neutral. A concrete firmware build target will be selected only after the SP-01 board definition, boot chain, memory map, peripheral wiring, and recovery path are verified. This avoids producing a misleading generic image that could damage a device. See [docs/HARDWARE-RESEARCH.md](docs/HARDWARE-RESEARCH.md).
 
 ## Safety
 
 - Do not flash unverified images.
 - Do not write firmware images to eMMC as if it were ordinary song storage.
 - Power loss during storage or firmware updates must be treated as an expected fault case.
-- A software watchdog cannot recover from a corrupted first-stage bootloader or every power-loss scenario; a separately protected recovery path is required.
+- A software watchdog cannot recover from a corrupted first-stage bootloader or every power-loss scenario; a separately protected recovery bootloader is required.
 
 ## License
 
