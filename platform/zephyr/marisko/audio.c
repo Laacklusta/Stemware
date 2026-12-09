@@ -46,6 +46,8 @@ static void audio_heartbeat(void)
 static const struct device *s_i2s;
 static volatile audio_source_t s_source = AUDIO_SRC_SILENCE;
 static volatile bool s_running;
+static volatile bool s_shutdown_requested;
+static volatile bool s_feed_stopped;
 
 /* ── 440 Hz sine via a 2nd-order resonator (no libm) ─────────────────────── */
 /* y[n] = K·y[n-1] − y[n-2] with y[-1]=0, y[0]=A·sin(w) gives y[n] = A·sin(w(n+1)),
