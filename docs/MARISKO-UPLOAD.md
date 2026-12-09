@@ -53,19 +53,20 @@ substitute for the final eMMC cache flush and catalog commit.
 
 `firmware/src/marisko_upload.c` implements the upload state machine through a
 storage adapter. `firmware/src/marisko_usb.c` implements the 5-byte command/response
-framing for PING and the four song commands, and streams incoming batch data
+framing for PING, DISK_INFO, CATALOG_READ and the song commands, and streams incoming batch data
 through one 512-byte buffer rather than allocating a 96-block batch in RAM. It covers CMD24 single blocks, CMD25 multi-block batches,
 readback verification, exact-address retries, incomplete-upload rejection,
 and abort-on-failure. The host regression test uses a fake eMMC and simulates
 both false-negative and genuine write rejection cases.
 
-The protocol server is covered by a byte-stream host test and now has a Zephyr
+The protocol server is covered by byte-stream host tests and has a Zephyr
 CDC ACM transport adapter in `platform/zephyr/src/marisko_usb_zephyr.c`. The
 storage callbacks are connected through `platform/zephyr/src/marisko_emmc.c`
-to Marisko's MIT-licensed low-level eMMC driver. Both are compiled into the
-Zephyr target, but `main.c` deliberately does not initialize them yet: the
-overall hardware backend remains fail-closed pending watchdog, audio-quiesce,
-and physical recovery validation. No hardware writes are performed by CI.
+to Marisko's MIT-licensed low-level eMMC driver. The opt-in runtime also
+initializes Marisko's codec/I²S player, pauses audio before upload, and loads
+the newly committed song into the paused player after commit. The default
+build remains inert; a separate CI preflight compiles the opt-in runtime with
+BIN/HEX output disabled. Neither build performs hardware I/O.
 
 ## SP1F v3 metadata
 
@@ -110,11 +111,14 @@ The driver has two Stemware safety changes:
   the Guardian needs a bounded long-operation policy before hardware uploads
   may feed the bootloader watchdog.
 
-The Zephyr target compiles these modules, but `main.c` still refuses hardware
-startup and does not call the CDC/eMMC initialization functions. The current
-build is compile-only and produces no BIN/HEX. Do not flash or use the hardware
-adapter until watchdog authorization, power sequencing, and a physical
-read-only validation pass are complete.
+The default Zephyr build keeps the hardware option disabled. The opt-in
+runtime is compile-tested separately and now binds Marisko's driver feed hook
+to Guardian: AUDIO, STORAGE and APP must report progress before watchdog
+reloads are allowed. Startup watchdog feeding is time-bounded, and power-off
+waits for the I²S feed thread to stop before codec/eMMC power-down. Both CI
+builds suppress BIN/HEX output. This is not yet hardware validation; do not
+enable the option on the player until the bootloader watchdog, codec/power
+sequencing, and a physical read-only eMMC check have been reviewed.
 
 ## References and attribution
 
