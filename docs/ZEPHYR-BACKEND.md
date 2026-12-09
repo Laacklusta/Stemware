@@ -36,17 +36,24 @@ From a PowerShell terminal at the Stemware checkout:
 .\platform\zephyr\build.ps1 -WakesRoot C:\sp1-ws\wakes-sp1
 ```
 
-The script checks the external board definition and delegates to west. The build is a compile/link check only; the configuration disables BIN and HEX generation. Do not manually re-enable those outputs or flash the ELF.
+The script runs the static safety checks, builds the default inert configuration, then builds the opt-in Marisko runtime with the no-flash preflight overlay. It checks both output directories and fails if either contains a BIN or HEX. This is compile/link validation only; do not manually re-enable those outputs or flash the ELF.
 
-## Integration sequence
+## Next validation sequence
 
-1. **Board and boot contract:** verify exact SP-1 board revision, bootloader partition, image offset, reserved flash pages, reset reasons, and the bootloader's watchdog behavior.
-2. **Clock and power ownership:** document which clocks and peripherals are already initialized by the bootloader. Do not reset them speculatively.
-3. **Audio:** port codec/I²S behavior behind a narrow driver interface. The board clock topology is shared, but sample word size and DMA block size are firmware choices: Wakes uses 16-bit stereo at 48 kHz with 96-frame (2 ms) blocks; Marisko uses 24-bit samples right-aligned in 32-bit DMA words with 128-frame blocks. Both use the external 3.072 MHz SCK and CS42L42-mastered 48 kHz LRCK. The nRF52840 is clock-slave. Confirm codec reset/power sequencing, DMA buffer lifetime, and shutdown before enabling either path.
-4. **Watchdog and recovery:** prove that the Zephyr watchdog driver can safely adopt/feed the bootloader-started watchdog without reconfiguring protected channels. Validate the SYSTEM_OFF recovery path and reset-reason handling.
-5. **Storage:** establish the exact eMMC part, geometry, bus timing, partition map, filesystem, and interrupted-write behavior. Start with read-only diagnostics; never format during bring-up.
-6. **Controls and Bluetooth:** map controls/LEDs against the exact revision. Keep CYBT UART disabled until signal ownership and protocol are verified. A2DP source firmware is a separate project.
-7. **Fault injection:** test bounded service loops, missed heartbeats, audio underruns, storage timeouts, power loss, and recovery on a bench setup with debugger access.
+1. **Boot and clock ownership:** verify the exact SP-1 board revision, bootloader partition, image offset, reserved flash pages, reset reasons and watchdog behavior. Confirm which clocks/peripherals the bootloader already owns.
+2. **Audio bench test:** validate Marisko's CS42L42/TAS2505 reset and power sequencing, external 3.072 MHz SCK, codec-mastered 48 kHz LRCK, 24-bit samples in 32-bit DMA words, speaker/headphone routing, underrun recovery and clean shutdown.
+3. **Controls and power:** verify fader/button ladder thresholds, LEDs, battery reporting, physical power-on/off gestures and SYSTEM_OFF return to the bootloader.
+4. **Storage read-only test:** confirm eMMC identity, capacity, header/catalog parsing and block reads without changing any data. The runtime refuses invalid headers and exposes no format command.
+5. **Upload test:** on a recoverable bench unit, test a small song first, then larger uploads. Exercise CMD25 acknowledgement rejection, readback verification, exact-address retry, USB disconnect and power loss. Confirm the existing library remains intact after every failed test.
+6. **Guardian fault injection:** stall AUDIO, STORAGE, APP and CONTROLS independently; verify that watchdog reloads stop and the device recovers through the documented power-off/reset route.
+7. **Bluetooth:** adapt and validate CYW20706 A2DP-source firmware only after the wired audio path and module signal ownership are established.
+
+## Integration state
+
+- Marisko-derived controls, battery, LEDs, codec/I²S playback, eMMC, USB CDC upload and power loop are integrated behind `CONFIG_STEMWARE_ENABLE_SP1_HARDWARE`.
+- Guardian supervises AUDIO, STORAGE, APP and CONTROLS. Startup watchdog feeding is capped at 12 seconds; runtime heartbeats have a 2-second deadline. Upload progress refreshes STORAGE and APP per block.
+- The default build remains inert. CI separately compiles the opt-in runtime, with BIN/HEX disabled in both builds.
+- Bluetooth A2DP source and physical SP-1 validation remain outstanding.
 
 ## Current limits
 
