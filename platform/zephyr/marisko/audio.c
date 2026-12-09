@@ -29,6 +29,20 @@ K_MEM_SLAB_DEFINE_STATIC(s_tx_slab, BLOCK_BYTES, NUM_BLOCKS, 4);
 K_THREAD_STACK_DEFINE(s_feed_stack, FEED_STACK);
 static struct k_thread s_feed_thread;
 
+static void (*volatile s_heartbeat_hook)(void);
+
+void audio_set_heartbeat_hook(void (*hook)(void))
+{
+    s_heartbeat_hook = hook;
+}
+
+static void audio_heartbeat(void)
+{
+    void (*hook)(void) = s_heartbeat_hook;
+    if (hook != NULL) hook();
+}
+
+
 static const struct device *s_i2s;
 static volatile audio_source_t s_source = AUDIO_SRC_SILENCE;
 static volatile bool s_running;
@@ -471,6 +485,7 @@ static void feed_main(void *a, void *b, void *c)
 			break;
 		}
 		primed++;
+		audio_heartbeat();
 	}
 	if (primed == 0) return;
 
@@ -502,6 +517,7 @@ static void feed_main(void *a, void *b, void *c)
 					k_mem_slab_free(&s_tx_slab, blk);
 					break;
 				}
+				audio_heartbeat();
 			}
 			i2s_trigger(s_i2s, I2S_DIR_TX, I2S_TRIGGER_START);
 			continue;
@@ -517,6 +533,7 @@ static void feed_main(void *a, void *b, void *c)
 			k_sleep(K_MSEC(2));
 		} else {
 			s_blocks_fed++;
+			audio_heartbeat();
 		}
 	}
 }
