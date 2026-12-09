@@ -119,9 +119,9 @@ int main(void)
     assert(sw_marisko_usb_handle_one(&server));
     assert(sw_marisko_usb_handle_one(&server));
     assert(f.input_offset==f.input_length);
-    assert(f.output_length==5u+7u+5u+5u);
+    assert(f.output_length==7u+5u+5u);
     expect_ok(&f,0u);
-    assert(f.output[6]==3u&&f.output[7]==0u);
+    assert(f.output[5]==3u&&f.output[6]==0u);
     expect_ok(&f,7u);
     expect_ok(&f,12u);
     assert(f.committed==1u&&f.next_block==11u);
