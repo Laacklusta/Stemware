@@ -81,7 +81,8 @@ bool sw_marisko_usb_handle_one(sw_marisko_usb_server_t *s)
 
     if (command == SW_MARISKO_CMD_SONG_BEGIN) {
         if (payload_length != 28u && payload_length != 32u) {
-            return send_error(s);
+            (void)send_error(s);
+            return false;
         }
         uint8_t payload[32] = {0};
         if (!s->io.read_exact(s->io.context, payload, payload_length)) {
@@ -107,8 +108,10 @@ bool sw_marisko_usb_handle_one(sw_marisko_usb_server_t *s)
     }
 
     if (command == SW_MARISKO_CMD_SONG_BLOCK) {
-        if (payload_length != SW_MARISKO_BLOCK_SIZE)
-            return send_error(s);
+        if (payload_length != SW_MARISKO_BLOCK_SIZE) {
+            (void)send_error(s);
+            return false;
+        }
         uint8_t block[SW_MARISKO_BLOCK_SIZE];
         if (!s->io.read_exact(s->io.context, block, sizeof(block))) {
             sw_marisko_usb_disconnect(s);
@@ -120,8 +123,10 @@ bool sw_marisko_usb_handle_one(sw_marisko_usb_server_t *s)
     }
 
     if (command == SW_MARISKO_CMD_SONG_MULTIBLOCK) {
-        if (payload_length != 2u)
-            return send_error(s);
+        if (payload_length != 2u) {
+            (void)send_error(s);
+            return false;
+        }
         uint8_t count_bytes[2];
         if (!s->io.read_exact(s->io.context, count_bytes, sizeof(count_bytes))) {
             sw_marisko_usb_disconnect(s);
@@ -129,8 +134,13 @@ bool sw_marisko_usb_handle_one(sw_marisko_usb_server_t *s)
         }
         const uint16_t count = read_u16_le(count_bytes);
         if (!sw_marisko_upload_multiblock_stream(&s->upload, count,
-                                                  read_usb_block, s))
-            return send_error(s);
+                                                  read_usb_block, s)) {
+            (void)send_error(s);
+            /* A short/failed batch may leave raw block bytes queued. Close the
+             * transport instead of interpreting those bytes as a new header. */
+            sw_marisko_usb_disconnect(s);
+            return false;
+        }
         /* Rome expects one ACK after the entire batch, not one per block. */
         return send_ok(s, NULL, 0u);
     }
@@ -143,7 +153,8 @@ bool sw_marisko_usb_handle_one(sw_marisko_usb_server_t *s)
 
     /* This compact server only owns the song path. Do not silently consume
      * arbitrary/possibly huge payloads for commands it does not implement. */
-    return send_error(s);
+    (void)send_error(s);
+    return false;
 }
 
 void sw_marisko_usb_disconnect(sw_marisko_usb_server_t *s)
