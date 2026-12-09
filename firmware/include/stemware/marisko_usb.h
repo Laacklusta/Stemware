@@ -27,6 +27,8 @@ typedef struct {
     bool (*write_all)(void *context, const uint8_t *data, uint32_t length);
     /* Optional playback coordination for a shared eMMC/audio bus. */
     void (*pause_audio)(void *context);
+    /* Called after each successfully written/verified block to refresh Guardian. */
+    void (*storage_progress)(void *context);
     void (*song_committed)(void *context, uint16_t song_index,
                            uint32_t start_block, uint32_t audio_blocks);
 } sw_marisko_usb_io_t;
