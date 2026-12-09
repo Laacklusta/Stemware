@@ -1,0 +1,96 @@
+#include "stemware/sp1_disk.h"
+
+#include <assert.h>
+#include <stdint.h>
+#include <string.h>
+
+#define BLOCKS 64u
+typedef struct {
+    uint8_t bytes[BLOCKS][512];
+    uint32_t capacity;
+    uint32_t lock_depth;
+    uint32_t flushes;
+    bool session;
+    uint32_t session_next;
+    uint32_t session_left;
+} fake_emmc_t;
+
+static bool rd(void *ctx,uint32_t b,uint8_t d[512])
+{
+    fake_emmc_t *f=ctx;if(b>=f->capacity)return false;memcpy(d,f->bytes[b],512);return true;
+}
+static bool wr(void *ctx,uint32_t b,const uint8_t d[512])
+{
+    fake_emmc_t *f=ctx;if(b>=f->capacity)return false;memcpy(f->bytes[b],d,512);return true;
+}
+static bool mb(void *ctx,uint32_t b,uint32_t n)
+{
+    fake_emmc_t *f=ctx;if(f->session||b>=f->capacity||n>f->capacity-b)return false;
+    f->session=true;f->session_next=b;f->session_left=n;return true;
+}
+static bool mw(void *ctx,const uint8_t d[512])
+{
+    fake_emmc_t *f=ctx;if(!f->session||!f->session_left)return false;
+    memcpy(f->bytes[f->session_next++],d,512);f->session_left--;return true;
+}
+static bool me(void *ctx)
+{
+    fake_emmc_t *f=ctx;if(!f->session)return false;f->session=false;return true;
+}
+static bool flush(void *ctx){((fake_emmc_t*)ctx)->flushes++;return true;}
+static uint32_t cap(void *ctx){return ((fake_emmc_t*)ctx)->capacity;}
+static void lock(void *ctx){((fake_emmc_t*)ctx)->lock_depth++;}
+static void unlock(void *ctx){fake_emmc_t*f=ctx;assert(f->lock_depth);f->lock_depth--;}
+
+static void make_disk(fake_emmc_t *f,sw_sp1_disk_t *d)
+{
+    f->capacity=BLOCKS;
+    sw_sp1_disk_header_t h={0};
+    h.magic=SW_SP1_DISK_MAGIC;h.version=SW_SP1_DISK_VERSION;
+    h.next_free_block=SW_SP1_DISK_DATA_START;
+    memcpy(f->bytes[0],&h,512);
+    sw_sp1_block_io_t io={.context=f,.read_block=rd,.write_block=wr,
+      .multi_begin=mb,.multi_write=mw,.multi_end=me,.flush=flush,
+      .capacity_blocks=cap,.lock=lock,.unlock=unlock};
+    assert(sw_sp1_disk_init(d,&io));
+}
+int main(void)
+{
+    fake_emmc_t f={0};sw_sp1_disk_t d;make_disk(&f,&d);
+    sw_sp1_disk_header_t h;
+    assert(sw_sp1_disk_read_header(&d,&h));
+    assert(h.song_count==0u&&h.next_free_block==9u);
+
+    sw_marisko_upload_ops_t ops=sw_sp1_disk_upload_ops(&d);
+    sw_marisko_upload_t up;uint8_t name[24]="disk song";
+    uint8_t block[512];memset(block,0x5A,sizeof(block));
+    assert(sw_marisko_upload_begin(&up,&ops,name,2u,1u));
+    assert(up.song_index==0u&&up.start_block==9u&&up.total_blocks==3u);
+    assert(sw_marisko_upload_multiblock(&up,block,1u));
+    assert(sw_marisko_upload_multiblock(&up,block,2u));
+    assert(sw_marisko_upload_commit(&up));
+    assert(f.flushes==1u&&f.lock_depth==0u);
+    assert(sw_sp1_disk_read_header(&d,&h));
+    assert(h.song_count==1u&&h.next_free_block==12u);
+    sw_sp1_disk_song_t song;
+    assert(sw_sp1_disk_read_song(&d,0u,&song));
+    assert(strcmp(song.name,"disk song")==0);
+    assert(song.block_start==9u&&song.block_count==2u);
+
+    /* Aborted provisional entry becomes a reusable catalog hole and does
+     * not advance the data allocator. */
+    assert(sw_marisko_upload_begin(&up,&ops,name,1u,0u));
+    assert(up.song_index==1u&&up.start_block==12u);
+    sw_marisko_upload_abort(&up);
+    assert(sw_sp1_disk_read_header(&d,&h));
+    assert(h.next_free_block==12u);
+    assert(sw_marisko_upload_begin(&up,&ops,name,1u,0u));
+    assert(up.song_index==1u&&up.start_block==12u);
+    sw_marisko_upload_abort(&up);
+
+    /* No valid v3 header means no song allocation; this must not format. */
+    memset(f.bytes[0],0,512u);
+    assert(!sw_marisko_upload_begin(&up,&ops,name,1u,0u));
+    assert(f.bytes[0][0]==0u);
+    return 0;
+}
