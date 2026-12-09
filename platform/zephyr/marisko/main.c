@@ -108,8 +108,9 @@ static bool guardian_start(void)
     return true;
 }
 
-/* On any fatal error (incl. stack-overflow fault with HW_STACK_PROTECTION):
- * light all 8 LEDs solid and feed the WDT forever, so a crash is visible. */
+/* On fatal error, light all 8 LEDs solid. feed_wdt() routes through Guardian:
+ * once service progress stops, reloads are withheld and the bootloader WDT
+ * resets the device instead of letting a crashed thread live forever. */
 void k_sys_fatal_error_handler(unsigned int reason, const struct arch_esf *esf)
 {
 	(void)reason; (void)esf;
@@ -907,16 +908,11 @@ int main(void)
 		if (!fn_raw_now && fn_raw_prev) s_fn_hold_tainted = false;
 		fn_raw_prev = fn_raw_now;
 
-		/* Power off: a host command (rome bootloader's POWER_OFF) fires
-		 * immediately -- it isn't a physical hold, there's nothing to debounce.
-		 * The physical button requires a full 3 s continuous hold, symmetric
-		 * with the power-on gate in main()'s startup: a bare tap used to power
-		 * the device off instantly, which is exactly the kind of accidental
-		 * trigger (bumping it in a pocket, brushing it while reaching for
-		 * play) the hold exists to prevent. All 8 LEDs fill progressively over
-		 * the hold as feedback -- the power-off animation -- and releasing
-		 * early aborts with no effect. Skipped entirely mid-upload either way
-		 * (see the uploading guard below). */
+		/* Host POWER_OFF is deliberately not exposed by Stemware's restricted
+		 * USB command set. The physical function button requires a full 3 s
+		 * continuous hold, symmetric with the power-on gate; a tap cannot
+		 * accidentally shut the device down. All LEDs fill progressively and
+		 * releasing early aborts. The gesture is skipped during uploads. */
 		if (!uploading && usb_power_off_requested())
 			enter_system_off();
 
