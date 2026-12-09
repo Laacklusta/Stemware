@@ -402,6 +402,7 @@ static void ui_main(void *a, void *b, void *c)
 	int64_t play_press_ms = 0;
 	bool loop_hold_fired = false;
 	bool play_was_playing = false;
+	bool play_suppressed_until_release = false;
 	int vu_disp = 0;
 	int trk_disp[4] = {0, 0, 0, 0};
 	/* Smooth real-time playback position for the meters. The feed thread's
@@ -435,6 +436,13 @@ static void ui_main(void *a, void *b, void *c)
 
 	while (1) {
 		guardian_report_service(SW_GUARDIAN_CONTROLS);
+		const bool uploading_now = usb_upload_active();
+		if (uploading_now) {
+			audio_pause();
+			audio_loop_stop();
+			play_suppressed_until_release = true;
+			loop_hold_fired = false;
+		}
 		/* Faders → per-stem mix gain. Sample ONE fader per tick (round-robin):
 		 * each fader updates every 4 ticks ≈ 32 ms, still real-time. Hold the
 		 * previous gain on a failed read (no stutter). With oversampling bypassed
@@ -501,28 +509,35 @@ static void ui_main(void *a, void *b, void *c)
 		 * -- reuse that read rather than sampling AIN0 twice. Window per the
 		 * original main()-loop code: idle≈0, play≈1808, track1≈210. */
 		bool play_now = debounce(ain0 >= 1650 && ain0 <= 1980, &db_play);
-		if (play_now && !play_prev) {
-			play_press_ms = k_uptime_get();
-			play_was_playing = audio_is_playing();
-			/* Arm the momentary loop at the press boundary. This avoids losing a
-			 * hold while the audio feed is busy; a short press is resolved as the
-			 * ordinary play/pause action when it is released below. */
-			audio_play();
-			audio_loop_start();
-			loop_hold_fired = true;
-		}
-		if (!play_now && play_prev) {
-			audio_loop_stop();
-			if (k_uptime_get() - play_press_ms < LOOP_HOLD_MS) {
-				/* The press temporarily starts playback so a hold can loop. For
-				 * a short tap, resolve exactly one normal toggle from the state
-				 * before the press—never play-then-toggle. */
-				if (play_was_playing) audio_pause();
-				else                 audio_play();
+		if (play_suppressed_until_release) {
+			/* A press begun during upload must not turn into a surprise Play
+			 * when the transfer finishes. Require a fresh release/press cycle. */
+			if (!play_now) {
+				play_suppressed_until_release = false;
+				play_prev = false;
+			} else {
+				play_prev = true;
 			}
+		} else if (!uploading_now) {
+			if (play_now && !play_prev) {
+				play_press_ms = k_uptime_get();
+				play_was_playing = audio_is_playing();
+				/* Arm the momentary loop at the press boundary. */
+				audio_play();
+				audio_loop_start();
+				loop_hold_fired = true;
+			}
+			if (!play_now && play_prev) {
+				audio_loop_stop();
+				if (k_uptime_get() - play_press_ms < LOOP_HOLD_MS) {
+					if (play_was_playing) audio_pause();
+					else                 audio_play();
+				}
+			}
+			play_prev = play_now;
 		}
-		play_prev = play_now;
-		bool looping_now = play_now && loop_hold_fired;
+		bool looping_now = !uploading_now && !play_suppressed_until_release &&
+		                   play_now && loop_hold_fired;
 
 		/* Ladder 2 (AIN1): prev≈399, vol-≈729, next≈1207, vol+≈1806. */
 		int ain1 = saadc_read(2u);
@@ -578,12 +593,14 @@ static void ui_main(void *a, void *b, void *c)
 		/* Prev/next rocker: skip song + ensure playing. Wraparound to/from the
 		 * ends is handled inside audio_skip -> change_song (modulo arithmetic in
 		 * audio.c), not here. */
-		if (looping_now) {
-			if (next_now && !next_prev) audio_loop_move(1);
-			if (prev_now && !prev_prev) audio_loop_move(-1);
-		} else {
-			if (next_now && !next_prev) { audio_skip(1);  audio_play(); }
-			if (prev_now && !prev_prev) { audio_skip(-1); audio_play(); }
+		if (!uploading_now) {
+			if (looping_now) {
+				if (next_now && !next_prev) audio_loop_move(1);
+				if (prev_now && !prev_prev) audio_loop_move(-1);
+			} else {
+				if (next_now && !next_prev) { audio_skip(1);  audio_play(); }
+				if (prev_now && !prev_prev) { audio_skip(-1); audio_play(); }
+			}
 		}
 		volup_prev = volup_now;
 		voldn_prev = voldn_now;
