@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static guardrails for the compile-only SP-1 Zephyr scaffold."""
+"""Static guardrails for default-safe and opt-in SP-1 Zephyr builds."""
 
 from pathlib import Path
 
@@ -24,6 +24,7 @@ required = [
 for setting in required:
     assert setting in CONF, f"missing compile-only safety setting: {setting}"
 
+assert 'source "Kconfig.zephyr"' in KCONFIG
 assert "default n" in KCONFIG
 assert "CONFIG_STEMWARE_ENABLE_SP1_HARDWARE=y" not in CONF
 assert "CONFIG_STEMWARE_ENABLE_SP1_HARDWARE=y" in PREFLIGHT
@@ -37,6 +38,11 @@ assert ".storage_init = hardware_not_ready" in ADAPTER
 assert "sw_app_init(&app, &platform" in MAIN
 assert "k_sleep(K_FOREVER)" in MAIN
 assert "guardian_start()" in MARISKO_MAIN
+assert "audio_shutdown(1000u)" in MARISKO_MAIN
+assert "SW_GUARDIAN_AUDIO | SW_GUARDIAN_STORAGE | SW_GUARDIAN_APP" in MARISKO_MAIN
+assert "guardian_report_service" in MARISKO_MAIN
+assert "k_spin_lock(&s_guardian_lock)" in MARISKO_MAIN
+assert "for (int ch = 0; ch < 8; ++ch)" in MARISKO_MAIN
 assert "audio_set_heartbeat_hook(guardian_audio_heartbeat)" in MARISKO_MAIN
 assert "guardian_storage_heartbeat" in MARISKO_MAIN
 assert "sw_marisko_usb_zephyr_set_storage_heartbeat_hook(guardian_storage_heartbeat)" in MARISKO_MAIN
@@ -53,6 +59,7 @@ assert "marisko/pwm.c" in BUILD
 assert "marisko/saadc.c" in BUILD
 assert "marisko/battery.c" in BUILD
 assert "src/marisko_main_reference.c" in BUILD
+assert "if(NOT CONFIG_STEMWARE_ENABLE_SP1_HARDWARE)" in BUILD
 assert "src/marisko_emmc.c" in BUILD
 assert "src/marisko_usb_zephyr.c" in BUILD
 assert "firmware/src/sp1_disk.c" in BUILD
