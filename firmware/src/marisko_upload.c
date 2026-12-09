@@ -123,10 +123,25 @@ static bool recover_rejected_block(sw_marisko_upload_t *u,
     return false;
 }
 
-bool sw_marisko_upload_multiblock(sw_marisko_upload_t *u,
-                                  const uint8_t *blocks, uint16_t count)
+typedef struct {
+    const uint8_t *next;
+} memory_reader_t;
+
+static bool read_memory_block(void *context, uint8_t data[SW_MARISKO_BLOCK_SIZE])
 {
-    if (u == NULL || blocks == NULL || u->state != SW_MARISKO_UPLOAD_ACTIVE)
+    memory_reader_t *reader = (memory_reader_t *)context;
+    if (reader == NULL || reader->next == NULL) return false;
+    memcpy(data, reader->next, SW_MARISKO_BLOCK_SIZE);
+    reader->next += SW_MARISKO_BLOCK_SIZE;
+    return true;
+}
+
+bool sw_marisko_upload_multiblock_stream(sw_marisko_upload_t *u,
+                                         uint16_t count,
+                                         sw_marisko_upload_read_fn read_block,
+                                         void *read_context)
+{
+    if (u == NULL || read_block == NULL || u->state != SW_MARISKO_UPLOAD_ACTIVE)
         return false;
     if (count == 0u || (uint32_t)count > u->total_blocks - u->blocks_written)
         return fail(u, SW_MARISKO_UPLOAD_ERROR_RANGE);
@@ -137,8 +152,11 @@ bool sw_marisko_upload_multiblock(sw_marisko_upload_t *u,
             return fail(u, SW_MARISKO_UPLOAD_ERROR_SESSION);
     }
 
+    uint8_t block[SW_MARISKO_BLOCK_SIZE];
     for (uint16_t i = 0u; i < count; ++i) {
-        const uint8_t *block = blocks + ((size_t)i * SW_MARISKO_BLOCK_SIZE);
+        if (!read_block(read_context, block))
+            return fail(u, SW_MARISKO_UPLOAD_ERROR_READ);
+
         if (!u->ops.multi_write(u->ops.context, block)) {
             u->failed_block = u->blocks_written;
             if (!recover_rejected_block(u, block))
@@ -155,6 +173,14 @@ bool sw_marisko_upload_multiblock(sw_marisko_upload_t *u,
         }
     }
     return true;
+}
+
+bool sw_marisko_upload_multiblock(sw_marisko_upload_t *u,
+                                  const uint8_t *blocks, uint16_t count)
+{
+    if (blocks == NULL) return false;
+    memory_reader_t reader = { .next = blocks };
+    return sw_marisko_upload_multiblock_stream(u, count, read_memory_block, &reader);
 }
 
 bool sw_marisko_upload_commit(sw_marisko_upload_t *u)
