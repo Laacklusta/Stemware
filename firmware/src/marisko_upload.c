@@ -54,10 +54,15 @@ bool sw_marisko_upload_begin(sw_marisko_upload_t *u,
                            level_blocks, &u->song_index, &u->start_block)) {
         return fail(u, SW_MARISKO_UPLOAD_ERROR_BEGIN);
     }
-    if (u->start_block > UINT32_MAX - u->total_blocks) {
+
+    /* begin_song has now reserved a provisional catalog entry. Mark ownership
+     * immediately so every later validation failure removes that reservation.
+     * In particular, a wrapped extent must not strand a visible catalog slot. */
+    u->provisional_active = true;
+    if (u->song_index == UINT16_MAX ||
+        u->start_block > UINT32_MAX - u->total_blocks) {
         return fail(u, SW_MARISKO_UPLOAD_ERROR_RANGE);
     }
-    u->provisional_active = true;
     u->state = SW_MARISKO_UPLOAD_ACTIVE;
     return true;
 }
