@@ -15,8 +15,9 @@ Stemware aims to reproduce the original player experience while incorporating ca
 - Per-stem Q15 gain, mute and solo controls plus master gain.
 - Bluetooth headphone-output policy state machine (A2DP source driver still required).
 - Marisko/Rome-compatible song-upload state machine: SONG_BEGIN, single-block CMD24 path, CMD25 multi-block batches, readback verification after ambiguous write rejection, exact-address retries, and commit/abort checks.
-- Rome-compatible 5-byte USB command framing for PING and song upload commands, streaming data through a fixed 512-byte buffer.
-- SP1F v3 header/catalog allocation logic with capacity checks, provisional song entries, deleted-slot reuse, audio/level extents and commit/abort handling. The physical USB CDC transport and eMMC driver are not connected yet.
+- Rome-compatible 5-byte USB command framing for PING, DISK_INFO, CATALOG_READ, and song upload commands, streaming data through fixed 512-byte buffers.
+- SP1F v3 header/catalog allocation logic with capacity checks, provisional song entries, deleted-slot reuse, audio/level extents and commit/abort handling.
+- Marisko's MIT-licensed eMMC driver and a Zephyr CDC ACM transport adapter are included in the compile-only target. They are not initialized by the application yet; watchdog authorization and physical-device validation remain blockers.
 - Separate ordered, checksummed upload staging with per-chunk and whole-payload CRC-32.
 - Configurable pause/resume amplitude envelope. This is only a transport/mixer primitive; it is not yet the original tape-stop pitch effect.
 - SP-1 hardware contract capturing documented nRF52840, flash window, I2S pin mapping and audio format.
@@ -28,7 +29,7 @@ Stemware aims to reproduce the original player experience while incorporating ca
 | firmware/audio | Audio decoding, synchronized four-stem DSP, tape effects and I2S DMA |
 | firmware/bluetooth | CYBT-353027-02 A2DP-source control and Bluetooth audio routing |
 | firmware/controls | Original buttons, gestures and LEDs |
-| firmware/storage | SP1F v3 metadata and allocation (host-tested); physical eMMC driver still pending |
+| firmware/storage | SP1F v3 metadata (host-tested); Marisko eMMC driver compiles but is not activated |
 | firmware/marisko_upload | Marisko-compatible song upload state machine and CMD25 recovery |
 | firmware/usb | Host connection and high-throughput transfers |
 | guardian | Watchdog policy, fault identification and reset request |
