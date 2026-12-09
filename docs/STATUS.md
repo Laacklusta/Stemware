@@ -14,10 +14,10 @@ Legend: Planned = specified but not implemented; Scaffold = interfaces or projec
 | Guardian health policy | Implemented (portable core) | Connect real SP-1 watchdog/reset drivers; hardware fault injection |
 | Boot and recovery | Planned | Confirm SYSTEM_OFF handoff, RESETREAS behavior and protected flash layout |
 | Crash journal, safe mode and rollback | Planned | Verify safe persistent region and bootloader support |
-| Audio codec and I2S drivers | Planned; shared clock topology and both known word/block formats documented | Codec initialization, clocking and DMA validation on device; Wakes uses 16-bit/96-frame blocks, Marisko uses 24-bit/128-frame blocks |
+| Audio codec and I2S drivers | Marisko CS42L42/TAS2505 codec and 24-bit I2S playback source vendored and compile-targeted; not activated | Codec initialization, clocking, DMA, output routing and underrun validation on device |
 | Bluetooth policy and output routing | Implemented (portable state machine) | Unit tests; connect to CYW20706 A2DP-source driver and verify shared I2S clocks/format |
 | Bluetooth radio, pairing and A2DP source | Planned | Matching Infineon BTSDK, module firmware, UART protocol, SBC source role and headphone tests |
-| Controls and LEDs | Planned | Complete control map and LED reference tests |
+| Controls and LEDs | Marisko SAADC, PWM, LED, battery and UI/power-loop reference vendored and compile-targeted; not activated | Verify analog ladder/fader thresholds and LED behavior on the user's board |
 | Transfer staging and integrity | Implemented (ordered chunks + CRC-32) | Host tests; independent from the SP-1 wire protocol |
 | Marisko-compatible song upload core | Implemented (CMD24/CMD25 state machine, 96-block Rome batch target, readback/retry recovery, abort/incomplete-commit protection) | Host fake-eMMC tests; exercise through compiled Marisko eMMC adapter on a test device |
 | Rome-compatible USB song protocol | Implemented (5-byte framing, DISK_INFO/CATALOG_READ and SONG_BEGIN/BLOCK/MULTIBLOCK/COMMIT; streaming 512-byte buffer; Zephyr CDC ACM adapter) | Host byte-stream test passes; Zephyr transport compiled but not activated in main |
