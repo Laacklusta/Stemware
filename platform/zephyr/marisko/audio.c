@@ -700,7 +700,7 @@ void audio_loop_change_divider(int direction)
 
 void audio_loop_move(int direction)
 {
-	if (s_storage_busy) return;
+	if (atomic_get(&s_storage_busy) != 0) return;
 	(void)direction;
 	/* Re-anchor at a decoded block boundary; this is safe for the ADPCM state
 	 * and gives the rocker a responsive momentary loop gesture. */
