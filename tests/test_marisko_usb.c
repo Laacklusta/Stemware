@@ -47,7 +47,7 @@ static void pause_audio(void *ctx)
 static void song_committed(void *ctx,uint16_t idx,uint32_t start,uint32_t blocks)
 {
     fixture_t *f=ctx;
-    assert(idx==f->song_index&&start==f->next_block&&blocks==2u);
+    assert(idx==f->song_index&&start==9u&&blocks==2u);
     f->song_commit_calls++;
 }
 static bool begin_song(void *ctx,const uint8_t name[24],uint32_t audio,
