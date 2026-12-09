@@ -8,6 +8,8 @@ https://github.com/jackiscool123123121/marisko (MIT License):
 - emmc.c / emmc.h
 - leds.c / leds.h
 - pwm.c / pwm.h
+- saadc.c / saadc.h
+- battery.c / battery.h
 - util.h
 
 The original copyright and source comments are retained in the files.
