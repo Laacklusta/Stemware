@@ -9,12 +9,12 @@ Legend: Planned = specified but not implemented; Scaffold = interfaces or projec
 | Stem gain, mute, solo and master gain | Implemented (Q15 control policy) | Audio quality, clipping and hardware mixer tests |
 | Synchronized stem PCM cursors | Implemented (host-portable mixer) | Test real-time decoder/DMA pipeline and underrun behavior |
 | Pause/resume amplitude transition | Implemented (configurable linear envelope only) | Measure original tape-stop pitch/time curve; implement dedicated DSP effect |
-| SP-1 board contract | Scaffold (public Wiki facts captured) | Verify exact board revision and SDK definitions |
-| Zephyr integration | Scaffold (compile-only, fail-closed) | Build against pinned Wakes board definition; hardware activation requires separate safety review |
+| SP-1 board contract | Implemented (public board facts + regression test) | Verify exact board revision on the user's hardware |
+| Zephyr integration | Scaffold (compile-only, fail-closed; CI compile passes on supported runner) | Hardware activation requires separate safety review |
 | Guardian health policy | Implemented (portable core) | Connect real SP-1 watchdog/reset drivers; hardware fault injection |
 | Boot and recovery | Planned | Confirm SYSTEM_OFF handoff, RESETREAS behavior and protected flash layout |
 | Crash journal, safe mode and rollback | Planned | Verify safe persistent region and bootloader support |
-| Audio codec and I2S drivers | Planned | Codec initialization, clocking and DMA validation on device |
+| Audio codec and I2S drivers | Planned; board format/clock contract verified | Codec initialization, clocking and DMA validation on device; Wakes reference is 16-bit stereo, 48 kHz, 96-frame blocks |
 | Bluetooth policy and output routing | Implemented (portable state machine) | Unit tests; connect to CYW20706 A2DP-source driver and verify shared I2S clocks/format |
 | Bluetooth radio, pairing and A2DP source | Planned | Matching Infineon BTSDK, module firmware, UART protocol, SBC source role and headphone tests |
 | Controls and LEDs | Planned | Complete control map and LED reference tests |
