@@ -81,10 +81,24 @@ int main(void)
     uint8_t block[512];memset(block,0x5A,sizeof(block));
     assert(sw_marisko_upload_begin(&up,&ops,name,2u,1u));
     assert(up.song_index==0u&&up.start_block==9u&&up.total_blocks==3u);
+
+    /* A reservation is RAM-only. A reboot during upload must see the old
+     * allocator and an empty catalog, not a partially uploaded song. */
+    sw_sp1_disk_t rebooted;
+    assert(sw_sp1_disk_init(&rebooted,&d.io));
+    assert(sw_sp1_disk_read_header(&rebooted,&h));
+    assert(h.song_count==0u&&h.next_free_block==9u);
+    assert(sw_sp1_disk_read_song(&rebooted,0u,&(sw_sp1_disk_song_t){0}));
+    sw_sp1_disk_song_t hidden;
+    assert(sw_sp1_disk_read_song(&rebooted,0u,&hidden));
+    assert(hidden.name[0]==0);
+
     assert(sw_marisko_upload_multiblock(&up,block,1u));
     assert(sw_marisko_upload_multiblock(&up,block,2u));
+    assert(sw_sp1_disk_read_song(&d,0u,&hidden));
+    assert(hidden.name[0]==0); /* still hidden until commit */
     assert(sw_marisko_upload_commit(&up));
-    assert(f.flushes==2u&&f.lock_depth==0u);
+    assert(f.flushes==3u&&f.lock_depth==0u);
     assert(sw_sp1_disk_read_header(&d,&h));
     assert(h.song_count==1u&&h.next_free_block==12u);
     sw_sp1_disk_song_t song;
@@ -94,22 +108,23 @@ int main(void)
     assert(sw_sp1_disk_read_catalog_block(&d,0u,raw_catalog));
     assert(memcmp(raw_catalog,"disk song",9u)==0);
 
-    /* Aborted provisional entry becomes a reusable catalog hole and does
-     * not advance the data allocator. */
+    /* Aborting an in-RAM reservation writes no catalog or allocator data. */
     assert(sw_marisko_upload_begin(&up,&ops,name,1u,0u));
     assert(up.song_index==1u&&up.start_block==12u);
     sw_marisko_upload_abort(&up);
     assert(sw_sp1_disk_read_header(&d,&h));
-    assert(h.next_free_block==12u);
+    assert(h.song_count==1u&&h.next_free_block==12u);
+    assert(sw_sp1_disk_read_song(&d,1u,&song));
+    assert(song.name[0]==0);
     assert(sw_marisko_upload_begin(&up,&ops,name,1u,0u));
     assert(up.song_index==1u&&up.start_block==12u);
     sw_marisko_upload_abort(&up);
 
-    /* Metadata flush failure must roll the allocator back and abort the
-     * provisional catalog entry rather than publish a non-durable song. */
+    /* If catalog publication is not durable, cleanup clears it before
+     * rolling the allocator back. */
     assert(sw_marisko_upload_begin(&up,&ops,name,1u,0u));
     assert(sw_marisko_upload_multiblock(&up,block,1u));
-    f.fail_flush_at=f.flushes+2u; /* audio flush passes; metadata flush fails */
+    f.fail_flush_at=f.flushes+3u; /* audio + allocator flush pass; catalog flush fails */
     assert(!sw_marisko_upload_commit(&up));
     assert(sw_sp1_disk_read_header(&d,&h));
     assert(h.next_free_block==12u);
