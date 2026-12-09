@@ -69,9 +69,6 @@ typedef struct {
 bool disk_read_header(disk_header_t *hdr);
 bool disk_write_header(const disk_header_t *hdr);
 
-/* Writes a fresh header (block 0) and zeroes all catalog blocks (1–8). */
-bool disk_format(void);
-
 /* Read/write a single song entry by catalog index (0–127). */
 bool disk_read_song(uint16_t idx, disk_song_entry_t *entry);
 bool disk_write_song(uint16_t idx, const disk_song_entry_t *entry);
