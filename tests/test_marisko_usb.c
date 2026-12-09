@@ -22,6 +22,7 @@ typedef struct {
     uint32_t catalog_reads;
     uint32_t pause_calls;
     uint32_t song_commit_calls;
+    uint32_t storage_progress_calls;
 } fixture_t;
 
 static bool read_exact(void *ctx, uint8_t *data, uint32_t length)
@@ -49,6 +50,10 @@ static void song_committed(void *ctx,uint16_t idx,uint32_t start,uint32_t blocks
     fixture_t *f=ctx;
     assert(idx==f->song_index&&start==9u&&blocks==2u);
     f->song_commit_calls++;
+}
+static void storage_progress(void *ctx)
+{
+    fixture_t *f=ctx;f->storage_progress_calls++;
 }
 static bool begin_song(void *ctx,const uint8_t name[24],uint32_t audio,
                        uint32_t levels,uint16_t *idx,uint32_t *start)
@@ -121,7 +126,7 @@ int main(void)
       .abort_song=abort_song,.read_disk_info=read_disk_info,
       .read_catalog_block=read_catalog_block};
     sw_marisko_usb_io_t io={.context=&f,.read_exact=read_exact,.write_all=write_all,
-      .pause_audio=pause_audio,.song_committed=song_committed};
+      .pause_audio=pause_audio,.storage_progress=storage_progress,.song_committed=song_committed};
     sw_marisko_usb_server_t server;
     assert(sw_marisko_usb_server_init(&server,&io,&storage));
 
@@ -161,7 +166,7 @@ int main(void)
     expect_ok(&f,4625u); /* one batch ACK */
     expect_ok(&f,4630u); /* SONG_COMMIT */
     assert(f.committed==1u&&f.next_block==11u);
-    assert(f.pause_calls==1u&&f.song_commit_calls==1u);
+    assert(f.pause_calls==1u&&f.song_commit_calls==1u);\n    assert(f.storage_progress_calls==3u);
     assert(memcmp(f.disk[9],payload,512)==0);
     assert(memcmp(f.disk[10],payload+512,512)==0);
 
@@ -173,7 +178,7 @@ int main(void)
     command(&g,SW_MARISKO_CMD_SONG_MULTIBLOCK,multi_header,2u);
     assert(sw_marisko_usb_handle_one(&server));
     assert(!sw_marisko_usb_handle_one(&server));
-    assert(g.aborts==1u&&g.pause_calls==1u&&g.song_commit_calls==0u);
+    assert(g.aborts==1u&&g.pause_calls==1u&&g.song_commit_calls==0u);\n    assert(g.storage_progress_calls==1u);
 
     /* Rome's read-only inspection commands return the raw 512-byte header and
      * all eight catalog blocks (4096 bytes) without touching storage. */
