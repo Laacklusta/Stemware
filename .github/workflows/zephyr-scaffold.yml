@@ -57,8 +57,10 @@ jobs:
 
       # Zephyr 4.3.1's CMake logic is not compatible with the runner's CMake 4.5.x.
       # Pin a known CMake 3.x release for reproducible configuration.
-      - name: Pin compatible CMake
-        run: python -m pip install "cmake==3.31.6"
+      - name: Pin compatible CMake and install ELF safety checker
+        run: |
+          python -m pip install "cmake==3.31.6"
+          python -m pip install -r stemware/platform/zephyr/tests/requirements.txt
 
       - name: Apply Wakes' required Zephyr patches
         shell: bash
@@ -87,6 +89,13 @@ jobs:
           west build -p always -b stem_player -d build-hw-preflight stemware/platform/zephyr -- \
             "-DBOARD_ROOT=$GITHUB_WORKSPACE/wakes-sp1" \
             "-DOVERLAY_CONFIG=$GITHUB_WORKSPACE/stemware/platform/zephyr/prj_hardware_preflight.conf"
+
+      - name: Verify SP-1 flash slot and no-format symbols in both ELFs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 stemware/platform/zephyr/tests/check_image_layout.py build
+          python3 stemware/platform/zephyr/tests/check_image_layout.py build-hw-preflight
 
       - name: Verify neither build produced a flashable BIN or HEX
         shell: bash
