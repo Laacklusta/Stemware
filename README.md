@@ -37,7 +37,7 @@ GitHub Actions runs the host tests plus two Zephyr builds:
 1. Default inert configuration.
 2. Opt-in hardware runtime compile/link preflight.
 
-Both Zephyr builds suppress BIN/HEX output and CI verifies that no flashable image was generated. This is compile validation, not hardware validation.
+Both routine Zephyr builds suppress BIN/HEX output and CI verifies that no flashable image was generated. A separate manual-only workflow can build an experimental BIN artifact after explicit confirmation; it does not flash the device. Any candidate remains unvalidated until the staged checks in [docs/HARDWARE-TEST-PLAN.md](docs/HARDWARE-TEST-PLAN.md) pass. This is compile validation, not hardware validation.
 
 ## Zephyr configuration
 
