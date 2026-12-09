@@ -15,7 +15,7 @@ if (-not (Test-Path $boardDts)) {
 }
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
-if ($repoRoot -match "\\s") {
+if ($repoRoot -match "\s") {
     throw "The Stemware checkout path must not contain spaces for this Zephyr build."
 }
 $boardRoot = (Resolve-Path $WakesRoot).Path.Replace("\", "/")
