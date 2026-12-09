@@ -36,7 +36,7 @@ bool sw_marisko_emmc_init(sw_marisko_emmc_t *s)
     sw_sp1_disk_header_t h;
     if(!sw_sp1_disk_read_header(&s->disk,&h) ||
        h.next_free_block>emmc_capacity_blocks()){
-        /* Deliberately no disk_format(): unknown media remains unchanged. */
+        /* Never initialize or rewrite an unrecognized on-disk layout. */
         emmc_power_down();return false;
     }
     s->initialized=true;
