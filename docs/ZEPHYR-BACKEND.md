@@ -51,7 +51,7 @@ The script checks the external board definition and delegates to west. The build
 ## Current limits
 
 - The default `src/main.c` remains inert. The opt-in Marisko runtime is compile-tested separately and remains unflashed/untested on hardware.
-- The opt-in runtime routes Marisko driver watchdog requests through Guardian. Startup feeding is time-bounded; runtime feeding requires AUDIO, STORAGE and APP heartbeats. This policy is compile-tested, not yet hardware-validated.
+- The opt-in runtime routes Marisko driver watchdog requests through Guardian. Startup feeding is capped at 12 seconds; runtime feeding requires AUDIO, STORAGE, APP and CONTROLS heartbeats, with a 2-second service deadline. Each upload block reports progress so a long but advancing batch does not look hung. This policy is compile-tested, not yet hardware-validated.
 - Marisko's CS42L42/TAS2505 codec and 24-bit I²S/ADPCM playback, SAADC, PWM, LED, battery, and control/power-loop sources are compiled. The opt-in runtime initializes them; default CI does not. Audio shutdown now waits for the I²S feed thread before powering down codecs/eMMC.
 - The Marisko eMMC driver, SP1F v3 adapter, and restricted Rome-compatible USB CDC transport are compiled. The opt-in runtime initializes them and validates the existing header; no format command is exposed. No physical eMMC access has been performed.
 - No CYW20706 firmware, UART commands, or A2DP source is present.
