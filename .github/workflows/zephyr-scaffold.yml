@@ -1,4 +1,4 @@
-name: Zephyr SP-1 scaffold build
+name: Zephyr SP-1 compile and hardware preflight
 
 on:
   push:
@@ -25,7 +25,7 @@ permissions:
 
 jobs:
   zephyr-scaffold:
-    name: Compile-only SP-1 Zephyr scaffold
+    name: Default scaffold + opt-in hardware compile (no flash images)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -80,12 +80,22 @@ jobs:
           west build -p always -b stem_player stemware/platform/zephyr -- \
             "-DBOARD_ROOT=$GITHUB_WORKSPACE/wakes-sp1"
 
-      - name: Verify no flashable BIN or HEX was generated
+      - name: Build opt-in hardware runtime (compile-only preflight)
+        shell: bash
+        run: |
+          set -euxo pipefail
+          west build -p always -b stem_player -d build-hw-preflight stemware/platform/zephyr -- \
+            "-DBOARD_ROOT=$GITHUB_WORKSPACE/wakes-sp1" \
+            "-DOVERLAY_CONFIG=$GITHUB_WORKSPACE/stemware/platform/zephyr/prj_hardware_preflight.conf"
+
+      - name: Verify neither build produced a flashable BIN or HEX
         shell: bash
         run: |
           set -euo pipefail
-          if find build/zephyr -maxdepth 1 -type f \( -name '*.bin' -o -name '*.hex' \) | grep -q .; then
-            echo "::error::Compile-only scaffold unexpectedly produced a BIN/HEX image."
-            exit 1
-          fi
-          echo "PASS: no BIN or HEX firmware image was generated."
+          for output in build/zephyr build-hw-preflight/zephyr; do
+            if find "$output" -maxdepth 1 -type f \( -name '*.bin' -o -name '*.hex' \) | grep -q .; then
+              echo "::error::Compile-only build unexpectedly produced a BIN/HEX image in $output."
+              exit 1
+            fi
+          done
+          echo "PASS: default and opt-in hardware builds produced no BIN or HEX images."
