@@ -607,7 +607,13 @@ bool audio_shutdown(uint32_t timeout_ms)
     const int64_t deadline = k_uptime_get() + timeout_ms;
     while (!s_feed_stopped && k_uptime_get() < deadline)
         k_sleep(K_MSEC(1));
-    return s_feed_stopped;
+    if (s_feed_stopped) return true;
+    /* Force DMA to drop queued blocks, but do not claim the feed thread has
+     * exited. The caller must not power down eMMC/codec until it really stops. */
+    if (s_i2s != NULL)
+        (void)i2s_trigger(s_i2s, I2S_DIR_TX, I2S_TRIGGER_DROP);
+    s_running = false;
+    return false;
 }
 
 void audio_set_source(audio_source_t src)
