@@ -5,6 +5,7 @@ on:
     branches: [main, "feature/**"]
     paths:
       - "platform/zephyr/**"
+      - "platform/sp01/**"
       - "firmware/**"
       - "guardian/**"
       - "docs/ZEPHYR-BACKEND.md"
@@ -12,6 +13,7 @@ on:
   pull_request:
     paths:
       - "platform/zephyr/**"
+      - "platform/sp01/**"
       - "firmware/**"
       - "guardian/**"
       - "docs/ZEPHYR-BACKEND.md"
