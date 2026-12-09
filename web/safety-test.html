@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stemware · Safety Test Bench</title>
+<style>
+:root{color-scheme:dark;--bg:#101114;--panel:#191b20;--line:#30343d;--lime:#d5ff42;--muted:#9ba2ae;--red:#ff6969;--green:#a9ed69;--amber:#ffc45c}
+*{box-sizing:border-box}body{margin:0;padding:28px;background:var(--bg);color:#f2f3f5;font:14px/1.5 system-ui,sans-serif}
+main{max-width:900px;margin:auto}h1{font-size:25px;letter-spacing:.04em;margin:0}h2{font-size:16px;margin:0 0 12px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.sub{color:var(--muted);margin:6px 0 18px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:17px;margin:13px 0}
+.notice{border-left:3px solid var(--amber);padding:9px 12px;background:#242018;color:#f3d9a2;border-radius:5px}
+button{background:#292c33;color:white;border:1px solid #424752;border-radius:9px;padding:11px 16px;font:600 14px system-ui;cursor:pointer}
+button.primary{background:var(--lime);color:#15170e;border-color:var(--lime)}button:disabled{opacity:.5;cursor:wait}
+#summary{font-size:18px;font-weight:700;margin:12px 0 0}.muted{color:var(--muted)}
+#results{display:grid;gap:7px}.test{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:9px 11px;background:#121418;border:1px solid var(--line);border-radius:8px}
+.test small{display:block;color:var(--muted);font-weight:400}.pass{color:var(--green)}.fail{color:var(--red)}.pending{color:var(--muted)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#101216;border:1px solid var(--line);border-radius:8px;padding:12px;max-height:300px;overflow:auto;color:#c8cdd5}
+footer{color:var(--muted);font-size:12px;margin:18px 0}
+</style>
+</head>
+<body><main>
+<header><h1>STEMWARE / SAFETY TEST BENCH</h1><span id="load" class="muted">Loading compiled C module…</span></header>
+<p class="sub">Automated tests for the portable C core. No audio output and no connection to a physical player.</p>
+<div class="notice"><b>Hardware isolation:</b> this page runs inside WebAssembly. It has no USB, eMMC, bootloader, codec, or device-write interface. A passing test validates only the code paths exercised here; it cannot certify a firmware flash as safe.</div>
+<section class="panel">
+<h2>Test runner</h2>
+<button id="run" class="primary" disabled>Run all tests</button>
+<button id="clear">Clear results</button>
+<div id="summary">Waiting for C/WASM module…</div>
+<p class="muted" id="detail">The test runner will initialize clean test state before each test group.</p>
+</section>
+<section class="panel"><h2>Test results</h2><div id="results"><div class="muted">No tests have run yet.</div></div></section>
+<section class="panel"><h2>Execution log</h2><pre id="log">Waiting for WASM…</pre></section>
+<footer>Stemware safety bench · Calls the compiled C bridge directly. Application supervisor (sw_app_*) is exercised by the native C test suite in GitHub Actions; this browser build does not emulate board hardware.</footer>
+</main>
+<script type="module">
+import createStemware from './wasm/stemware-core.js';
+const $=s=>document.querySelector(s);
+const M=await createStemware();
+const call=(name,...args)=>M.ccall(name,'number',args.map(()=> 'number'),args);
+const u=(name,...args)=>call(name,...args)>>>0;
+const names=['sw_web_init','sw_web_command','sw_web_tick','sw_web_set_stem','sw_web_set_master','sw_web_stem_gain','sw_web_output_gain','sw_web_transport','sw_web_report','sw_web_guardian_poll','sw_web_feeds','sw_web_faults','sw_web_reboots','sw_web_fault_service','sw_web_upload_stem','sw_web_upload_begin','sw_web_upload_chunk','sw_web_upload_finish','sw_web_upload_abort','sw_web_stem_frames','sw_web_render','sw_web_alloc','sw_web_free'];
+let rows=[],logs=[];
+const log=s=>{logs.push(s);if(logs.length>100)logs.shift();$('#log').textContent=logs.join('\n')};
+function test(name,fn){try{const detail=fn();rows.push({name,ok:true,detail:detail||'OK'});log('PASS  '+name+(detail?' — '+detail:''))}catch(e){rows.push({name,ok:false,detail:String(e?.message||e)});log('FAIL  '+name+' — '+String(e?.stack||e))}}
+function assert(v,msg){if(!v)throw Error(msg||'Assertion failed')}
+function reset(){assert(u('sw_web_init',100,1000,0)===1,'C core initialization failed')}
+function show(){
+ $('#results').innerHTML=rows.map(r=>'<div class="test"><div>'+r.name+'<small>'+r.detail.replaceAll('<','&lt;')+'</small></div><b class="'+(r.ok?'pass':'fail')+'">'+(r.ok?'PASS':'FAIL')+'</b></div>').join('');
+ const passed=rows.filter(x=>x.ok).length,failed=rows.length-passed;
+ $('#summary').textContent=failed?passed+' passed · '+failed+' failed':passed+' passed · 0 failed';
+ $('#summary').className=failed?'fail':'pass';
+ $('#detail').textContent=failed?'Review failed cases before considering further testing.':'All executed checks passed in the isolated WASM test environment.';
+}
+function runAll(){
+ rows=[];logs=[];$('#run').disabled=true;$('#summary').textContent='Running tests…';
+ test('Initialize core and default state',()=>{reset();assert(u('sw_web_transport')===0,'initial transport is not STOPPED');assert(u('sw_web_output_gain')===0,'initial output gain must be zero');return 'init, STOPPED state, muted startup'});
+ test('Transport commands and ramp tick',()=>{reset();assert(u('sw_web_command',0,10)===1,'PLAY rejected');u('sw_web_tick',60);assert(u('sw_web_output_gain')>0,'ramp did not advance');assert(u('sw_web_command',1,60)===1,'PAUSE rejected');u('sw_web_tick',200);assert(u('sw_web_transport')===3,'pause did not settle');assert(u('sw_web_command',2,201)===1,'STOP rejected');assert(u('sw_web_transport')===0,'STOP state mismatch');assert(u('sw_web_command',3,202)===1,'TOGGLE rejected');return 'PLAY / PAUSE / STOP / TOGGLE / tick'});
+ test('Reject invalid transport command',()=>{reset();assert(u('sw_web_command',99,0)===0,'invalid command accepted');return 'invalid enum rejected'});
+ test('Stem gain, mute, solo and master controls',()=>{reset();u('sw_web_command',0,0);u('sw_web_tick',100);assert(u('sw_web_set_stem',0,16384,0,1)===1,'valid stem rejected');assert(u('sw_web_set_stem',1,32767,0,0)===1,'second stem rejected');assert(u('sw_web_stem_gain',1)===0,'non-solo stem should be silent');assert(u('sw_web_stem_gain',0)>0,'solo stem should be audible');assert(u('sw_web_set_stem',0,16384,1,1)===1,'mute rejected');assert(u('sw_web_stem_gain',0)===0,'muted stem not silent');assert(u('sw_web_set_master',12000)===1,'master gain rejected');return 'gain / mute / solo / master gain'});
+ test('Reject invalid stem and gain values',()=>{reset();assert(u('sw_web_set_stem',4,1,0,0)===0,'out-of-range stem accepted');assert(u('sw_web_set_stem',0,32768,0,0)===0,'gain above Q15 accepted');assert(u('sw_web_set_master',32768)===0,'invalid master gain accepted');assert(u('sw_web_stem_gain',99)===0,'invalid stem query not zero');return 'bounds checks'});
+ test('PCM allocation, upload, render and frame count',()=>{reset();const ptr=u('sw_web_alloc',8);assert(ptr!==0,'allocation failed');try{const h=new Int16Array(M.HEAP16.buffer);h[ptr>>>1]=1200;h[(ptr>>>1)+1]=-1200;assert(u('sw_web_upload_stem',0,ptr,2)===1,'direct PCM upload failed')}finally{u('sw_web_free',ptr)}assert(u('sw_web_stem_frames',0)===2,'frame count mismatch');u('sw_web_command',0,0);u('sw_web_tick',100);const out=u('sw_web_alloc',8);assert(out!==0,'render buffer allocation failed');try{assert(u('sw_web_render',out,2)===2,'render returned wrong frame count');const h=new Int16Array(M.HEAP16.buffer);assert(h[out>>>1]!==0,'rendered samples unexpectedly silent')}finally{u('sw_web_free',out)}return 'allocate / upload / frame query / render / free'});
+ test('Reject invalid upload and render buffers',()=>{reset();assert(u('sw_web_upload_stem',0,0,2)===0,'null upload accepted');assert(u('sw_web_upload_begin',9,2)===0,'invalid upload stem accepted');assert(u('sw_web_render',0,10)===0,'null render buffer accepted');return 'null pointer and invalid stem rejected'});
+ test('Chunked PCM upload lifecycle',()=>{reset();const src=u('sw_web_alloc',8);assert(src!==0,'source allocation failed');try{let h=new Int16Array(M.HEAP16.buffer);h[src>>>1]=321;h[(src>>>1)+1]=-321;assert(u('sw_web_upload_begin',2,2)===1,'begin failed');assert(u('sw_web_upload_chunk',2,0,src,2)===1,'chunk failed');assert(u('sw_web_upload_finish',2)===1,'finish failed');assert(u('sw_web_stem_frames',2)===2,'uploaded frame count wrong');assert(u('sw_web_upload_begin',1,2)===1,'second begin failed');u('sw_web_upload_abort');assert(u('sw_web_stem_frames',1)===0,'aborted upload unexpectedly committed')}finally{u('sw_web_free',src)}return 'begin / chunk / finish / abort'});
+ test('Reject out-of-range upload chunks',()=>{reset();const src=u('sw_web_alloc',4);assert(src!==0,'allocation failed');try{assert(u('sw_web_upload_begin',0,2)===1,'begin failed');assert(u('sw_web_upload_chunk',0,1,src,2)===0,'overflowing chunk accepted');u('sw_web_upload_abort')}finally{u('sw_web_free',src)}return 'chunk bounds rejected'});
+ test('Guardian healthy service feeds',()=>{reset();[1,2,4].forEach(b=>assert(u('sw_web_report',b,0)===1,'service report rejected'));u('sw_web_guardian_poll',500);assert(u('sw_web_feeds')===1,'watchdog was not fed');assert(u('sw_web_faults')===0,'unexpected fault');return 'all services healthy; watchdog feed recorded'});
+ test('Guardian timeout requests simulated reboot once',()=>{reset();[1,2,4].forEach(b=>u('sw_web_report',b,0));u('sw_web_guardian_poll',1000);assert(u('sw_web_faults')===1,'timeout not recorded');assert(u('sw_web_reboots')===1,'simulated reboot not requested');assert(u('sw_web_fault_service')===1,'unexpected fault service');u('sw_web_guardian_poll',2000);assert(u('sw_web_reboots')===1,'reboot request repeated');return 'timeout latched; reboot callback is simulated only'});
+ test('Reject unknown Guardian service bit',()=>{reset();assert(u('sw_web_report',8,0)===0,'unknown service accepted');assert(u('sw_web_report',3,0)===0,'multi-bit service accepted');return 'unknown and non-one-hot bits rejected'});
+ test('Reset clears state and uploaded PCM',()=>{reset();const p=u('sw_web_alloc',4);assert(p!==0,'allocation failed');try{new Int16Array(M.HEAP16.buffer)[p>>>1]=7;assert(u('sw_web_upload_stem',3,p,1)===1,'upload failed')}finally{u('sw_web_free',p)}reset();assert(u('sw_web_stem_frames',3)===0,'reset retained PCM');assert(u('sw_web_transport')===0,'reset transport mismatch');return 'reset releases upload state and reinitializes core'});
+ show();$('#run').disabled=false;
+}
+$('#run').onclick=runAll;
+$('#clear').onclick=()=>{rows=[];logs=[];$('#results').innerHTML='<div class="muted">No tests have run yet.</div>';$('#summary').textContent='Results cleared';$('#summary').className='';$('#log').textContent=''};
+$('#load').textContent='Compiled C/WASM module loaded';$('#run').disabled=false;log('Loaded WebAssembly module; no audio graph or hardware interfaces initialized.');
+</script></body></html>
