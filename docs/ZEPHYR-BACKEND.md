@@ -50,9 +50,9 @@ The script checks the external board definition and delegates to west. The build
 
 ## Current limits
 
-- No hardware driver is enabled.
+- Hardware drivers and the Marisko reference UI are compiled but remain inactive behind the fail-closed `src/main.c`.
 - No watchdog feed implementation is enabled.
-- No codec register writes or I²S DMA is enabled. The board contract regression test distinguishes the Wakes and Marisko word/block formats; the actual audio driver remains absent.
-- The Marisko eMMC driver and SP1F v3 adapter are compiled but not called. Initialization is designed to read/validate the existing header only; no format command is exposed. No physical eMMC access has been performed.
+- Marisko's CS42L42/TAS2505 codec and 24-bit I²S/ADPCM playback sources are compiled, as are the SAADC, PWM, LED, battery, and reference UI/power-loop sources. They are not initialized by the active `src/main.c`.
+- The Marisko eMMC driver, SP1F v3 adapter, and Rome-compatible USB CDC transport are compiled but not called. The adapter validates the existing header and exposes no format command. No physical eMMC access has been performed.
 - No CYW20706 firmware, UART commands, or A2DP source is present.
 - This target is not a firmware release and must not be installed on the user's SP-01.
