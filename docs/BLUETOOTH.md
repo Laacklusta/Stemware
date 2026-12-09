@@ -1,0 +1,27 @@
+# Bluetooth headphone output
+
+Stemware's target is Bluetooth Classic A2DP **source** mode: Stemware sends the mixed player audio to wireless headphones. This is intentionally not BLE-MIDI/HID, and it is not the factory A2DP-sink direction (phone sends audio into the player).
+
+## What is implemented
+
+`firmware/src/bluetooth.c` is a portable, event-driven policy state machine. It handles enable/disable, pairing requests, reconnect-to-last-peer requests, connection events, stream start/stop, output-route switching, and failure fallback. It deliberately does not pretend to implement the CYW20706 radio protocol.
+
+Bluetooth is optional: its failure must not stop local playback or count as an audio/storage/application Guardian failure. The board adapter should leave the local output route active until the A2DP source reports that streaming has actually started. It should restore local output when the stream stops, disconnects, or errors.
+
+## Confirmed SDK direction
+
+Infineon's CYW20706 documentation describes A2DP source audio as samples arriving from a hardware codec over I2S; sink mode sends samples from the module to the codec. The A2DP source audio utility documents SBC encoding and recommends at least an 8 KB transport buffer. See:
+
+- [CYW20706 audio utilities](https://infineon.github.io/btsdk-docs/BT-SDK/20706-A2_Bluetooth/API/group__wicedbt__audio__utils.html)
+- [CYW20706 A2DP APIs](https://infineon.github.io/btsdk-docs/BT-SDK/20706-A2_Bluetooth/API/group__wicedbt__av.html)
+- [Infineon I2S direction explanation](https://community.infineon.com/t5/Knowledge-Base-Articles/PCM-I2S-Clock-setting-in-CYW20706/ta-p/246335)
+
+## Hardware work still required
+
+1. Confirm the exact CYBT-353027-02 module firmware and whether it can be replaced with an A2DP-source application.
+2. Obtain the matching Infineon BTSDK version, source-role sample, and licensing/build instructions.
+3. Confirm the SP-01 module I2S pins, clock master, word width, sample rate, and electrical routing against the exact board revision.
+4. Implement the UART control and I2S DMA adapter; don't guess the module's HCI/UART command protocol.
+5. Test pairing, reconnect, headphone compatibility, latency, buffer underruns, and fallback on a development board before any player flash.
+
+The existing SP-01 main audio path is documented as 48 kHz / 24-bit stereo, while CYW20706's documented I2S port uses 16-bit channel words. The adapter must explicitly convert/pack samples and establish compatible clocks; direct pin-to-pin assumptions are unsafe.
