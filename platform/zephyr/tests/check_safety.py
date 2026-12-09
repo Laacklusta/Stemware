@@ -14,6 +14,7 @@ MARISKO_MAIN = (ROOT / "platform/zephyr/marisko/main.c").read_text(encoding="utf
 EMMC_ADAPTER = (ROOT / "platform/zephyr/src/marisko_emmc.c").read_text(encoding="utf-8")
 EMMC_UTIL = (ROOT / "platform/zephyr/marisko/util.h").read_text(encoding="utf-8")
 USB_ADAPTER = (ROOT / "platform/zephyr/src/marisko_usb_zephyr.c").read_text(encoding="utf-8")
+AUDIO = (ROOT / "platform/zephyr/marisko/audio.c").read_text(encoding="utf-8")
 
 required = [
     "CONFIG_WATCHDOG=n",
@@ -50,6 +51,11 @@ assert "audio_set_heartbeat_hook(guardian_audio_heartbeat)" in MARISKO_MAIN
 assert "guardian_storage_heartbeat" in MARISKO_MAIN
 assert "sw_marisko_usb_zephyr_set_storage_heartbeat_hook(guardian_storage_heartbeat)" in MARISKO_MAIN
 assert "storage_progress" in USB_ADAPTER
+assert "audio_set_storage_busy(true)" in USB_ADAPTER
+assert "audio_set_storage_busy(active)" in USB_ADAPTER
+assert "atomic_get(&s_upload_active)" in USB_ADAPTER
+assert "atomic_get(&s_storage_busy)" in AUDIO
+assert "bool audio_shutdown(uint32_t timeout_ms)" in AUDIO
 assert "sw_marisko_emmc_set_watchdog_feed_hook(guardian_watchdog_service)" in MARISKO_MAIN
 assert "firmware/src/app.c" in BUILD
 assert "guardian/src/guardian.c" in BUILD
