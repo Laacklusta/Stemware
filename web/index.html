@@ -24,23 +24,37 @@ const c=(n,...a)=>{const fn=exports[n];if(typeof fn!=='function')throw new Error
 const v=(n,...a)=>c(n,...a)>>>0;
 const names=['Vocals','Drums','Bass','Other'],services=[1,2,4],svc=['Audio','Storage / eMMC','App loop'];
 const s=names.map(()=>({gain:100,muted:0,solo:0,file:'',frames:0}));
-let t=performance.now(),stalled=[false,false,false],events=[],audioCtx=null,processor=null,renderPtr=0;
+let t=performance.now(),stalled=[false,false,false],events=[],audioCtx=null,processor=null,audioKeepAlive=null,audioSilence=null,renderPtr=0;
 const now=()=>Math.floor(performance.now()-t),q=x=>Math.round(x*32767/100);
 function log(x){events.unshift(now()+' ms · '+x);events=events.slice(0,12);document.querySelector('#log').textContent=events.join('\n')}
 function init(){v('sw_web_init',300,1000,now());services.forEach(b=>v('sw_web_report',b,now()));log('C firmware core initialized')}
-function ensureAudio(){
+async function ensureAudio(){
  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error('Web Audio is not supported in this browser.');
  if(!audioCtx)audioCtx=new AC();
- if(!processor){processor=audioCtx.createScriptProcessor(1024,0,2);renderPtr=v('sw_web_alloc',1024*2);
- processor.onaudioprocess=e=>{
-  const frames=e.outputBuffer.length;v('sw_web_tick',now());
-  c('sw_web_render',renderPtr,frames);
-  const pcm=M.HEAP16.subarray(renderPtr>>1,(renderPtr>>1)+frames);
-  const left=e.outputBuffer.getChannelData(0),right=e.outputBuffer.getChannelData(1);
-  for(let i=0;i<frames;i++){const sample=pcm[i]/32768;left[i]=sample;right[i]=sample}
- };
- processor.connect(audioCtx.destination);document.querySelector('#audioState').textContent='ready';}
- return audioCtx.resume();
+ if(!processor){
+  processor=audioCtx.createScriptProcessor(1024,1,2);
+  renderPtr=v('sw_web_alloc',1024*2);
+  if(!renderPtr)throw new Error('Could not allocate the audio output buffer.');
+  processor.onaudioprocess=e=>{
+   const frames=e.outputBuffer.length;
+   try{
+    v('sw_web_tick',now());
+    const rendered=c('sw_web_render',renderPtr,frames);
+    const pcm=M.HEAP16.subarray(renderPtr>>1,(renderPtr>>1)+frames);
+    const left=e.outputBuffer.getChannelData(0),right=e.outputBuffer.getChannelData(1);
+    for(let i=0;i<frames;i++){const sample=i<rendered?pcm[i]/32768:0;left[i]=sample;right[i]=sample}
+   }catch(err){
+    e.outputBuffer.getChannelData(0).fill(0);e.outputBuffer.getChannelData(1).fill(0);
+    log('Audio render error: '+err.message);
+   }
+  };
+  audioSilence=audioCtx.createGain();audioSilence.gain.value=0;
+  audioKeepAlive=audioCtx.createOscillator();audioKeepAlive.frequency.value=1;
+  audioKeepAlive.connect(audioSilence);audioSilence.connect(processor);
+  processor.connect(audioCtx.destination);audioKeepAlive.start();
+ }
+ await audioCtx.resume();
+ document.querySelector('#audioState').textContent=audioCtx.state==='running'?'playing output':'blocked: '+audioCtx.state;
 }
 async function cmd(x){v('sw_web_command',x,now());if(x===0||x===3){try{await ensureAudio()}catch(e){log('Audio output: '+e.message)}}log(['PLAY','PAUSE','STOP','TOGGLE'][x])}
 function draw(){v('sw_web_tick',now());v('sw_web_guardian_poll',now());document.querySelector('#state').textContent=['STOPPED','PLAYING','PAUSE RAMP','PAUSED','RESUME RAMP'][v('sw_web_transport')];document.querySelector('#gain').textContent=(v('sw_web_output_gain')*100/32767).toFixed(1)+'%';['feeds','faults','reboots'].forEach((x,i)=>document.querySelector('#'+x).textContent=v(['sw_web_feeds','sw_web_faults','sw_web_reboots'][i]));}
