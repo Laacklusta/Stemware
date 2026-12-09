@@ -29,8 +29,8 @@ bool disk_write_header(const disk_header_t *hdr)
     return emmc_write_block(DISK_HEADER_BLOCK, (const uint8_t *)hdr);
 }
 
-/* Stemware intentionally omits disk_format(): this firmware must never
- * initialize, erase, or zero the user's eMMC catalog. */
+/* Stemware intentionally omits the destructive disk initialization routine:
+ * this firmware must never initialize, erase, or zero the user's eMMC catalog. */
 static uint32_t cat_block(uint16_t idx)
 {
     return DISK_CATALOG_START + idx / DISK_SONGS_PER_BLOCK;
