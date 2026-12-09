@@ -49,14 +49,16 @@ substitute for the final eMMC cache flush and catalog commit.
 ## Portable core added
 
 `firmware/src/marisko_upload.c` implements the upload state machine through a
-storage adapter. It covers CMD24 single blocks, CMD25 multi-block batches,
+storage adapter. `firmware/src/marisko_usb.c` implements the 5-byte command/response
+framing for PING and the four song commands, and streams incoming batch data
+through one 512-byte buffer rather than allocating a 96-block batch in RAM. It covers CMD24 single blocks, CMD25 multi-block batches,
 readback verification, exact-address retries, incomplete-upload rejection,
 and abort-on-failure. The host regression test uses a fake eMMC and simulates
 both false-negative and genuine write rejection cases.
 
-This is not yet the live USB CDC command dispatcher or the real SP-1 eMMC
-driver. Those are separate integrations; the current Zephyr hardware backend
-remains fail-closed. No disk format, partition, EXT_CSD setting, or flash
+The protocol server is transport-agnostic and covered by a byte-stream host test,
+but it is not yet connected to the Zephyr USB CDC driver or a physical SP-1 eMMC
+driver. The current Zephyr hardware backend remains fail-closed. No disk format, partition, EXT_CSD setting, or flash
 operation is performed by these host tests.
 
 ## References and attribution
