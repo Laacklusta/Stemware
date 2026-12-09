@@ -15,6 +15,7 @@ typedef struct {
     sw_stem_control_t stems[SW_PLAYER_STEM_COUNT];
     uint16_t master_gain_q15;
     uint16_t output_gain_q15;
+    uint16_t transition_initial_gain_q15;
     uint32_t transition_started_ms;
     uint32_t transition_duration_ms;
     bool initialized;
