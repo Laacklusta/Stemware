@@ -3,6 +3,7 @@
 
 #include "util.h"
 #include "marisko_emmc.h"
+#include "marisko_usb_zephyr.h"
 #include "stemware/guardian.h"
 #include "leds.h"
 #include "saadc.h"
@@ -89,6 +90,17 @@ static void guardian_audio_heartbeat(void)
                                  k_uptime_get_32());
 }
 
+static void guardian_storage_heartbeat(void)
+{
+    if (s_guardian_ready) {
+        const uint32_t now = k_uptime_get_32();
+        (void)sw_guardian_report(&s_guardian, SW_GUARDIAN_STORAGE, now);
+        /* Upload blocks are processed synchronously by the app/USB loop, so
+         * a verified block also proves that the main service is progressing. */
+        (void)sw_guardian_report(&s_guardian, SW_GUARDIAN_APP, now);
+    }
+}
+
 static bool guardian_start(void)
 {
     const sw_guardian_ops_t ops = {
@@ -105,6 +117,7 @@ static bool guardian_start(void)
     s_guardian_ready = true;
     audio_set_heartbeat_hook(guardian_audio_heartbeat);
     sw_marisko_emmc_set_watchdog_feed_hook(guardian_watchdog_service);
+    sw_marisko_usb_zephyr_set_storage_heartbeat_hook(guardian_storage_heartbeat);
     return true;
 }
 
