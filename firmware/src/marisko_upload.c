@@ -62,6 +62,21 @@ bool sw_marisko_upload_begin(sw_marisko_upload_t *u,
     return true;
 }
 
+void sw_marisko_upload_set_progress_hook(sw_marisko_upload_t *u,
+                                         sw_marisko_upload_progress_fn hook,
+                                         void *context)
+{
+    if (u == NULL) return;
+    u->progress_hook = hook;
+    u->progress_context = context;
+}
+
+static void report_progress(sw_marisko_upload_t *u)
+{
+    if (u->progress_hook != NULL)
+        u->progress_hook(u->progress_context);
+}
+
 bool sw_marisko_upload_single_block(sw_marisko_upload_t *u,
                                     const uint8_t data[SW_MARISKO_BLOCK_SIZE])
 {
@@ -76,6 +91,7 @@ bool sw_marisko_upload_single_block(sw_marisko_upload_t *u,
         return fail(u, SW_MARISKO_UPLOAD_ERROR_WRITE);
     }
     u->blocks_written++;
+    report_progress(u);
     return true;
 }
 
@@ -163,6 +179,7 @@ bool sw_marisko_upload_multiblock_stream(sw_marisko_upload_t *u,
                 return fail(u, SW_MARISKO_UPLOAD_ERROR_VERIFY);
         }
         u->blocks_written++;
+        report_progress(u);
 
         /* A verify-only recovery ends the old CMD25 session. Re-open at the
          * next exact address so later blocks cannot be shifted. */
@@ -204,6 +221,7 @@ bool sw_marisko_upload_commit(sw_marisko_upload_t *u)
     u->provisional_active = false;
     u->state = SW_MARISKO_UPLOAD_COMMITTED;
     u->error = SW_MARISKO_UPLOAD_ERROR_NONE;
+    report_progress(u);
     return true;
 }
 
