@@ -1,26 +1,24 @@
 # Feature and validation status
 
-Legend: `Planned` = specified but not implemented; `Scaffold` = interfaces or project structure exist; `Implemented` = code exists; `Hardware-tested` = exercised on a physical SP-01.
+Legend: Planned = specified but not implemented; Scaffold = interfaces or project structure exist; Implemented = code exists; Hardware-tested = exercised on a physical SP-01.
 
-| Area | Target behavior | Status | Evidence required to advance |
-|---|---|---|---|
-| Boot and recovery | Protected recovery entry and validated application image | Planned | Identify boot ROM/bootloader, flash map, update mechanism, recovery transport |
-| Guardian health policy | Supervisor-only watchdog feed; timeout latches fault and requests reset | Implemented (portable core) | Integrate real watchdog/reset drivers; test on SP-01 |
-| Crash journal | Persistent reset reason and crash metadata | Planned | Verify safe persistent region and atomic write strategy |
-| Boot validation | Detect repeated failed boots and enter safe mode | Planned | Persistent boot-attempt counter and power-cut tests |
-| Rollback | Return to last known-good image | Planned | Verified dual-image layout and bootloader support |
-| Four-stem playback | Synchronized four-track playback and mixing | Planned | Original format, timing, gain, pan, and playback reference tests |
-| Tape pause/resume | Tape-stop on pause and tape-start on resume across the complete mix | Planned | Characterize original pitch/time envelope and compare recordings |
-| Scrub / transport | Scrub, rewind, fast-forward, slow playback, loop | Planned | Control mapping and DSP behavior reference tests |
-| Gate and FX | Original gate and other documented effects | Planned | Effect parameters and audio comparison |
-| Bluetooth pairing | Original pairing behavior using the dedicated module | Planned | Module firmware/protocol, UART traces, pairing tests |
-| Bluetooth audio | Route mix to Bluetooth while preserving local outputs | Planned | I2S format/clock, module routing, latency and coexistence tests |
-| Controls and LEDs | Original buttons, gestures, status and LED feedback | Planned | Complete control map and state/LED reference |
-| USB transfers | Reliable, high-throughput host transfers | Planned | Protocol, throughput, interruption and resume tests |
-| eMMC | Safe library and file management | Planned | Device geometry, partition/filesystem layout, write barriers and power-cut tests |
+| Area | Status | Evidence required to advance |
+|---|---|---|
+| Portable application lifecycle | Implemented (host-portable core) | Host CI and board integration |
+| Four-stem player transport model | Implemented (host-portable policy) | Connect decoder/DSP/I2S pipeline and compare behavior with original player |
+| Stem gain, mute, solo and master gain | Implemented (Q15 control policy) | Audio quality, clipping and hardware mixer tests |
+| Pause/resume amplitude transition | Implemented (configurable linear envelope only) | Measure original tape-stop pitch/time curve; implement dedicated DSP effect |
+| SP-1 board contract | Scaffold (public Wiki facts captured) | Verify exact board revision and SDK definitions |
+| Guardian health policy | Implemented (portable core) | Connect real SP-1 watchdog/reset drivers; hardware fault injection |
+| Boot and recovery | Planned | Confirm SYSTEM_OFF handoff, RESETREAS behavior and protected flash layout |
+| Crash journal, safe mode and rollback | Planned | Verify safe persistent region and bootloader support |
+| Audio codec and I2S drivers | Planned | Codec initialization, clocking and DMA validation on device |
+| Bluetooth pairing and audio | Planned | Module firmware/protocol, UART traces and I2S coexistence tests |
+| Controls and LEDs | Planned | Complete control map and LED reference tests |
+| USB transfers and eMMC library | Planned | Protocol, geometry, interruption, resume and power-cut tests |
 
-## Guardian test result
+## Host validation
 
-The portable Guardian policy core compiles as C11 with `-Wall -Wextra -Werror`. Its host unit test passes for healthy service heartbeats, missed-heartbeat fault latching, reset request, and prevention of subsequent watchdog feeds. This is a host-side logic test only; no SP-01 watchdog or reset driver is connected yet.
+CMake builds the portable core as C11. GitHub Actions runs tests for Guardian deadlines and stalled-service identification, application service supervision, player transport transitions, and four-stem gain/mute/solo policy. These are host-side tests, not SP-1 hardware tests.
 
-Nothing in this repository is a flashable release. Hardware support must not be marked complete based on compilation alone.
+Nothing in this repository is a flashable release. Hardware support must not be marked complete based on host compilation alone.
