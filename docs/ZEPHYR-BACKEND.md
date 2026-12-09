@@ -10,11 +10,11 @@ The Wakes board definition is supplied as an external `BOARD_ROOT`; Stemware doe
 
 **This target is compile-only. Do not flash it.**
 
-The Zephyr adapter intentionally refuses controls initialization, so `sw_app_init()` exits before storage or audio initialization. The application then idles. The configuration disables the watchdog driver, console, and generated BIN/HEX outputs. Marisko's eMMC driver, the SP1F block adapter, and the Rome-compatible USB CDC transport are compiled, but `main.c` never initializes them. The app fails closed before storage/audio startup, so no GPIO, I²C, I²S, eMMC, USB transfer, Bluetooth, or SP-1 watchdog operation is activated.
+The default `prj.conf` leaves `CONFIG_STEMWARE_ENABLE_SP1_HARDWARE` disabled. In that configuration, the Zephyr adapter refuses controls initialization and the app idles before touching hardware.
 
-This is deliberate. The SP-1 bootloader may already own clocks and a running watchdog; Wakes also documents that the device has no hardware reset pin and that the CYBT UART pins must not be driven by UART0. A compile-only build cannot prove safe hardware startup or watchdog servicing.
+CI also performs a second **compile-only preflight** with `prj_hardware_preflight.conf`, which explicitly selects the Marisko-derived hardware runtime. That branch compiles the real SP-1 controls, LEDs, eMMC, CS42L42/TAS2505, 24-bit I²S player, Rome-compatible USB upload server, and Guardian watchdog integration. Both builds disable BIN/HEX output, and CI verifies neither produces a flashable image. The preflight is a compile/link check only; it does not run on a physical SP-1.
 
-The compile-time guard also rejects `CONFIG_STEMWARE_ENABLE_SP1_HARDWARE=y`. Do not remove it to get a bootable image. Hardware activation requires a separate reviewed change after the checklist below is satisfied.
+This separation is deliberate. The SP-1 bootloader may already own clocks and a running watchdog; Wakes documents that the device has no hardware reset pin and that CYBT UART pins must not be driven by UART0. Compilation cannot prove safe startup, codec power sequencing, eMMC timing, or recovery on the actual board. Do not enable the hardware option for a device build until the checklist below and bench validation are complete.
 
 ## Windows build
 
@@ -50,9 +50,9 @@ The script checks the external board definition and delegates to west. The build
 
 ## Current limits
 
-- Hardware drivers and the Marisko reference UI are compiled but remain inactive behind the fail-closed `src/main.c`.
-- No watchdog feed implementation is enabled.
-- Marisko's CS42L42/TAS2505 codec and 24-bit I²S/ADPCM playback sources are compiled, as are the SAADC, PWM, LED, battery, and reference UI/power-loop sources. They are not initialized by the active `src/main.c`.
-- The Marisko eMMC driver, SP1F v3 adapter, and Rome-compatible USB CDC transport are compiled but not called. The adapter validates the existing header and exposes no format command. No physical eMMC access has been performed.
+- The default `src/main.c` remains inert. The opt-in Marisko runtime is compile-tested separately and remains unflashed/untested on hardware.
+- The opt-in runtime routes Marisko driver watchdog requests through Guardian. Startup feeding is time-bounded; runtime feeding requires AUDIO, STORAGE and APP heartbeats. This policy is compile-tested, not yet hardware-validated.
+- Marisko's CS42L42/TAS2505 codec and 24-bit I²S/ADPCM playback, SAADC, PWM, LED, battery, and control/power-loop sources are compiled. The opt-in runtime initializes them; default CI does not. Audio shutdown now waits for the I²S feed thread before powering down codecs/eMMC.
+- The Marisko eMMC driver, SP1F v3 adapter, and restricted Rome-compatible USB CDC transport are compiled. The opt-in runtime initializes them and validates the existing header; no format command is exposed. No physical eMMC access has been performed.
 - No CYW20706 firmware, UART commands, or A2DP source is present.
 - This target is not a firmware release and must not be installed on the user's SP-01.
