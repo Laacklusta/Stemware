@@ -29,6 +29,12 @@ $overlay = (Resolve-Path (Join-Path $application "prj_hardware_preflight.conf"))
 $defaultBuild = Join-Path $repoRoot "build-zephyr-default"
 $hardwareBuild = Join-Path $repoRoot "build-zephyr-hardware-preflight"
 
+Write-Host "Installing the ELF safety-check dependency."
+python -m pip install -r (Join-Path $application "tests\requirements.txt")
+if ($LASTEXITCODE -ne 0) {
+    throw "Could not install pyelftools; image-layout checks cannot run."
+}
+
 Write-Host "Running Stemware static safety checks."
 python (Join-Path $application "tests\check_safety.py")
 if ($LASTEXITCODE -ne 0) {
@@ -53,6 +59,16 @@ try {
 }
 finally {
     Pop-Location
+}
+
+Write-Host "Checking linked image placement and ensuring no formatter is linked."
+python (Join-Path $application "tests\check_image_layout.py") $defaultBuild
+if ($LASTEXITCODE -ne 0) {
+    throw "Default build failed the SP-1 image-layout safety check."
+}
+python (Join-Path $application "tests\check_image_layout.py") $hardwareBuild
+if ($LASTEXITCODE -ne 0) {
+    throw "Hardware preflight failed the SP-1 image-layout safety check."
 }
 
 foreach ($buildDir in @($defaultBuild, $hardwareBuild)) {
