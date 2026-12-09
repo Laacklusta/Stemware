@@ -1,5 +1,7 @@
 mainmenu "Stemware SP-1 firmware"
 
+source "Kconfig.zephyr"
+
 config STEMWARE_ENABLE_SP1_HARDWARE
     bool "Enable SP-1 hardware runtime"
     default n
