@@ -44,6 +44,7 @@ static volatile bool s_hp_out;
  * watchdog while the board drivers initialize. After startup, every reload
  * is authorized by Guardian's AUDIO/STORAGE/APP deadlines. */
 static sw_guardian_t s_guardian;
+static struct k_spinlock s_guardian_lock;
 static volatile bool s_guardian_ready;
 static volatile bool s_guardian_reboot_requested;
 static volatile uint32_t s_guardian_fault_service;
@@ -77,27 +78,34 @@ static void guardian_request_reboot(void *context)
     s_guardian_reboot_requested = true;
 }
 
+static void guardian_report_service(uint32_t service_bit)
+{
+    const k_spinlock_key_t key = k_spin_lock(&s_guardian_lock);
+    if (s_guardian_ready)
+        (void)sw_guardian_report(&s_guardian, service_bit, k_uptime_get_32());
+    k_spin_unlock(&s_guardian_lock, key);
+}
+
 static void guardian_watchdog_service(void)
 {
+    const k_spinlock_key_t key = k_spin_lock(&s_guardian_lock);
     if (s_guardian_ready)
         sw_guardian_poll(&s_guardian, k_uptime_get_32());
+    k_spin_unlock(&s_guardian_lock, key);
 }
 
 static void guardian_audio_heartbeat(void)
 {
-    if (s_guardian_ready)
-        (void)sw_guardian_report(&s_guardian, SW_GUARDIAN_AUDIO,
-                                 k_uptime_get_32());
+    guardian_report_service(SW_GUARDIAN_AUDIO);
 }
 
 static void guardian_storage_heartbeat(void)
 {
     if (s_guardian_ready) {
-        const uint32_t now = k_uptime_get_32();
-        (void)sw_guardian_report(&s_guardian, SW_GUARDIAN_STORAGE, now);
         /* Upload blocks are processed synchronously by the app/USB loop, so
          * a verified block also proves that the main service is progressing. */
-        (void)sw_guardian_report(&s_guardian, SW_GUARDIAN_APP, now);
+        guardian_report_service(SW_GUARDIAN_STORAGE);
+        guardian_report_service(SW_GUARDIAN_APP);
     }
 }
 
