@@ -218,7 +218,12 @@ static void enter_system_off(void)
 	 * — that step is the power-off pop.) */
 	if (g_settings_dirty) settings_flush();
 
-	audio_pause();
+	if (!audio_shutdown(1000u)) {
+		/* Never cut the shared eMMC/codec rails under a live I2S feed thread.
+		 * Guardian will withhold watchdog reloads and let the bootloader WDT
+		 * reset the device if the feed thread cannot quiesce. */
+		for (;;) feed_wdt();
+	}
 	audio_set_source(AUDIO_SRC_SILENCE);
 	codec_power_down();
 	emmc_power_down();
