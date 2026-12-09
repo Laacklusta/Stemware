@@ -105,7 +105,8 @@ int main(void)
     sw_marisko_upload_ops_t storage={.context=&f,.begin_song=begin_song,
       .write_single=write_single,.multi_begin=multi_begin,.multi_write=multi_write,
       .multi_end=multi_end,.read_block=read_block,.commit_song=commit_song,
-      .abort_song=abort_song,.read_disk_info=read_disk_info,\n      .read_catalog_block=read_catalog_block};
+      .abort_song=abort_song,.read_disk_info=read_disk_info,
+      .read_catalog_block=read_catalog_block};
     sw_marisko_usb_io_t io={.context=&f,.read_exact=read_exact,.write_all=write_all};
     sw_marisko_usb_server_t server;
     assert(sw_marisko_usb_server_init(&server,&io,&storage));
