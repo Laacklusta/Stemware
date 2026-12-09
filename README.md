@@ -11,7 +11,7 @@ Independent SP-01 firmware project combining the Marisko-proven device runtime a
 - Marisko's MIT-licensed one-bit eMMC driver and Stemware's SP1F v3 adapter.
 - Rome-compatible CDC protocol: PING, DISK_INFO, CATALOG_READ, SONG_BEGIN, SONG_BLOCK, SONG_MULTIBLOCK and SONG_COMMIT.
 - CMD25 multi-block upload with Marisko's recovery strategy: close the failed session, read back the rejected block, and retry at the exact address only when the data did not persist.
-- Chunk/payload integrity checks, provisional catalog entries and metadata rollback on failed commit.
+- Provisional catalog entries and metadata rollback on failed commit. Separately, the portable transfer-staging module provides per-chunk and whole-payload CRC-32; it is not part of the legacy Rome wire format.
 - Guardian integration in the opt-in runtime: AUDIO, STORAGE, APP and CONTROLS heartbeats authorize watchdog reloads. Upload blocks report progress; stalled services stop watchdog feeding.
 - Bounded I²S shutdown before codec/eMMC power-down.
 - Atomic upload status and playback interlocks prevent UI controls from restarting audio during eMMC transfers.
