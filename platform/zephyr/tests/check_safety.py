@@ -38,6 +38,9 @@ assert ".storage_init = hardware_not_ready" in ADAPTER
 assert "sw_app_init(&app, &platform" in MAIN
 assert "k_sleep(K_FOREVER)" in MAIN
 assert "guardian_start()" in MARISKO_MAIN
+assert "SW_GUARDIAN_CONTROLS" in MARISKO_MAIN
+assert "guardian_report_service(SW_GUARDIAN_CONTROLS)" in MARISKO_MAIN
+assert "audio_shutdown(1000u)" in MARISKO_MAIN
 assert "audio_shutdown(1000u)" in MARISKO_MAIN
 assert "SW_GUARDIAN_AUDIO | SW_GUARDIAN_STORAGE | SW_GUARDIAN_APP" in MARISKO_MAIN
 assert "guardian_report_service" in MARISKO_MAIN
