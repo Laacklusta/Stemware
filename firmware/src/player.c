@@ -1,11 +1,11 @@
 #include "stemware/player.h"
 #include <stddef.h>
 static uint16_t scale_q15(uint16_t a,uint16_t b){return (uint16_t)(((uint32_t)a*(uint32_t)b)/SW_GAIN_Q15_MAX);}
-static void begin_ramp(sw_player_t*p,sw_transport_state_t state,uint32_t now){p->transport=state;p->transition_started_ms=now;}
+static void begin_ramp(sw_player_t*p,sw_transport_state_t state,uint32_t now){p->transition_initial_gain_q15=p->output_gain_q15;p->transport=state;p->transition_started_ms=now;}
 bool sw_player_init(sw_player_t*p,uint32_t duration){
  if(p==NULL||duration==0u)return false;
  p->transport=SW_TRANSPORT_STOPPED;p->master_gain_q15=SW_GAIN_Q15_MAX;p->output_gain_q15=0u;
- p->transition_started_ms=0u;p->transition_duration_ms=duration;p->initialized=true;
+ p->transition_started_ms=0u;p->transition_duration_ms=duration;p->transition_initial_gain_q15=0u;p->initialized=true;
  for(uint8_t i=0u;i<SW_PLAYER_STEM_COUNT;i++){p->stems[i].gain_q15=SW_GAIN_Q15_MAX;p->stems[i].muted=false;p->stems[i].solo=false;}
  return true;
 }
@@ -34,7 +34,10 @@ void sw_player_tick(sw_player_t*p,uint32_t now){
   return;
  }
  uint32_t fraction=(uint32_t)(((uint64_t)elapsed*SW_GAIN_Q15_MAX)/p->transition_duration_ms);
- p->output_gain_q15=(uint16_t)(p->transport==SW_TRANSPORT_PAUSE_RAMP?SW_GAIN_Q15_MAX-fraction:fraction);
+ int32_t target=(p->transport==SW_TRANSPORT_PAUSE_RAMP)?0:(int32_t)SW_GAIN_Q15_MAX;
+ int32_t delta=target-(int32_t)p->transition_initial_gain_q15;
+ int32_t value=(int32_t)p->transition_initial_gain_q15+(delta*(int32_t)fraction)/(int32_t)SW_GAIN_Q15_MAX;
+ p->output_gain_q15=(uint16_t)value;
 }
 bool sw_player_set_stem(sw_player_t*p,uint8_t stem,uint16_t gain,bool muted,bool solo){
  if(p==NULL||!p->initialized||stem>=SW_PLAYER_STEM_COUNT||gain>SW_GAIN_Q15_MAX)return false;
