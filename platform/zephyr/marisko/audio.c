@@ -48,6 +48,7 @@ static volatile audio_source_t s_source = AUDIO_SRC_SILENCE;
 static volatile bool s_running;
 static volatile bool s_shutdown_requested;
 static volatile bool s_feed_stopped;
+static volatile bool s_storage_busy;
 
 /* ── 440 Hz sine via a 2nd-order resonator (no libm) ─────────────────────── */
 /* y[n] = K·y[n-1] − y[n-2] with y[-1]=0, y[0]=A·sin(w) gives y[n] = A·sin(w(n+1)),
@@ -652,13 +653,23 @@ void audio_load_song(uint32_t block_start, uint32_t block_count)
 
 void audio_set_levels_enabled(bool enabled) { s_lvl_enabled = enabled; }
 
-void audio_play(void)  { s_playing = true; }
+void audio_play(void)  { if (!s_storage_busy && !s_shutdown_requested) s_playing = true; }
 void audio_pause(void) { s_playing = false; }
-void audio_skip(int dir) { s_skip_req = (dir < 0) ? -1 : 1; }
+void audio_skip(int dir) { if (!s_storage_busy) s_skip_req = (dir < 0) ? -1 : 1; }
+
+void audio_set_storage_busy(bool busy)
+{
+    s_storage_busy = busy;
+    if (busy) {
+        audio_pause();
+        audio_loop_stop();
+        s_skip_req = 0;
+    }
+}
 
 void audio_loop_start(void)
 {
-	if (s_song_block_count == 0) return;
+	if (s_storage_busy || s_song_block_count == 0) return;
 	s_loop_start_req = true;
 }
 
@@ -671,6 +682,7 @@ void audio_loop_stop(void)
 
 void audio_loop_change_divider(int direction)
 {
+	if (s_storage_busy) return;
 	int next = (int)s_loop_div_idx + (direction < 0 ? -1 : 1);
 	if (next < 0) next = 0;
 	if (next >= (int)LOOP_DIV_COUNT) next = (int)LOOP_DIV_COUNT - 1;
@@ -682,6 +694,7 @@ void audio_loop_change_divider(int direction)
 
 void audio_loop_move(int direction)
 {
+	if (s_storage_busy) return;
 	(void)direction;
 	/* Re-anchor at a decoded block boundary; this is safe for the ADPCM state
 	 * and gives the rocker a responsive momentary loop gesture. */
