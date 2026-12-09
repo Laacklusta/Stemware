@@ -12,14 +12,17 @@ The running firmware uses a 5-byte response/command envelope:
 - bytes 1..4: unsigned payload length, little-endian
 - response status 0 = OK; 0xFF = error
 
-Song commands retained for Rome compatibility:
+Commands retained for Rome compatibility:
 
-| Command | ID | Payload |
-|---|---:|---|
-| SONG_BEGIN | 0x04 | name[24], audio_blocks u32 LE, level_blocks u32 LE |
-| SONG_BLOCK | 0x05 | one raw 512-byte block |
-| SONG_COMMIT | 0x06 | empty |
-| SONG_MULTIBLOCK | 0x09 | count u16 LE, followed by count × 512 raw bytes |
+| Command | ID | Request payload | Response payload |
+|---|---:|---|---|
+| PING | 0x01 | empty | empty |
+| DISK_INFO | 0x02 | empty | raw 512-byte SP1F header |
+| SONG_BEGIN | 0x04 | name[24], audio_blocks u32 LE, level_blocks u32 LE | song index u16 LE |
+| SONG_BLOCK | 0x05 | one raw 512-byte block | empty |
+| SONG_COMMIT | 0x06 | empty | empty |
+| CATALOG_READ | 0x08 | empty | all 8 catalog blocks (4096 bytes) |
+| SONG_MULTIBLOCK | 0x09 | count u16 LE, followed by count × 512 raw bytes | empty |
 
 The fast path is CMD25 multi-block eMMC streaming. Rome sends up to 96 blocks
 per USB batch in one coalesced bulk write and waits for one response after the
