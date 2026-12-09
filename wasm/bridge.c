@@ -3,6 +3,7 @@
 #include "stemware/audio.h"
 #include <stdint.h>
 #include <stdbool.h>
+#include <stdlib.h>
 
 static sw_player_t player;
 static sw_guardian_t guardian;
@@ -33,6 +34,8 @@ int sw_web_set_master(uint32_t gain) { return gain<=SW_GAIN_Q15_MAX && sw_player
 uint32_t sw_web_stem_gain(int i) { return sw_player_stem_output_gain(&player,(uint8_t)i); }
 uint32_t sw_web_output_gain(void) { return player.output_gain_q15; }
 uint32_t sw_web_transport(void) { return (uint32_t)sw_player_transport(&player); }
+uint32_t sw_web_alloc(uint32_t bytes) { return (uint32_t)(uintptr_t)malloc((size_t)bytes); }
+void sw_web_free(uint32_t ptr) { free((void *)(uintptr_t)ptr); }
 int sw_web_upload_stem(int stem,uint32_t ptr,uint32_t frames) {
  if(!audio_ready || ptr==0u)return 0;
  return sw_audio_load_pcm16(&audio,(uint8_t)stem,(const int16_t *)(uintptr_t)ptr,frames);
