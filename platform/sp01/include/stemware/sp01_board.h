@@ -23,12 +23,24 @@
 #define SW_SP01_PIN_I2S_OSC_EN        13u /* P0.13 */
 
 #define SW_SP01_AUDIO_SAMPLE_RATE      48000u
-/* Wakes configures 16-bit samples in each 32-SCLK half-frame.
- * The codec-mastered frame is 64 SCLKs: 2 channels x 32 clocks. */
-#define SW_SP01_AUDIO_BITS_PER_SAMPLE  16u
 #define SW_SP01_AUDIO_CHANNELS         2u
-/* Wakes' pinned default CONFIG_SP1_AUDIO_BLOCK_FRAMES is 96 (2 ms). */
-#define SW_SP01_AUDIO_FRAMES_PER_BLOCK 96u
+/* Both known SP-1 firmware paths use 64 BCLKs/frame: 2 x 32-bit slots.
+ * Their configured sample widths and DMA block sizes differ. */
+#define SW_SP01_AUDIO_SLOT_BITS         32u
+#define SW_SP01_AUDIO_CLOCKS_PER_FRAME  64u
+
+/* Marisko is the target upload/playback reference for Stemware. The nRF I2S
+ * driver uses 24-bit sample width, right-aligned in 32-bit memory words. */
+#define SW_SP01_AUDIO_WORD_BITS         24u
+#define SW_SP01_AUDIO_BITS_PER_SAMPLE   SW_SP01_AUDIO_WORD_BITS
+#define SW_SP01_AUDIO_FRAMES_PER_BLOCK  128u
+#define SW_SP01_MARISKO_AUDIO_WORD_BITS 24u
+#define SW_SP01_MARISKO_AUDIO_BLOCK_FRAMES 128u
+
+/* Wakes is retained as an alternate board/audio reference, not the selected
+ * Stemware audio format. */
+#define SW_SP01_WAKES_AUDIO_WORD_BITS   16u
+#define SW_SP01_WAKES_AUDIO_BLOCK_FRAMES 96u
 
 /* Existing bootloader watchdog is documented as an approximately 5-second
  * watchdog. This is a constraint, not a request to reconfigure hardware. */
