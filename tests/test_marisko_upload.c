@@ -9,6 +9,7 @@
 typedef struct {
     uint8_t data[STORE_BLOCKS][SW_MARISKO_BLOCK_SIZE];
     uint32_t next_block;
+    uint32_t origin;
     uint32_t declared_audio;
     uint32_t declared_levels;
     uint32_t committed_total;
@@ -27,6 +28,13 @@ typedef struct {
     bool commit_ok;
 } fake_store_t;
 
+static bool block_index(fake_store_t *s, uint32_t block, uint32_t *index)
+{
+    if (block < s->origin || block - s->origin >= STORE_BLOCKS) return false;
+    *index = block - s->origin;
+    return true;
+}
+
 static bool begin_song(void *ctx, const uint8_t name[24], uint32_t audio,
                        uint32_t levels, uint16_t *idx, uint32_t *start)
 {
@@ -43,15 +51,18 @@ static bool begin_song(void *ctx, const uint8_t name[24], uint32_t audio,
 static bool write_single(void *ctx, uint32_t block, const uint8_t data[512])
 {
     fake_store_t *s = ctx;
-    if (block >= STORE_BLOCKS) return false;
-    memcpy(s->data[block], data, 512);
+    uint32_t index;
+    if (!block_index(s, block, &index)) return false;
+    memcpy(s->data[index], data, 512);
     s->writes++;
     return true;
 }
 static bool multi_begin(void *ctx, uint32_t first, uint32_t count)
 {
     fake_store_t *s = ctx;
-    if (s->session || first >= STORE_BLOCKS || count > STORE_BLOCKS - first)
+    if (s->session || first < s->origin ||
+        first - s->origin >= STORE_BLOCKS ||
+        count > STORE_BLOCKS - (first - s->origin))
         return false;
     s->session = true;
     s->session_next = first;
@@ -67,7 +78,9 @@ static bool multi_write(void *ctx, const uint8_t data[512])
         s->fail_once_before_persist = false;
         return false;
     }
-    memcpy(s->data[s->session_next], data, 512);
+    uint32_t index;
+    if (!block_index(s, s->session_next, &index)) return false;
+    memcpy(s->data[index], data, 512);
     s->session_next++;
     s->session_left--;
     s->writes++;
@@ -88,8 +101,9 @@ static bool multi_end(void *ctx)
 static bool read_block(void *ctx, uint32_t block, uint8_t data[512])
 {
     fake_store_t *s = ctx;
-    if (block >= STORE_BLOCKS) return false;
-    memcpy(data, s->data[block], 512);
+    uint32_t index;
+    if (!block_index(s, block, &index)) return false;
+    memcpy(data, s->data[index], 512);
     s->reads++;
     return true;
 }
@@ -193,5 +207,19 @@ int main(void)
     assert(!sw_marisko_upload_commit(&upload));
     assert(sw_marisko_upload_error(&upload)==SW_MARISKO_UPLOAD_ERROR_COMMIT);
     assert(store.aborts==3u);
+
+    /* Reproduce the real device's previously troublesome high block range.
+     * Address arithmetic and recovery must remain exact beyond 16-bit offsets. */
+    store.origin = 57888u;
+    store.next_block = 57888u;
+    store.fail_once_before_persist = true;
+    assert(sw_marisko_upload_begin(&upload,&ops,name,2u,0u));
+    assert(upload.start_block == 57888u);
+    assert(sw_marisko_upload_multiblock(&upload,&blocks[2][0],2u));
+    assert(store.reads >= 3u);
+    assert(sw_marisko_upload_commit(&upload));
+    assert(store.next_block == 57890u);
+    assert(memcmp(store.data[0],blocks[2],512)==0);
+    assert(memcmp(store.data[1],blocks[3],512)==0);
     return 0;
 }
