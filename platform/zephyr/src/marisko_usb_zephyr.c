@@ -3,6 +3,7 @@
 #include "marisko_emmc.h"
 #include "audio.h"
 #include "codec.h"
+#include "usb.h"
 #include "stemware/marisko_usb.h"
 #include "emmc.h"
 #include "util.h"
@@ -208,4 +209,40 @@ void sw_marisko_usb_zephyr_deinit(void)
     s_started = false;
     s_dtr_was_set = false;
     s_cdc = NULL;
+}
+
+/* Compatibility entry points used by Marisko's tested SP-1 UI loop. The
+ * underlying command server is Stemware's restricted Rome implementation:
+ * it intentionally does not expose DISK_FORMAT, WRITE_PROBE, WRITE_STRESS,
+ * raw writes, or POWER_OFF commands. */
+bool usb_cdc_init(void)
+{
+    return sw_marisko_usb_zephyr_init();
+}
+
+bool usb_cdc_connected(void)
+{
+    if (!s_started || s_cdc == NULL) return false;
+    uint32_t dtr = 0u;
+    return uart_line_ctrl_get(s_cdc, UART_LINE_CTRL_DTR, &dtr) == 0 && dtr != 0u;
+}
+
+bool usb_upload_active(void)
+{
+    return sw_marisko_usb_upload_active(&s_server);
+}
+
+uint32_t usb_upload_progress_permille(void)
+{
+    return sw_marisko_usb_upload_progress_permille(&s_server);
+}
+
+bool usb_power_off_requested(void)
+{
+    return false; /* Host power-off is intentionally not exposed yet. */
+}
+
+void usb_cdc_poll(void)
+{
+    sw_marisko_usb_zephyr_poll();
 }
