@@ -1,0 +1,47 @@
+#ifndef STEMWARE_MARISKO_USB_H
+#define STEMWARE_MARISKO_USB_H
+
+#include "stemware/marisko_upload.h"
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define SW_MARISKO_USB_STATUS_OK  0x00u
+#define SW_MARISKO_USB_STATUS_ERR 0xFFu
+#define SW_MARISKO_USB_CMD_PING   0x01u
+#define SW_MARISKO_USB_HEADER_SIZE 5u
+
+/* read_exact must be bounded, yield while waiting for USB and service the
+ * watchdog from the owning application task. write_all must transmit all bytes
+ * or return false. This adapter does not depend on Zephyr USB APIs. */
+typedef struct {
+    void *context;
+    bool (*read_exact)(void *context, uint8_t *data, uint32_t length);
+    bool (*write_all)(void *context, const uint8_t *data, uint32_t length);
+} sw_marisko_usb_io_t;
+
+typedef struct {
+    sw_marisko_upload_t upload;
+    sw_marisko_upload_ops_t storage;
+    sw_marisko_usb_io_t io;
+} sw_marisko_usb_server_t;
+
+bool sw_marisko_usb_server_init(sw_marisko_usb_server_t *server,
+                                const sw_marisko_usb_io_t *io,
+                                const sw_marisko_upload_ops_t *storage);
+
+/* Process exactly one request/response transaction. Returns false on a
+ * transport failure; the caller should close the USB session and may retry
+ * after the host reconnects. A command-level rejection is ACKed with status
+ * 0xFF and returns true. */
+bool sw_marisko_usb_handle_one(sw_marisko_usb_server_t *server);
+void sw_marisko_usb_disconnect(sw_marisko_usb_server_t *server);
+
+#ifdef __cplusplus
+}
+#endif
+#endif
