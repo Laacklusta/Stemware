@@ -33,7 +33,7 @@ void sw_player_tick(sw_player_t*p,uint32_t now){
   else{p->output_gain_q15=SW_GAIN_Q15_MAX;p->transport=SW_TRANSPORT_PLAYING;}
   return;
  }
- uint32_t fraction=(elapsed*SW_GAIN_Q15_MAX)/p->transition_duration_ms;
+ uint32_t fraction=(uint32_t)(((uint64_t)elapsed*SW_GAIN_Q15_MAX)/p->transition_duration_ms);
  p->output_gain_q15=(uint16_t)(p->transport==SW_TRANSPORT_PAUSE_RAMP?SW_GAIN_Q15_MAX-fraction:fraction);
 }
 bool sw_player_set_stem(sw_player_t*p,uint8_t stem,uint16_t gain,bool muted,bool solo){
@@ -41,12 +41,15 @@ bool sw_player_set_stem(sw_player_t*p,uint8_t stem,uint16_t gain,bool muted,bool
  p->stems[stem].gain_q15=gain;p->stems[stem].muted=muted;p->stems[stem].solo=solo;return true;
 }
 bool sw_player_set_master_gain(sw_player_t*p,uint16_t gain){
- if(p==NULL||!p->initialized||gain>SW_GAIN_Q15_MAX)return false;p->master_gain_q15=gain;return true;
+ if(p==NULL||!p->initialized||gain>SW_GAIN_Q15_MAX)return false;
+ p->master_gain_q15=gain;return true;
 }
 uint16_t sw_player_stem_output_gain(const sw_player_t*p,uint8_t stem){
  if(p==NULL||!p->initialized||stem>=SW_PLAYER_STEM_COUNT)return 0u;
- bool any_solo=false;for(uint8_t i=0u;i<SW_PLAYER_STEM_COUNT;i++)if(p->stems[i].solo)any_solo=true;
- const sw_stem_control_t*s=&p->stems[stem];if(s->muted||(any_solo&&!s->solo))return 0u;
+ bool any_solo=false;
+ for(uint8_t i=0u;i<SW_PLAYER_STEM_COUNT;i++){if(p->stems[i].solo)any_solo=true;}
+ const sw_stem_control_t*s=&p->stems[stem];
+ if(s->muted||(any_solo&&!s->solo))return 0u;
  return scale_q15(scale_q15(s->gain_q15,p->master_gain_q15),p->output_gain_q15);
 }
 sw_transport_state_t sw_player_transport(const sw_player_t*p){return p!=NULL&&p->initialized?p->transport:SW_TRANSPORT_STOPPED;}
