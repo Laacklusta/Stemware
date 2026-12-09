@@ -19,11 +19,13 @@ Legend: Planned = specified but not implemented; Scaffold = interfaces or projec
 | Bluetooth radio, pairing and A2DP source | Planned | Matching Infineon BTSDK, module firmware, UART protocol, SBC source role and headphone tests |
 | Controls and LEDs | Planned | Complete control map and LED reference tests |
 | Transfer staging and integrity | Implemented (ordered chunks + CRC-32) | Host tests; independent from the SP-1 wire protocol |
-| Marisko-compatible song upload core | Implemented (CMD24/CMD25 state machine, 96-block Rome batch target, readback/retry recovery, abort/incomplete-commit protection) | Host fake-eMMC tests; connect to live USB CDC dispatcher and real eMMC adapter |
-| USB transfers and eMMC library | Planned | Live 5-byte CDC framing, actual eMMC driver, geometry, interruption, atomic catalog update and power-cut tests |
+| Marisko-compatible song upload core | Implemented (CMD24/CMD25 state machine, 96-block Rome batch target, readback/retry recovery, abort/incomplete-commit protection) | Host fake-eMMC tests; connect to physical eMMC driver |
+| Rome-compatible USB song protocol | Implemented (5-byte framing, SONG_BEGIN/BLOCK/MULTIBLOCK/COMMIT, streaming 512-byte buffer) | Host byte-stream test; connect to Zephyr USB CDC ACM transport |
+| SP1F v3 disk metadata | Implemented (512-byte header, 8-block catalog, capacity checks, provisional entry, reuse holes, audio/level extents, commit/abort) | Host fake-eMMC tests; validate against actual device and real driver |
+| Physical eMMC driver and library service | Planned | Port/adapter, watchdog arbitration, geometry, interruption and power-cut tests |
 
 ## Host validation
 
-CMake builds the portable core as C11. GitHub Actions runs tests for Guardian deadlines and stalled-service identification, application service supervision, player transport transitions, and four-stem gain/mute/solo policy, and Marisko-compatible CMD25 upload recovery. The Zephyr scaffold's static check verifies that its current configuration remains fail-closed. These are host-side checks, not SP-1 hardware tests.
+CMake builds the portable core as C11. GitHub Actions runs tests for Guardian deadlines and stalled-service identification, application service supervision, player transport transitions, and four-stem gain/mute/solo policy, Marisko-compatible CMD25 upload recovery, Rome USB framing, and SP1F v3 catalog/allocation tests. The Zephyr scaffold's static check verifies that its current configuration remains fail-closed. These are host-side checks, not SP-1 hardware tests.
 
 Nothing in this repository is a flashable release. Hardware support must not be marked complete based on host compilation alone.
