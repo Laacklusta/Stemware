@@ -25,3 +25,6 @@ bool usb_upload_active(void);
 uint32_t usb_upload_progress_permille(void);
 bool usb_power_off_requested(void); /* always false until a safe host command exists */
 void usb_cdc_poll(void);
+
+/* Stemware: refresh the Guardian storage heartbeat after each verified block. */
+void usb_set_storage_heartbeat_hook(void (*hook)(void));
