@@ -36,7 +36,7 @@ From a PowerShell terminal at the Stemware checkout:
 .\platform\zephyr\build.ps1 -WakesRoot C:\sp1-ws\wakes-sp1
 ```
 
-The script runs the static safety checks, builds the default inert configuration, then builds the opt-in Marisko runtime with the no-flash preflight overlay. It checks both output directories and fails if either contains a BIN or HEX. This is compile/link validation only; do not manually re-enable those outputs or flash the ELF.
+The script runs the static safety checks, builds the default inert configuration, then builds the opt-in Marisko runtime with the no-flash preflight overlay. It parses both ELFs and linker maps to verify the vector table and every load segment remain inside the 0x20000–0xFF000 application slot, checks the bootloader clock/watchdog configuration, and confirms no eMMC formatter is linked. It then fails if either output directory contains a BIN or HEX. This is compile/link validation only; do not manually re-enable those outputs or flash the ELF.
 
 ## Next validation sequence
 
