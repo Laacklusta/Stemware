@@ -16,7 +16,7 @@ bool sw_marisko_emmc_init(sw_marisko_emmc_t *s)
 {
     if(!s)return false;
     memset(s,0,sizeof(*s));
-    if(!emmc_init())return false;
+    if(!emmc_init()){emmc_power_down();return false;}
     const sw_sp1_block_io_t io={.context=s,.read_block=io_read,.write_block=io_write,
       .multi_begin=io_mb,.multi_write=io_mw,.multi_end=io_me,.flush=io_flush,
       .capacity_blocks=io_capacity,.lock=io_lock,.unlock=io_unlock};
