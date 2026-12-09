@@ -16,6 +16,7 @@
 
 #define SW_USB_RX_RING_SIZE 65536u
 #define SW_USB_READ_TIMEOUT_MS 1500u
+#define SW_USB_UPLOAD_IDLE_TIMEOUT_MS 10000u
 
 RING_BUF_DECLARE(s_rx_ring, SW_USB_RX_RING_SIZE);
 
@@ -24,6 +25,7 @@ static sw_marisko_emmc_t s_storage;
 static sw_marisko_usb_server_t s_server;
 static bool s_started;
 static bool s_dtr_was_set;
+static int64_t s_last_command_ms;
 
 static void cdc_irq(const struct device *dev, void *user_data)
 {
@@ -166,6 +168,7 @@ bool sw_marisko_usb_zephyr_init(void)
     uart_irq_callback_set(s_cdc, cdc_irq);
     uart_irq_rx_enable(s_cdc);
     s_dtr_was_set = false;
+    s_last_command_ms = 0;
     s_started = true;
     return true;
 }
@@ -184,16 +187,30 @@ void sw_marisko_usb_zephyr_poll(void)
     }
     s_dtr_was_set = connected;
 
-    /* Match Marisko's polling contract: do not enter the blocking parser until
-     * a complete fixed-size command header is already buffered. */
-    /* Raw libusb Rome clients need not assert CDC DTR. Use DTR only as a
-     * disconnect hint; buffered bulk data is the command-ready signal. */
+    /* Rome opens CDC bulk endpoints directly with libusb and does not assert
+     * DTR. A DTR edge therefore cannot be the only disconnect signal: if the
+     * host vanishes between two batches, release the CMD25 session after a
+     * bounded idle period instead of holding the eMMC bus indefinitely. */
+    if (sw_marisko_upload_state(&s_server.upload) == SW_MARISKO_UPLOAD_ACTIVE &&
+        s_last_command_ms != 0 &&
+        (k_uptime_get() - s_last_command_ms) >= SW_USB_UPLOAD_IDLE_TIMEOUT_MS) {
+        sw_marisko_usb_disconnect(&s_server);
+        ring_buf_reset(&s_rx_ring);
+        s_last_command_ms = 0;
+        return;
+    }
+
+    /* Do not enter the blocking parser until a complete command header is
+     * buffered. Raw libusb clients need not assert CDC DTR. */
     if (ring_buf_size_get(&s_rx_ring) < SW_MARISKO_USB_HEADER_SIZE)
         return;
 
     if (!sw_marisko_usb_handle_one(&s_server)) {
         sw_marisko_usb_disconnect(&s_server);
         ring_buf_reset(&s_rx_ring);
+        s_last_command_ms = 0;
+    } else {
+        s_last_command_ms = k_uptime_get();
     }
 }
 
@@ -208,6 +225,7 @@ void sw_marisko_usb_zephyr_deinit(void)
     sw_marisko_emmc_deinit(&s_storage);
     s_started = false;
     s_dtr_was_set = false;
+    s_last_command_ms = 0;
     s_cdc = NULL;
 }
 
