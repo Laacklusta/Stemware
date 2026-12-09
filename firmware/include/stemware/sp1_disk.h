@@ -57,6 +57,9 @@ typedef struct {
 
 bool sw_sp1_disk_init(sw_sp1_disk_t *disk, const sw_sp1_block_io_t *io);
 bool sw_sp1_disk_read_header(sw_sp1_disk_t *disk, sw_sp1_disk_header_t *header);
+bool sw_sp1_disk_read_raw_header(sw_sp1_disk_t *disk, uint8_t data[512]);
+bool sw_sp1_disk_read_catalog_block(sw_sp1_disk_t *disk, uint8_t index,
+                                    uint8_t data[512]);
 bool sw_sp1_disk_read_song(sw_sp1_disk_t *disk, uint16_t index,
                            sw_sp1_disk_song_t *song);
 bool sw_sp1_disk_remove_song(sw_sp1_disk_t *disk, uint16_t index);
