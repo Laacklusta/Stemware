@@ -6,5 +6,6 @@
 bool sw_marisko_usb_zephyr_init(void);
 void sw_marisko_usb_zephyr_poll(void);
 void sw_marisko_usb_zephyr_deinit(void);
+void sw_marisko_usb_zephyr_set_storage_heartbeat_hook(void (*hook)(void));
 
 #endif
