@@ -44,6 +44,7 @@ assert "sw_marisko_emmc_init(" not in MAIN
 assert "NRF_WDT->RR" not in EMMC_UTIL, "Marisko driver must not bypass Guardian with direct WDT feeds"
 assert "sw_marisko_emmc_watchdog_feed();" in EMMC_UTIL
 assert "if (!connected ||" not in USB_ADAPTER, "raw Rome/libusb clients may not assert DTR"
+assert "SW_USB_UPLOAD_IDLE_TIMEOUT_MS" in USB_ADAPTER, "raw libusb disconnects need a bounded orphan-session timeout"
 
 for forbidden in ("gpio_pin_configure", "i2c_write", "i2s_configure", "wdt_install_timeout"):
     assert forbidden not in ADAPTER, f"unverified hardware access found: {forbidden}"
