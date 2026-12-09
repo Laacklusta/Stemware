@@ -15,6 +15,8 @@ EMMC_ADAPTER = (ROOT / "platform/zephyr/src/marisko_emmc.c").read_text(encoding=
 EMMC_UTIL = (ROOT / "platform/zephyr/marisko/util.h").read_text(encoding="utf-8")
 USB_ADAPTER = (ROOT / "platform/zephyr/src/marisko_usb_zephyr.c").read_text(encoding="utf-8")
 AUDIO = (ROOT / "platform/zephyr/marisko/audio.c").read_text(encoding="utf-8")
+DISK_C = (ROOT / "platform/zephyr/marisko/disk.c").read_text(encoding="utf-8")
+DISK_H = (ROOT / "platform/zephyr/marisko/disk.h").read_text(encoding="utf-8")
 
 required = [
     "CONFIG_WATCHDOG=n",
@@ -73,6 +75,8 @@ assert "src/marisko_emmc.c" in BUILD
 assert "src/marisko_usb_zephyr.c" in BUILD
 assert "firmware/src/sp1_disk.c" in BUILD
 assert "disk_format(" not in EMMC_ADAPTER
+assert "disk_format(" not in DISK_C
+assert "disk_format(" not in DISK_H
 assert "sw_marisko_usb_zephyr_init(" not in MAIN
 assert "sw_marisko_emmc_init(" not in MAIN
 assert "NRF_WDT->RR" not in EMMC_UTIL, "Marisko driver must not bypass Guardian with direct WDT feeds"
