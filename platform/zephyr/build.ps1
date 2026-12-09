@@ -18,6 +18,11 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 if ($repoRoot -match "\s") {
     throw "The Stemware checkout path must not contain spaces for this Zephyr build."
 }
+$workspaceRoot = Split-Path (Resolve-Path $WakesRoot).Path -Parent
+$westConfig = Join-Path $workspaceRoot ".west\config"
+if (-not (Test-Path $westConfig)) {
+    throw "Zephyr west workspace not found at '$workspaceRoot'. Run west init/update in the parent of WakesRoot first."
+}
 $boardRoot = (Resolve-Path $WakesRoot).Path.Replace("\", "/")
 $application = Join-Path $repoRoot "platform\zephyr"
 $overlay = (Resolve-Path (Join-Path $application "prj_hardware_preflight.conf")).Path.Replace("\", "/")
@@ -30,18 +35,24 @@ if ($LASTEXITCODE -ne 0) {
     throw "Stemware safety checks failed with exit code $LASTEXITCODE."
 }
 
-Write-Host "Building default inert Zephyr configuration."
-Write-Host "Board definition: $boardRoot"
-west build -p always -b stem_player -d $defaultBuild $application -- "-DBOARD_ROOT=$boardRoot"
-if ($LASTEXITCODE -ne 0) {
-    throw "Default Zephyr build failed with exit code $LASTEXITCODE."
-}
+Push-Location $workspaceRoot
+try {
+    Write-Host "Building default inert Zephyr configuration."
+    Write-Host "Board definition: $boardRoot"
+    west build -p always -b stem_player -d $defaultBuild $application -- "-DBOARD_ROOT=$boardRoot"
+    if ($LASTEXITCODE -ne 0) {
+        throw "Default Zephyr build failed with exit code $LASTEXITCODE."
+    }
 
-Write-Host "Building opt-in Marisko hardware runtime as a compile-only preflight."
-Write-Host "The overlay explicitly disables BIN/HEX output; this does not create a flashable image."
-west build -p always -b stem_player -d $hardwareBuild $application -- "-DBOARD_ROOT=$boardRoot" "-DOVERLAY_CONFIG=$overlay"
-if ($LASTEXITCODE -ne 0) {
-    throw "Hardware runtime preflight failed with exit code $LASTEXITCODE."
+    Write-Host "Building opt-in Marisko hardware runtime as a compile-only preflight."
+    Write-Host "The overlay explicitly disables BIN/HEX output; this does not create a flashable image."
+    west build -p always -b stem_player -d $hardwareBuild $application -- "-DBOARD_ROOT=$boardRoot" "-DOVERLAY_CONFIG=$overlay"
+    if ($LASTEXITCODE -ne 0) {
+        throw "Hardware runtime preflight failed with exit code $LASTEXITCODE."
+    }
+}
+finally {
+    Pop-Location
 }
 
 foreach ($buildDir in @($defaultBuild, $hardwareBuild)) {
