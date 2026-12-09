@@ -656,9 +656,9 @@ void audio_load_song(uint32_t block_start, uint32_t block_count)
 
 void audio_set_levels_enabled(bool enabled) { s_lvl_enabled = enabled; }
 
-void audio_play(void)  { if (atomic_get(&s_storage_busy) == 0 && !s_shutdown_requested) s_playing = true; }
+void audio_play(void)  { if (atomic_get(&s_storage_busy) == 0 && !s_shutdown_requested) { s_playing = true; if (atomic_get(&s_storage_busy) != 0) s_playing = false; } }
 void audio_pause(void) { s_playing = false; }
-void audio_skip(int dir) { if (atomic_get(&s_storage_busy) == 0) atomic_set(&s_skip_req, (dir < 0) ? -1 : 1); }
+void audio_skip(int dir) { if (atomic_get(&s_storage_busy) == 0) { atomic_set(&s_skip_req, (dir < 0) ? -1 : 1); if (atomic_get(&s_storage_busy) != 0) atomic_set(&s_skip_req, 0); } }
 
 void audio_set_storage_busy(bool busy)
 {
@@ -675,6 +675,7 @@ void audio_loop_start(void)
 {
 	if (atomic_get(&s_storage_busy) != 0 || s_song_block_count == 0) return;
 	s_loop_start_req = true;
+	if (atomic_get(&s_storage_busy) != 0) s_loop_start_req = false;
 }
 
 void audio_loop_stop(void)
@@ -694,6 +695,7 @@ void audio_loop_change_divider(int direction)
 	/* Re-anchor and reload the cache at the new length so the wrap stays
 	 * in-RAM and seamless; resolves like the rocker on the feed thread. */
 	if (s_loop_active) s_loop_start_req = true;
+	if (atomic_get(&s_storage_busy) != 0) s_loop_start_req = false;
 }
 
 void audio_loop_move(int direction)
@@ -755,7 +757,7 @@ uint32_t audio_vu_level_at(uint32_t blk)
 	return (uint32_t)(v > 255 ? 255 : v);
 }
 
-void audio_toggle(void) { s_playing = !s_playing; }
+void audio_toggle(void) { if (atomic_get(&s_storage_busy) == 0) { s_playing = !s_playing; if (atomic_get(&s_storage_busy) != 0) s_playing = false; } }
 
 uint32_t audio_cur_block(void) { return s_cur_block; }
 
