@@ -8,6 +8,7 @@ target_sources(app PRIVATE
   src/main.c
   src/sp01_platform.c
   src/marisko_emmc.c
+  src/marisko_usb_zephyr.c
   marisko/emmc.c
   ../../firmware/src/app.c
   ../../firmware/src/player.c
