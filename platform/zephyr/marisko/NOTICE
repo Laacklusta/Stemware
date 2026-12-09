@@ -1,0 +1,17 @@
+Marisko storage driver attribution
+
+The following files in this directory are copied from
+https://github.com/jackiscool123123121/marisko (MIT License):
+- emmc.c
+- emmc.h
+- disk.c
+- disk.h
+- util.h
+
+Copyright (c) Marisko contributors. The original repository's MIT license
+applies to these files. They are retained here with their upstream source
+comments and attribution.
+
+Stemware-specific integration is maintained separately in
+platform/zephyr/src/marisko_storage.c and
+firmware/src/marisko_upload.c.
