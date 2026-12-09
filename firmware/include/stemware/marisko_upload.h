@@ -64,6 +64,8 @@ typedef struct {
                                uint8_t data[SW_MARISKO_BLOCK_SIZE]);
 } sw_marisko_upload_ops_t;
 
+typedef void (*sw_marisko_upload_progress_fn)(void *context);
+
 typedef bool (*sw_marisko_upload_read_fn)(void *context,
                                           uint8_t data[SW_MARISKO_BLOCK_SIZE]);
 
@@ -79,6 +81,8 @@ typedef struct {
     uint32_t failed_block;
     bool multi_active;
     bool provisional_active;
+    sw_marisko_upload_progress_fn progress_hook;
+    void *progress_context;
 } sw_marisko_upload_t;
 
 /* Begin reserves a provisional catalog entry using the Marisko disk adapter.
@@ -89,6 +93,9 @@ bool sw_marisko_upload_begin(sw_marisko_upload_t *upload,
                              uint32_t audio_blocks, uint32_t level_blocks);
 
 /* CMD 0x05 compatibility path: one standalone 512-byte block. */
+void sw_marisko_upload_set_progress_hook(sw_marisko_upload_t *upload,
+                                         sw_marisko_upload_progress_fn hook,
+                                         void *context);
 bool sw_marisko_upload_single_block(sw_marisko_upload_t *upload,
                                     const uint8_t data[SW_MARISKO_BLOCK_SIZE]);
 
