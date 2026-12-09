@@ -20,8 +20,10 @@ static bool fail(sw_marisko_upload_t *u, sw_marisko_upload_error_t error)
         (void)u->ops.multi_end(u->ops.context);
         u->multi_active = false;
     }
-    if (u->ops.abort_song != NULL && u->song_index != UINT16_MAX)
+    if (u->provisional_active && u->ops.abort_song != NULL && u->song_index != UINT16_MAX) {
         u->ops.abort_song(u->ops.context, u->song_index);
+        u->provisional_active = false;
+    }
     return false;
 }
 
@@ -55,6 +57,7 @@ bool sw_marisko_upload_begin(sw_marisko_upload_t *u,
     if (u->start_block > UINT32_MAX - u->total_blocks) {
         return fail(u, SW_MARISKO_UPLOAD_ERROR_RANGE);
     }
+    u->provisional_active = true;
     u->state = SW_MARISKO_UPLOAD_ACTIVE;
     return true;
 }
@@ -172,6 +175,7 @@ bool sw_marisko_upload_commit(sw_marisko_upload_t *u)
                             u->audio_blocks, u->total_blocks))
         return fail(u, SW_MARISKO_UPLOAD_ERROR_COMMIT);
 
+    u->provisional_active = false;
     u->state = SW_MARISKO_UPLOAD_COMMITTED;
     u->error = SW_MARISKO_UPLOAD_ERROR_NONE;
     return true;
@@ -185,8 +189,10 @@ void sw_marisko_upload_abort(sw_marisko_upload_t *u)
     u->multi_active = false;
     if ((u->state == SW_MARISKO_UPLOAD_ACTIVE ||
          u->state == SW_MARISKO_UPLOAD_FAILED) &&
-        u->ops.abort_song != NULL && u->song_index != UINT16_MAX)
+        u->provisional_active && u->ops.abort_song != NULL && u->song_index != UINT16_MAX) {
         u->ops.abort_song(u->ops.context, u->song_index);
+        u->provisional_active = false;
+    }
     u->state = SW_MARISKO_UPLOAD_IDLE;
     u->error = SW_MARISKO_UPLOAD_ERROR_NONE;
     u->song_index = UINT16_MAX;
