@@ -5,10 +5,10 @@
 #include <string.h>
 
 typedef struct {
-    uint8_t input[5u + 32u + 5u + 2u + 2u * 512u + 5u];
+    uint8_t input[5u + 5u + 5u + 32u + 5u + 2u + 2u * 512u + 5u];
     uint32_t input_length;
     uint32_t input_offset;
-    uint8_t output[64];
+    uint8_t output[8192];
     uint32_t output_length;
     uint8_t disk[16][512];
     uint32_t next_block;
@@ -75,6 +75,15 @@ static void abort_song(void *ctx,uint16_t idx)
 {
     fixture_t *f=ctx;assert(idx==f->song_index);f->aborts++;
 }
+static bool read_disk_info(void *ctx,uint8_t data[512])
+{
+    fixture_t *f=ctx;memcpy(data,f->disk[0],512);return true;
+}
+static bool read_catalog_block(void *ctx,uint8_t index,uint8_t data[512])
+{
+    fixture_t *f=ctx;if(index>=8u)return false;
+    memcpy(data,f->disk[1u+index],512);return true;
+}
 static void append(fixture_t *f,const uint8_t *p,uint32_t n)
 {
     assert(n<=sizeof(f->input)-f->input_length);
@@ -88,7 +97,6 @@ static void command(fixture_t *f,uint8_t cmd,const uint8_t *p,uint32_t n)
 static void expect_ok(const fixture_t *f,uint32_t off)
 {
     assert(f->output[off]==SW_MARISKO_USB_STATUS_OK);
-    assert(f->output[off]==SW_MARISKO_USB_STATUS_OK);
 }
 
 int main(void)
@@ -97,7 +105,7 @@ int main(void)
     sw_marisko_upload_ops_t storage={.context=&f,.begin_song=begin_song,
       .write_single=write_single,.multi_begin=multi_begin,.multi_write=multi_write,
       .multi_end=multi_end,.read_block=read_block,.commit_song=commit_song,
-      .abort_song=abort_song};
+      .abort_song=abort_song,.read_disk_info=read_disk_info,\n      .read_catalog_block=read_catalog_block};
     sw_marisko_usb_io_t io={.context=&f,.read_exact=read_exact,.write_all=write_all};
     sw_marisko_usb_server_t server;
     assert(sw_marisko_usb_server_init(&server,&io,&storage));
@@ -105,6 +113,11 @@ int main(void)
     uint8_t begin[32]={0};
     memcpy(begin,"USB song",8);
     begin[24]=2u; /* audio blocks = 2 */
+    memset(f.disk[0],0xA5,512u);
+    memset(f.disk[1],0xB1,512u);
+    memset(f.disk[8],0xB8,512u);
+    command(&f,SW_MARISKO_USB_CMD_DISK_INFO,NULL,0u);
+    command(&f,SW_MARISKO_USB_CMD_CATALOG_READ,NULL,0u);
     command(&f,SW_MARISKO_CMD_SONG_BEGIN,begin,sizeof(begin));
 
     uint8_t multi_header[2]={2u,0u};
@@ -114,16 +127,24 @@ int main(void)
     append(&f,payload,sizeof(payload));
     command(&f,SW_MARISKO_CMD_SONG_COMMIT,NULL,0u);
 
-    assert(sw_marisko_usb_handle_one(&server));
-    assert(sw_marisko_usb_handle_one(&server));
-    assert(sw_marisko_usb_handle_one(&server));
+    assert(sw_marisko_usb_handle_one(&server)); /* DISK_INFO */
+    assert(sw_marisko_usb_handle_one(&server)); /* CATALOG_READ */
+    assert(sw_marisko_usb_handle_one(&server)); /* SONG_BEGIN */
+    assert(sw_marisko_usb_handle_one(&server)); /* SONG_MULTIBLOCK */
+    assert(sw_marisko_usb_handle_one(&server)); /* SONG_COMMIT */
     assert(f.input_offset==f.input_length);
-    assert(f.output_length==7u+5u+5u);
+    assert(f.output_length==5u+512u+5u+4096u+7u+5u+5u);
     expect_ok(&f,0u);
-    assert(f.output[1]==2u&&f.output[2]==0u&&f.output[3]==0u&&f.output[4]==0u);
-    assert(f.output[5]==3u&&f.output[6]==0u);
-    expect_ok(&f,7u);
-    expect_ok(&f,12u);
+    assert(f.output[1]==0u&&f.output[2]==2u); /* 512-byte disk header */
+    assert(f.output[5]==0xA5u);
+    expect_ok(&f,517u);
+    assert(f.output[518]==0u&&f.output[519]==0x10u); /* 4096-byte catalog */
+    assert(f.output[522]==0xB1u);
+    assert(f.output[522u+7u*512u]==0xB8u);
+    expect_ok(&f,4618u); /* SONG_BEGIN */
+    assert(f.output[4623]==3u&&f.output[4624]==0u);
+    expect_ok(&f,4625u); /* one batch ACK */
+    expect_ok(&f,4630u); /* SONG_COMMIT */
     assert(f.committed==1u&&f.next_block==11u);
     assert(memcmp(f.disk[9],payload,512)==0);
     assert(memcmp(f.disk[10],payload+512,512)==0);
