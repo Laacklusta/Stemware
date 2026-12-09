@@ -3,6 +3,7 @@ Marisko hardware/audio reference attribution
 The following files in this directory are copied from
 https://github.com/jackiscool123123121/marisko (MIT License):
 - audio.c / audio.h
+- main.c (reference only; compiled under a renamed entry point)
 - codec.c / codec.h
 - disk.c / disk.h
 - emmc.c / emmc.h
