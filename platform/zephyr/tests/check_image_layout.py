@@ -44,7 +44,9 @@ def read_config(zd):
             cfg[key] = value.strip().strip('"')
         elif line.startswith("# CONFIG_") and line.endswith(" is not set"):
             cfg[line[2:-len(" is not set")]] = "n"
-    for key, expected in REQUIRED_CONFIG.items():
+    expected_config = dict(REQUIRED_CONFIG)
+    expected_config["CONFIG_BUILD_OUTPUT_BIN"] = "y" if flashable else "n"
+    for key, expected in expected_config.items():
         got = cfg.get(key)
         if key == "CONFIG_FLASH_LOAD_OFFSET" and got is not None:
             try:
@@ -108,6 +110,17 @@ def check_map(zd):
           vector.group(1) if vector else "not found")
 
 
+def check_bin(zd, span):
+    bin_path = zd / f"{NAME}.bin"
+    if not bin_path.exists():
+        check(False, "flashable Stemware BIN exists", str(bin_path))
+        return
+    size = bin_path.stat().st_size
+    check(size == span, "BIN length matches linked flash span",
+          f"{size} bytes vs {span} bytes")
+    check(not (zd / f"{NAME}.hex").exists(), "HEX output remains disabled")
+
+
 def check_no_format_symbols(zd):
     with (zd / f"{NAME}.elf").open("rb") as stream:
         elf = ELFFile(stream)
@@ -124,17 +137,23 @@ def check_no_format_symbols(zd):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--flashable", action="store_true",
+                        help="expect a BIN artifact and verify its size; use only in the manual candidate workflow")
     parser.add_argument("build", help="west build directory or its zephyr subdirectory")
     args = parser.parse_args()
     zd = zephyr_dir(args.build)
     print(f"Stemware SP-1 image-layout check: {zd}")
     span = check_elf(zd)
     check_map(zd)
-    read_config(zd)
+    read_config(zd, args.flashable)
+    if args.flashable:
+        check_bin(zd, span)
     check_no_format_symbols(zd)
     failed = results.count(False)
     print(f"Loadable image span: {span} bytes")
-    print("PASS: ELF remains inside the SP-1 application slot; no formatter linked."
+    print(("PASS: flashable candidate stays inside the SP-1 application slot; no formatter linked."
+           if args.flashable else
+           "PASS: ELF remains inside the SP-1 application slot; no formatter linked.")
           if not failed else f"FAILED: {failed} safety check(s). Do not flash.")
     return 1 if failed else 0
 
