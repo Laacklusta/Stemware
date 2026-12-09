@@ -129,7 +129,9 @@ void sw_marisko_usb_cdc_poll(void)
         ring_buf_reset(&g_marisko_rx);
     }
     g_dtr_was_set = dtr;
-    if (!dtr || ring_buf_size_get(&g_marisko_rx) < SW_MARISKO_USB_HEADER_SIZE)
+    /* Match Marisko: raw-libusb clients may not assert CDC DTR. DTR is only
+     * a disconnect hint; queued bulk data is authoritative. */
+    if (ring_buf_size_get(&g_marisko_rx) < SW_MARISKO_USB_HEADER_SIZE)
         return;
 
     if (!sw_marisko_usb_handle_one(&g_server)) {
