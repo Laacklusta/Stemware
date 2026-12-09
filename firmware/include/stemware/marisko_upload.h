@@ -28,6 +28,7 @@ typedef enum {
 typedef enum {
     SW_MARISKO_UPLOAD_ERROR_NONE = 0,
     SW_MARISKO_UPLOAD_ERROR_ARGUMENT,
+    SW_MARISKO_UPLOAD_ERROR_READ,
     SW_MARISKO_UPLOAD_ERROR_BEGIN,
     SW_MARISKO_UPLOAD_ERROR_RANGE,
     SW_MARISKO_UPLOAD_ERROR_SESSION,
@@ -59,6 +60,9 @@ typedef struct {
     void (*abort_song)(void *context, uint16_t song_index);
 } sw_marisko_upload_ops_t;
 
+typedef bool (*sw_marisko_upload_read_fn)(void *context,
+                                          uint8_t data[SW_MARISKO_BLOCK_SIZE]);
+
 typedef struct {
     sw_marisko_upload_ops_t ops;
     sw_marisko_upload_state_t state;
@@ -86,6 +90,10 @@ bool sw_marisko_upload_single_block(sw_marisko_upload_t *upload,
 
 /* CMD 0x09 compatibility path: count blocks in contiguous memory. A successful
  * call corresponds to exactly one batch ACK. CMD25 remains open across batches. */
+bool sw_marisko_upload_multiblock_stream(sw_marisko_upload_t *upload,
+                                         uint16_t count,
+                                         sw_marisko_upload_read_fn read_block,
+                                         void *read_context);
 bool sw_marisko_upload_multiblock(sw_marisko_upload_t *upload,
                                   const uint8_t *blocks, uint16_t count);
 
