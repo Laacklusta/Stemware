@@ -25,6 +25,10 @@ typedef struct {
     void *context;
     bool (*read_exact)(void *context, uint8_t *data, uint32_t length);
     bool (*write_all)(void *context, const uint8_t *data, uint32_t length);
+    /* Optional playback coordination for a shared eMMC/audio bus. */
+    void (*pause_audio)(void *context);
+    void (*song_committed)(void *context, uint16_t song_index,
+                           uint32_t start_block, uint32_t audio_blocks);
 } sw_marisko_usb_io_t;
 
 typedef struct {
