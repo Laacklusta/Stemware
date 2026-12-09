@@ -8,7 +8,6 @@ project(stemware_sp1_zephyr_scaffold C)
 # compiles the real runtime without producing a flashable image.
 target_sources(app PRIVATE
   src/main.c
-  src/marisko_main_reference.c
   src/sp01_platform.c
   src/marisko_emmc.c
   src/marisko_usb_zephyr.c
@@ -38,3 +37,10 @@ target_include_directories(app PRIVATE
   src
   marisko
 )
+
+# Compile the inactive Marisko reference loop only in the default inert build.
+# The opt-in build includes the same source as the real main(), so compiling
+# the reference wrapper as well would duplicate global UI stack symbols.
+if(NOT CONFIG_STEMWARE_ENABLE_SP1_HARDWARE)
+  target_sources(app PRIVATE src/marisko_main_reference.c)
+endif()
