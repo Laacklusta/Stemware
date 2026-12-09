@@ -83,16 +83,7 @@ static bool read_disk_info(void *ctx,uint8_t data[512])
 static bool read_catalog_block(void *ctx,uint8_t index,uint8_t data[512])
 {
     fixture_t *f=ctx;if(index>=8u)return false;
-    memcpy(data,f->disk[1u+index],512);return true;
-}
-static bool read_disk_info(void *ctx,uint8_t d[512])
-{
-    (void)ctx;memset(d,0xA5,512);return true;
-}
-static bool read_catalog(void *ctx,uint8_t index,uint8_t d[512])
-{
-    fixture_t *f=ctx;if(index>=8u)return false;
-    memset(d,(int)(0x40u+index),512);f->catalog_reads++;return true;
+    memcpy(data,f->disk[1u+index],512);f->catalog_reads++;return true;
 }
 static void append(fixture_t *f,const uint8_t *p,uint32_t n)
 {
@@ -175,6 +166,8 @@ int main(void)
     fixture_t inspect={0};
     storage.context=&inspect;io.context=&inspect;
     assert(sw_marisko_usb_server_init(&server,&io,&storage));
+    memset(inspect.disk[0],0xA5,512u);
+    for(uint32_t i=0;i<8u;i++)memset(inspect.disk[1u+i],(int)(0x40u+i),512u);
     command(&inspect,SW_MARISKO_USB_CMD_DISK_INFO,NULL,0u);
     command(&inspect,SW_MARISKO_USB_CMD_CATALOG_READ,NULL,0u);
     assert(sw_marisko_usb_handle_one(&server));
