@@ -81,6 +81,38 @@ bool sw_sp1_disk_read_header(sw_sp1_disk_t *d, sw_sp1_disk_header_t *h)
     return ok;
 }
 
+bool sw_sp1_disk_read_raw_header(sw_sp1_disk_t *d, uint8_t data[512])
+{
+    if (d == NULL || data == NULL) return false;
+    lock_disk(d);
+    const bool ok = d->io.read_block(d->io.context, SW_SP1_DISK_HEADER_BLOCK, data);
+    unlock_disk(d);
+    return ok;
+}
+
+bool sw_sp1_disk_read_catalog_block(sw_sp1_disk_t *d, uint8_t index,
+                                    uint8_t data[512])
+{
+    if (d == NULL || data == NULL || index >= SW_SP1_DISK_CATALOG_BLOCKS)
+        return false;
+    lock_disk(d);
+    const bool ok = d->io.read_block(d->io.context,
+                                     SW_SP1_DISK_CATALOG_START + index, data);
+    unlock_disk(d);
+    return ok;
+}
+
+static bool disk_read_info_callback(void *context, uint8_t data[512])
+{
+    return sw_sp1_disk_read_raw_header((sw_sp1_disk_t *)context, data);
+}
+
+static bool disk_read_catalog_callback(void *context, uint8_t index,
+                                       uint8_t data[512])
+{
+    return sw_sp1_disk_read_catalog_block((sw_sp1_disk_t *)context, index, data);
+}
+
 bool sw_sp1_disk_read_song(sw_sp1_disk_t *d, uint16_t index,
                            sw_sp1_disk_song_t *song)
 {
@@ -255,6 +287,8 @@ sw_marisko_upload_ops_t sw_sp1_disk_upload_ops(sw_sp1_disk_t *d)
         .multi_end = disk_multi_end,
         .read_block = disk_read_block,
         .commit_song = disk_commit_song,
-        .abort_song = disk_abort_song
+        .abort_song = disk_abort_song,
+        .read_disk_info = disk_read_info_callback,
+        .read_catalog_block = disk_read_catalog_callback
     };
 }
