@@ -21,6 +21,8 @@ bool sw_guardian_init(sw_guardian_t *guardian,
     guardian->ops = *ops;
     guardian->required_services = required_services;
     guardian->timeout_ms = timeout_ms;
+    guardian->fault_service_bit = 0u;
+    guardian->fault_time_ms = 0u;
     guardian->fault_latched = false;
     guardian->initialized = true;
     for (uint32_t i = 0u; i < 32u; ++i) {
@@ -58,9 +60,12 @@ void sw_guardian_poll(sw_guardian_t *guardian, uint32_t now_ms)
             continue;
         }
 
-        /* Unsigned subtraction intentionally handles millisecond counter wrap. */
-        if ((uint32_t)(now_ms - guardian->last_progress_ms[i]) > guardian->timeout_ms) {
+        /* Unsigned subtraction intentionally handles millisecond counter wrap.
+         * >= makes the configured deadline exact rather than one tick late. */
+        if ((uint32_t)(now_ms - guardian->last_progress_ms[i]) >= guardian->timeout_ms) {
             guardian->fault_latched = true;
+            guardian->fault_service_bit = bit;
+            guardian->fault_time_ms = now_ms;
             if (guardian->ops.record_fault != NULL) {
                 guardian->ops.record_fault(guardian->ops.context,
                                            SW_GUARDIAN_FAULT_SERVICE_TIMEOUT, now_ms);
@@ -71,4 +76,14 @@ void sw_guardian_poll(sw_guardian_t *guardian, uint32_t now_ms)
     }
 
     guardian->ops.feed_watchdog(guardian->ops.context);
+}
+
+uint32_t sw_guardian_fault_service(const sw_guardian_t *guardian)
+{
+    return guardian != NULL && guardian->initialized ? guardian->fault_service_bit : 0u;
+}
+
+uint32_t sw_guardian_fault_time(const sw_guardian_t *guardian)
+{
+    return guardian != NULL && guardian->initialized ? guardian->fault_time_ms : 0u;
 }
