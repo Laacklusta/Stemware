@@ -1,0 +1,10 @@
+mainmenu "Stemware SP-1 firmware"
+
+config STEMWARE_ENABLE_SP1_HARDWARE
+    bool "Enable SP-1 hardware runtime"
+    default n
+    help
+      Enable the Marisko-derived SP-1 hardware runtime (eMMC, codec/I2S,
+      controls, LEDs and Rome-compatible USB upload). Keep disabled for
+      compile-only CI. Enabling this does not create a BIN/HEX unless the
+      build output options are separately enabled.
