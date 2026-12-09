@@ -7,7 +7,6 @@ static sw_player_t player;
 static sw_guardian_t guardian;
 static uint32_t watchdog_feeds, fault_count, reboot_requests;
 static uint32_t required = SW_GUARDIAN_AUDIO | SW_GUARDIAN_STORAGE | SW_GUARDIAN_APP;
-static bool healthy[3] = {true,true,true};
 
 static void feed(void *ctx) { (void)ctx; watchdog_feeds++; }
 static void fault(void *ctx, sw_guardian_fault_t f, uint32_t t) { (void)ctx;(void)f;(void)t;fault_count++; }
