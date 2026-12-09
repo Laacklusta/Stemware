@@ -183,15 +183,33 @@ static bool disk_commit_song(void *context, uint16_t index, uint32_t start,
     bool ok = read_song_unlocked(d, index, &song);
     if (ok && (song.block_start != start || song.block_count != audio_blocks))
         ok = false;
-    if (ok) ok = write_song_unlocked(d, index, &song);
     if (ok) ok = read_header_unlocked(d, &header);
     if (ok && header.next_free_block != start) ok = false;
+
+    /* Keep the pre-commit allocator value for best-effort rollback if the
+     * metadata flush fails. The catalog entry was already provisional. */
+    const sw_sp1_disk_header_t old_header = header;
     if (ok) {
         header.next_free_block = start + total_blocks;
         ok = write_header_unlocked(d, &header);
     }
     unlock_disk(d);
-    return ok;
+    if (!ok) return false;
+
+    /* The first flush above made the audio durable. This second flush makes
+     * the allocator advance durable; otherwise a reboot could reuse blocks
+     * whose catalog entry was already published. */
+    if (d->io.flush(d->io.context)) return true;
+
+    lock_disk(d);
+    sw_sp1_disk_header_t current;
+    if (read_header_unlocked(d, &current) &&
+        current.next_free_block == start + total_blocks) {
+        (void)write_header_unlocked(d, &old_header);
+    }
+    unlock_disk(d);
+    (void)d->io.flush(d->io.context);
+    return false;
 }
 
 static void disk_abort_song(void *context, uint16_t index)
