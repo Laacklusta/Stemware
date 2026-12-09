@@ -1,71 +1,60 @@
 # Stemware
 
-Independent firmware recreation for the Teenage Engineering / Kanye West Stem Player SP-01.
+Independent SP-01 firmware project combining the Marisko-proven device runtime and upload path with Stemware's transfer validation, Guardian supervision and longer-term Bluetooth work.
 
-Stemware aims to reproduce the original player experience while incorporating carefully researched reliability and transfer improvements. Marisko is a reference implementation and research source, not the firmware base.
+> **Status: opt-in hardware runtime compiles, but no flashable image is published and no physical SP-1 has been tested with Stemware.** The default Zephyr configuration remains inert. CI separately compiles the Marisko-derived hardware runtime with BIN/HEX generation disabled. Do not flash experimental builds.
 
-> Status: portable firmware core in development; no flashable SP-01 image. The application lifecycle, four-stem transport/mixer policy, Guardian supervision, Bluetooth output policy, checksummed transfer staging, a Rome-compatible USB song-command server, Marisko-style CMD25 upload/recovery, and an SP1F v3 catalog/allocation layer exist as host-portable C. A compile-only Zephyr integration scaffold now links the portable core against the public Wakes SP-1 board definition. SP-1 hardware drivers, audio decoding and original DSP effects, persistent storage, controls, and the CYW20706 A2DP-source radio application are not yet implemented or hardware-verified. Do not flash experimental builds.
+## Current implementation
 
-## Current core
+- Marisko's SP-1 control and power loop: faders, buttons, gestures, LEDs, battery and SYSTEM_OFF path.
+- Marisko CS42L42/TAS2505 codec initialization and 24-bit, 48 kHz I²S/ADPCM playback.
+- Marisko's MIT-licensed one-bit eMMC driver and Stemware's SP1F v3 adapter.
+- Rome-compatible CDC protocol: PING, DISK_INFO, CATALOG_READ, SONG_BEGIN, SONG_BLOCK, SONG_MULTIBLOCK and SONG_COMMIT.
+- CMD25 multi-block upload with Marisko's recovery strategy: close the failed session, read back the rejected block, and retry at the exact address only when the data did not persist.
+- Chunk/payload integrity checks, provisional catalog entries and metadata rollback on failed commit.
+- Guardian integration in the opt-in runtime: AUDIO, STORAGE, APP and CONTROLS heartbeats authorize watchdog reloads. Upload blocks report progress; stalled services stop watchdog feeding.
+- Bounded I²S shutdown before codec/eMMC power-down.
+- Atomic upload status and playback interlocks prevent UI controls from restarting audio during eMMC transfers.
+- Host-portable four-stem mixer, player policy, Bluetooth output policy and checksummed transfer staging remain separately tested components.
 
-- Ordered startup and bounded service polling for controls, storage and audio.
-- Guardian-only watchdog feeding, exact service deadlines, fault-source diagnostics and one-shot reset request.
-- Four-stem transport state machine with play, pause, stop and toggle.
-- Frame-synchronous PCM mixing: all loaded stems advance together, including muted/solo-excluded stems.
-- Per-stem Q15 gain, mute and solo controls plus master gain.
-- Bluetooth headphone-output policy state machine (A2DP source driver still required).
-- Marisko/Rome-compatible song-upload state machine: SONG_BEGIN, single-block CMD24 path, CMD25 multi-block batches, readback verification after ambiguous write rejection, exact-address retries, and commit/abort checks.
-- Rome-compatible 5-byte USB command framing for PING, DISK_INFO, CATALOG_READ, and song upload commands, streaming data through fixed 512-byte buffers.
-- SP1F v3 header/catalog allocation logic with capacity checks, provisional song entries, deleted-slot reuse, audio/level extents and commit/abort handling.
-- Marisko's MIT-licensed eMMC driver and a Zephyr CDC ACM transport adapter are included in the compile-only target. They are not initialized by the application yet; watchdog authorization and physical-device validation remain blockers.
-- Separate ordered, checksummed upload staging with per-chunk and whole-payload CRC-32.
-- Configurable pause/resume amplitude envelope. This is only a transport/mixer primitive; it is not yet the original tape-stop pitch effect.
-- SP-1 hardware contract capturing documented nRF52840, flash window, I2S pin mapping and audio format.
+## Not yet complete
 
-## Planned subsystems
-
-| Component | Responsibility |
-|---|---|
-| firmware/audio | Audio decoding, synchronized four-stem DSP, tape effects and I2S DMA |
-| firmware/bluetooth | CYBT-353027-02 A2DP-source control and Bluetooth audio routing |
-| firmware/controls | Original buttons, gestures and LEDs |
-| firmware/storage | SP1F v3 metadata (host-tested); Marisko eMMC driver compiles but is not activated |
-| firmware/marisko_upload | Marisko-compatible song upload state machine and CMD25 recovery |
-| firmware/usb | Host connection and high-throughput transfers |
-| guardian | Watchdog policy, fault identification and reset request |
-| platform/sp01 | Verified SP-1 hardware drivers and board configuration |
-| platform/zephyr | Zephyr integration scaffold; currently compile-only and fail-closed |
+- Physical SP-1 validation of boot, codec clocks, speaker/headphone output, controls, eMMC reads/writes and watchdog recovery.
+- A2DP-source firmware/integration for the CYW20706 Bluetooth module. Bluetooth headphone output is not available in the current hardware runtime.
+- Original Stem Player DSP/tape-stop effects and full integration of the portable mixer into the Marisko playback engine.
+- A verified flash/recovery package and safe rollback procedure.
 
 ## Build and test on a host
 
-    cmake -S . -B build -DBUILD_TESTING=ON
-    cmake --build build
-    ctest --test-dir build --output-on-failure
+```sh
+cmake -S . -B build -DBUILD_TESTING=ON
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
 
-GitHub Actions runs the same host tests and static safety checks for the Zephyr scaffold. This validates portable logic and the scaffold's fail-closed configuration only; it does not produce a flashable SP-1 image.
+GitHub Actions runs the host tests plus two Zephyr builds:
 
-## Zephyr integration scaffold
+1. Default inert configuration.
+2. Opt-in hardware runtime compile/link preflight.
 
-See [docs/ZEPHYR-BACKEND.md](docs/ZEPHYR-BACKEND.md). On Windows, after setting up Wakes' pinned Zephyr 4.3.1 workspace, run:
+Both Zephyr builds suppress BIN/HEX output and CI verifies that no flashable image was generated. This is compile validation, not hardware validation.
 
-    .\platform\zephyr\build.ps1 -WakesRoot C:\sp1-ws\wakes-sp1
+## Zephyr configuration
 
-The scaffold deliberately refuses hardware startup and disables BIN/HEX output. **Do not flash it.**
+See [docs/ZEPHYR-BACKEND.md](docs/ZEPHYR-BACKEND.md).
+
+- Default: `CONFIG_STEMWARE_ENABLE_SP1_HARDWARE=n`; no hardware startup.
+- Preflight only: `platform/zephyr/prj_hardware_preflight.conf` selects the Marisko-derived runtime while keeping BIN/HEX disabled.
+- A flashable release is intentionally withheld until the hardware test and recovery checklist is completed.
 
 ## SP-1 safety constraints
 
-The public SP-1 developer Wiki documents an application start address of 0x00020000, an application maximum size of 0x000DEFFF, and a bootloader-started watchdog with an approximately five-second reset window. It also warns that the SP-1 has no hard reset button or reset pin and that the application must provide a tested SYSTEM_OFF route back to the bootloader.
+The SP-1 bootloader owns the protected lower flash region and may already have its watchdog running. The runtime preserves the bootloader's watchdog channels, limits startup feeding to a bounded grace period, and then requires independent AUDIO, STORAGE, APP and CONTROLS progress before Guardian permits reloads.
 
-Stemware treats the bootloader watchdog as already running. Only Guardian may feed it, after checking audio, storage and application progress. See docs/BOOT-AND-SAFETY.md.
+The device has no hardware reset pin. The opt-in power-off path stops the I²S feed thread before powering down the codec and eMMC rails, then returns through SYSTEM_OFF. These behaviors are compile-tested only; physical recovery still needs validation.
 
-## Safety principles
+See [docs/BOOT-AND-SAFETY.md](docs/BOOT-AND-SAFETY.md) and [docs/MARISKO-UPLOAD.md](docs/MARISKO-UPLOAD.md).
 
-- Do not flash unverified images.
-- Do not write firmware images to eMMC as if they were ordinary song storage.
-- Treat power loss during storage or firmware updates as an expected fault.
-- A software watchdog cannot recover corrupted boot code, damaged hardware, or every power-loss scenario.
-- A protected recovery bootloader and validated update layout are required for meaningful rollback guarantees.
+## Licensing
 
-## License
-
-License to be selected after provenance and licensing of any reference-derived material is reviewed.
+Stemware's original code and all reference-derived components must retain their applicable licenses and notices. Marisko-derived files are attributed in `platform/zephyr/marisko/NOTICE`; Wakes board-support provenance and third-party notices are tracked separately. See the repository license and notices before redistribution.
