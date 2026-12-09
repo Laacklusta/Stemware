@@ -141,6 +141,8 @@ bool sw_marisko_usb_zephyr_init(void)
 
     sw_marisko_upload_ops_t storage_ops;
     if (!sw_marisko_emmc_upload_ops(&s_storage, &storage_ops)) {
+        audio_pause();
+        audio_set_source(AUDIO_SRC_SILENCE);
         sw_marisko_emmc_deinit(&s_storage);
         return false;
     }
@@ -154,7 +156,7 @@ bool sw_marisko_usb_zephyr_init(void)
     };
     if (!sw_marisko_usb_server_init(&s_server, &io, &storage_ops)) {
         audio_pause();
-        codec_power_down();
+        audio_set_source(AUDIO_SRC_SILENCE);
         sw_marisko_emmc_deinit(&s_storage);
         return false;
     }
@@ -198,6 +200,8 @@ void sw_marisko_usb_zephyr_deinit(void)
 {
     if (!s_started) return;
     sw_marisko_usb_disconnect(&s_server);
+    audio_pause();
+    audio_set_source(AUDIO_SRC_SILENCE);
     uart_irq_rx_disable(s_cdc);
     ring_buf_reset(&s_rx_ring);
     sw_marisko_emmc_deinit(&s_storage);
