@@ -70,6 +70,11 @@ int main(void)
     sw_sp1_disk_header_t h;
     assert(sw_sp1_disk_read_header(&d,&h));
     assert(h.song_count==0u&&h.next_free_block==9u);
+    uint8_t raw_header[512], raw_catalog[512];
+    assert(sw_sp1_disk_read_raw_header(&d,raw_header));
+    assert(memcmp(raw_header,&h,512u)==0);
+    assert(sw_sp1_disk_read_catalog_block(&d,0u,raw_catalog));
+    assert(raw_catalog[0]==0u);
 
     sw_marisko_upload_ops_t ops=sw_sp1_disk_upload_ops(&d);
     sw_marisko_upload_t up;uint8_t name[24]="disk song";
@@ -86,6 +91,8 @@ int main(void)
     assert(sw_sp1_disk_read_song(&d,0u,&song));
     assert(strcmp(song.name,"disk song")==0);
     assert(song.block_start==9u&&song.block_count==2u);
+    assert(sw_sp1_disk_read_catalog_block(&d,0u,raw_catalog));
+    assert(memcmp(raw_catalog,"disk song",9u)==0);
 
     /* Aborted provisional entry becomes a reusable catalog hole and does
      * not advance the data allocator. */
