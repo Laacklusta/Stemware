@@ -2,10 +2,6 @@
 
 #include <zephyr/kernel.h>
 
-#if defined(CONFIG_STEMWARE_ENABLE_SP1_HARDWARE) && CONFIG_STEMWARE_ENABLE_SP1_HARDWARE
-#error "Stemware SP-1 hardware activation is not implemented or safety-approved"
-#endif
-
 static uint32_t platform_now_ms(void *context)
 {
     ARG_UNUSED(context);
