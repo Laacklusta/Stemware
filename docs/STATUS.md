@@ -7,15 +7,18 @@ Legend: Planned = specified but not implemented; Scaffold = interfaces or projec
 | Portable application lifecycle | Implemented (host-portable core) | Host CI and board integration |
 | Four-stem player transport model | Implemented (host-portable policy) | Connect decoder/DSP/I2S pipeline and compare behavior with original player |
 | Stem gain, mute, solo and master gain | Implemented (Q15 control policy) | Audio quality, clipping and hardware mixer tests |
+| Synchronized stem PCM cursors | Implemented (host-portable mixer) | Test real-time decoder/DMA pipeline and underrun behavior |
 | Pause/resume amplitude transition | Implemented (configurable linear envelope only) | Measure original tape-stop pitch/time curve; implement dedicated DSP effect |
 | SP-1 board contract | Scaffold (public Wiki facts captured) | Verify exact board revision and SDK definitions |
 | Guardian health policy | Implemented (portable core) | Connect real SP-1 watchdog/reset drivers; hardware fault injection |
 | Boot and recovery | Planned | Confirm SYSTEM_OFF handoff, RESETREAS behavior and protected flash layout |
 | Crash journal, safe mode and rollback | Planned | Verify safe persistent region and bootloader support |
 | Audio codec and I2S drivers | Planned | Codec initialization, clocking and DMA validation on device |
-| Bluetooth pairing and audio | Planned | Module firmware/protocol, UART traces and I2S coexistence tests |
+| Bluetooth policy and output routing | Implemented (portable state machine) | Unit tests; connect to CYW20706 A2DP-source driver and verify shared I2S clocks/format |
+| Bluetooth radio, pairing and A2DP source | Planned | Matching Infineon BTSDK, module firmware, UART protocol, SBC source role and headphone tests |
 | Controls and LEDs | Planned | Complete control map and LED reference tests |
-| USB transfers and eMMC library | Planned | Protocol, geometry, interruption, resume and power-cut tests |
+| Transfer staging and integrity | Implemented (portable ordered chunks + CRC-32) | Host tests; connect to verified host protocol and persistent storage |
+| USB transfers and eMMC library | Planned | Protocol, geometry, interruption, resume, atomic library update and power-cut tests |
 
 ## Host validation
 

@@ -4,14 +4,17 @@ Independent firmware recreation for the Teenage Engineering / Kanye West Stem Pl
 
 Stemware aims to reproduce the original player experience while incorporating carefully researched reliability and transfer improvements. Marisko is a reference implementation and research source, not the firmware base.
 
-> Status: portable firmware core in development; no flashable SP-01 image. The application lifecycle, four-stem transport/mixer policy and Guardian supervision core exist as host-portable C. SP-1 hardware drivers, actual audio decoding/DSP, storage, controls and Bluetooth are not yet implemented or hardware-verified. Do not flash experimental builds.
+> Status: portable firmware core in development; no flashable SP-01 image. The application lifecycle, four-stem transport/mixer policy, Guardian supervision, Bluetooth output policy, and checksummed transfer staging exist as host-portable C. SP-1 hardware drivers, audio decoding and original DSP effects, persistent storage, controls, and the CYW20706 A2DP-source radio application are not yet implemented or hardware-verified. Do not flash experimental builds.
 
 ## Current core
 
 - Ordered startup and bounded service polling for controls, storage and audio.
 - Guardian-only watchdog feeding, exact service deadlines, fault-source diagnostics and one-shot reset request.
 - Four-stem transport state machine with play, pause, stop and toggle.
+- Frame-synchronous PCM mixing: all loaded stems advance together, including muted/solo-excluded stems.
 - Per-stem Q15 gain, mute and solo controls plus master gain.
+- Bluetooth headphone-output policy state machine (A2DP source driver still required).
+- Ordered, checksummed upload staging with per-chunk and whole-payload CRC-32 (no persistent storage writes yet).
 - Configurable pause/resume amplitude envelope. This is only a transport/mixer primitive; it is not yet the original tape-stop pitch effect.
 - SP-1 hardware contract capturing documented nRF52840, flash window, I2S pin mapping and audio format.
 
@@ -20,7 +23,7 @@ Stemware aims to reproduce the original player experience while incorporating ca
 | Component | Responsibility |
 |---|---|
 | firmware/audio | Audio decoding, synchronized four-stem DSP, tape effects and I2S DMA |
-| firmware/bluetooth | CYBT-353027-02 control and Bluetooth audio routing |
+| firmware/bluetooth | CYBT-353027-02 A2DP-source control and Bluetooth audio routing |
 | firmware/controls | Original buttons, gestures and LEDs |
 | firmware/storage | eMMC, library metadata and safe writes |
 | firmware/usb | Host connection and high-throughput transfers |
