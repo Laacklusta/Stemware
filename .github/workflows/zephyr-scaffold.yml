@@ -53,6 +53,11 @@ jobs:
           sdk-version: "0.17.4"
           toolchains: arm-zephyr-eabi
 
+      # Zephyr 4.3.1's CMake logic is not compatible with the runner's CMake 4.5.x.
+      # Pin a known CMake 3.x release for reproducible configuration.
+      - name: Pin compatible CMake
+        run: python -m pip install "cmake==3.31.6"
+
       - name: Apply Wakes' required Zephyr patches
         shell: bash
         run: |
