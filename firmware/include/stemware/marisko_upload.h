@@ -70,6 +70,7 @@ typedef struct {
     uint32_t blocks_written;
     uint32_t failed_block;
     bool multi_active;
+    bool provisional_active;
 } sw_marisko_upload_t;
 
 /* Begin reserves a provisional catalog entry using the Marisko disk adapter.
