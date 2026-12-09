@@ -7,6 +7,7 @@ project(stemware_sp1_zephyr_scaffold C)
 # policy/core. main.c remains fail-closed and does not initialize them yet.
 target_sources(app PRIVATE
   src/main.c
+  src/marisko_main_reference.c
   src/sp01_platform.c
   src/marisko_emmc.c
   src/marisko_usb_zephyr.c
