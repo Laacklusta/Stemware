@@ -10,6 +10,7 @@ typedef struct {
     uint32_t capacity;
     uint32_t lock_depth;
     uint32_t flushes;
+    uint32_t fail_flush_at;
     bool session;
     uint32_t session_next;
     uint32_t session_left;
@@ -78,7 +79,7 @@ int main(void)
     assert(sw_marisko_upload_multiblock(&up,block,1u));
     assert(sw_marisko_upload_multiblock(&up,block,2u));
     assert(sw_marisko_upload_commit(&up));
-    assert(f.flushes==1u&&f.lock_depth==0u);
+    assert(f.flushes==2u&&f.lock_depth==0u);
     assert(sw_sp1_disk_read_header(&d,&h));
     assert(h.song_count==1u&&h.next_free_block==12u);
     sw_sp1_disk_song_t song;
@@ -96,6 +97,18 @@ int main(void)
     assert(sw_marisko_upload_begin(&up,&ops,name,1u,0u));
     assert(up.song_index==1u&&up.start_block==12u);
     sw_marisko_upload_abort(&up);
+
+    /* Metadata flush failure must roll the allocator back and abort the
+     * provisional catalog entry rather than publish a non-durable song. */
+    assert(sw_marisko_upload_begin(&up,&ops,name,1u,0u));
+    assert(sw_marisko_upload_multiblock(&up,block,1u));
+    f.fail_flush_at=f.flushes+2u; /* audio flush passes; metadata flush fails */
+    assert(!sw_marisko_upload_commit(&up));
+    assert(sw_sp1_disk_read_header(&d,&h));
+    assert(h.next_free_block==12u);
+    assert(sw_sp1_disk_read_song(&d,1u,&song));
+    assert(song.name[0]==0);
+    assert(f.lock_depth==0u);
 
     /* No valid v3 header means no song allocation; this must not format. */
     memset(f.bytes[0],0,512u);
