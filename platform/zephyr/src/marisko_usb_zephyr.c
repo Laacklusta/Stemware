@@ -1,6 +1,8 @@
 #include "marisko_usb_zephyr.h"
 
 #include "marisko_emmc.h"
+#include "audio.h"
+#include "codec.h"
 #include "stemware/marisko_usb.h"
 #include "emmc.h"
 #include "util.h"
@@ -68,6 +70,26 @@ static bool cdc_write_all(void *context, const uint8_t *data, uint32_t length)
     return true;
 }
 
+static void cdc_pause_audio(void *context)
+{
+    (void)context;
+    audio_pause();
+}
+
+static void cdc_song_committed(void *context, uint16_t song_index,
+                               uint32_t start_block, uint32_t audio_blocks)
+{
+    sw_marisko_emmc_t *storage = context;
+    if (storage == NULL || !storage->initialized) return;
+
+    sw_sp1_disk_header_t header;
+    if (!sw_sp1_disk_read_header(&storage->disk, &header)) return;
+    audio_set_source(AUDIO_SRC_ADPCM);
+    audio_set_playlist(header.song_count, song_index);
+    audio_set_levels_enabled(header.version >= 2u);
+    audio_load_song(start_block, audio_blocks);
+}
+
 bool sw_marisko_usb_zephyr_init(void)
 {
     if (s_started) return true;
@@ -78,6 +100,45 @@ bool sw_marisko_usb_zephyr_init(void)
     /* eMMC init only validates the existing SP1F v3 disk. It never formats. */
     if (!sw_marisko_emmc_init(&s_storage)) return false;
 
+    /* Reuse Marisko's proven CS42L42/TAS2505 and I2S playback path. Keep the
+     * stream paused until a physical Play control is integrated. */
+    if (!codec_init()) {
+        sw_marisko_emmc_deinit(&s_storage);
+        return false;
+    }
+    if (!audio_init()) {
+        codec_power_down();
+        sw_marisko_emmc_deinit(&s_storage);
+        return false;
+    }
+
+    sw_sp1_disk_header_t disk_header;
+    if (sw_sp1_disk_read_header(&s_storage.disk, &disk_header)) {
+        audio_set_levels_enabled(disk_header.version >= 2u);
+        for (uint16_t i = 0u; i < disk_header.song_count; ++i) {
+            sw_sp1_disk_song_t song;
+            if (sw_sp1_disk_read_song(&s_storage.disk, i, &song) &&
+                song.name[0] != '\\0' && song.block_count != 0u) {
+                audio_set_source(AUDIO_SRC_ADPCM);
+                audio_set_playlist(disk_header.song_count, i);
+                audio_load_song(song.block_start, song.block_count);
+                break;
+            }
+        }
+    }
+
+    /* Match Marisko's conservative default volume (level 3) and exclusive
+     * speaker/headphone routing. */
+    if (codec_headphones_present()) {
+        (void)codec_speaker_mute(true);
+        (void)codec_headphone_volume(0x17u);
+        (void)codec_headphone_mute(false);
+    } else {
+        (void)codec_headphone_mute(true);
+        (void)codec_speaker_mute(false);
+        (void)codec_speaker_volume(0x30u);
+    }
+
     sw_marisko_upload_ops_t storage_ops;
     if (!sw_marisko_emmc_upload_ops(&s_storage, &storage_ops)) {
         sw_marisko_emmc_deinit(&s_storage);
@@ -85,11 +146,15 @@ bool sw_marisko_usb_zephyr_init(void)
     }
 
     const sw_marisko_usb_io_t io = {
-        .context = NULL,
+        .context = &s_storage,
         .read_exact = cdc_read_exact,
-        .write_all = cdc_write_all
+        .write_all = cdc_write_all,
+        .pause_audio = cdc_pause_audio,
+        .song_committed = cdc_song_committed
     };
     if (!sw_marisko_usb_server_init(&s_server, &io, &storage_ops)) {
+        audio_pause();
+        codec_power_down();
         sw_marisko_emmc_deinit(&s_storage);
         return false;
     }
