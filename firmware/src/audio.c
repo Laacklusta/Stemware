@@ -31,10 +31,15 @@ uint32_t sw_audio_render(sw_audio_t *a, const uint16_t gains[SW_AUDIO_STEM_COUNT
     for (uint32_t f = 0u; f < frames; ++f) {
         int64_t mixed = 0;
         for (uint8_t s = 0u; s < SW_AUDIO_STEM_COUNT; ++s) {
-            if (a->samples[s] == NULL || a->frame_count[s] == 0u || gains[s] == 0u) continue;
-            uint32_t pos = a->cursor[s];
+            if (a->samples[s] == NULL || a->frame_count[s] == 0u) continue;
+            const uint32_t pos = a->cursor[s];
             if (pos >= a->frame_count[s]) continue;
-            mixed += ((int32_t)a->samples[s][pos] * (int32_t)gains[s]) / 32767;
+
+            /* Every loaded stem follows the shared transport clock. Muting,
+             * solo exclusion, or zero gain must never freeze its cursor. */
+            if (gains[s] != 0u) {
+                mixed += ((int32_t)a->samples[s][pos] * (int32_t)gains[s]) / 32767;
+            }
             a->cursor[s] = pos + 1u;
         }
         if (mixed > INT16_MAX) mixed = INT16_MAX;
