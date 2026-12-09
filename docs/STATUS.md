@@ -18,11 +18,12 @@ Legend: Planned = specified but not implemented; Scaffold = interfaces or projec
 | Bluetooth policy and output routing | Implemented (portable state machine) | Unit tests; connect to CYW20706 A2DP-source driver and verify shared I2S clocks/format |
 | Bluetooth radio, pairing and A2DP source | Planned | Matching Infineon BTSDK, module firmware, UART protocol, SBC source role and headphone tests |
 | Controls and LEDs | Planned | Complete control map and LED reference tests |
-| Transfer staging and integrity | Implemented (portable ordered chunks + CRC-32) | Host tests; connect to verified host protocol and persistent storage |
-| USB transfers and eMMC library | Planned | Protocol, geometry, interruption, resume, atomic library update and power-cut tests |
+| Transfer staging and integrity | Implemented (ordered chunks + CRC-32) | Host tests; independent from the SP-1 wire protocol |
+| Marisko-compatible song upload core | Implemented (CMD24/CMD25 state machine, 96-block Rome batch target, readback/retry recovery, abort/incomplete-commit protection) | Host fake-eMMC tests; connect to live USB CDC dispatcher and real eMMC adapter |
+| USB transfers and eMMC library | Planned | Live 5-byte CDC framing, actual eMMC driver, geometry, interruption, atomic catalog update and power-cut tests |
 
 ## Host validation
 
-CMake builds the portable core as C11. GitHub Actions runs tests for Guardian deadlines and stalled-service identification, application service supervision, player transport transitions, and four-stem gain/mute/solo policy. The Zephyr scaffold's static check verifies that its current configuration remains fail-closed. These are host-side checks, not SP-1 hardware tests.
+CMake builds the portable core as C11. GitHub Actions runs tests for Guardian deadlines and stalled-service identification, application service supervision, player transport transitions, and four-stem gain/mute/solo policy, and Marisko-compatible CMD25 upload recovery. The Zephyr scaffold's static check verifies that its current configuration remains fail-closed. These are host-side checks, not SP-1 hardware tests.
 
 Nothing in this repository is a flashable release. Hardware support must not be marked complete based on host compilation alone.
