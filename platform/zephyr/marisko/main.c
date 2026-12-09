@@ -916,8 +916,8 @@ int main(void)
 			enter_system_off();
 
 		if (s_guardian_ready) {
-			(void)sw_guardian_report(&s_guardian, SW_GUARDIAN_APP, guardian_now);
-			(void)sw_guardian_report(&s_guardian, SW_GUARDIAN_STORAGE, guardian_now);
+			guardian_report_service(SW_GUARDIAN_APP);
+			guardian_report_service(SW_GUARDIAN_STORAGE);
 		}
 		bool uploading = usb_upload_active();
 
