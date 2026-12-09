@@ -2,6 +2,18 @@
 #include "emmc.h"
 #include <string.h>
 
+static sw_marisko_watchdog_feed_fn g_watchdog_feed_hook;
+
+void sw_marisko_emmc_set_watchdog_feed_hook(sw_marisko_watchdog_feed_fn hook)
+{
+    g_watchdog_feed_hook = hook;
+}
+
+void sw_marisko_emmc_watchdog_feed(void)
+{
+    if (g_watchdog_feed_hook != NULL) g_watchdog_feed_hook();
+}
+
 static bool io_read(void *ctx,uint32_t b,uint8_t d[512]){(void)ctx;return emmc_read_block(b,d);}
 static bool io_write(void *ctx,uint32_t b,const uint8_t d[512]){(void)ctx;return emmc_write_block(b,d);}
 static bool io_mb(void *ctx,uint32_t b,uint32_t n){(void)ctx;return emmc_write_multi_begin(b,n);}
