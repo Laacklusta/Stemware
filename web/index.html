@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stemware · C/WASM Core Test</title>
+<style>
+body{background:#101114;color:#f2f3f5;font:14px system-ui;margin:0;padding:24px}main{max-width:850px;margin:auto}section{background:#191b20;border:1px solid #30343d;border-radius:14px;padding:18px;margin:14px 0}button,input{accent-color:#d5ff42;font:inherit}button{background:#282b32;color:white;border:1px solid #30343d;border-radius:9px;padding:9px 14px;margin:4px;cursor:pointer}.primary{background:#d5ff42;color:#15170e;font-weight:bold}.stem{display:grid;grid-template-columns:100px 1fr 80px;align-items:center;gap:10px;margin:12px 0}.stem input{width:100%}.status{color:#d5ff42;font-weight:bold}small{color:#9ba2ae}.notice{color:#ffc45c}pre{white-space:pre-wrap;background:#111317;padding:12px;border-radius:8px}
+</style><main><h1>STEMWARE / REAL C CORE</h1><p class="status" id="load">Loading compiled C module…</p><p class="notice">This page calls the C player and Guardian compiled to WebAssembly. It is not a hardware connection or audio output.</p>
+<section><h2>Transport</h2><button class="primary" onclick="cmd(0)">▶ Play</button><button onclick="cmd(1)">Ⅱ Pause</button><button onclick="cmd(2)">■ Stop</button><button onclick="cmd(3)">Toggle</button><p>State: <b id="state">—</b> · envelope <b id="gain">0%</b></p></section>
+<section><h2>Stem controls (real C Q15 mixer policy)</h2><div id="stems"></div><label>Master <input id="master" type="range" min="0" max="100" value="100"><b id="masterval">100%</b></label></section>
+<section><h2>Guardian / watchdog simulation</h2><p>Required services: audio, storage/eMMC, app loop. C Guardian deadline is 1 second.</p><div id="services"></div><button onclick="restore()">Restore all</button><button onclick="reset()">Reset core</button><p>Watchdog feeds <b id="feeds">0</b> · Faults <b id="faults">0</b> · Reboot requests <b id="reboots">0</b></p><pre id="log">Waiting for WASM…</pre></section>
+<script type="module">
+import createStemware from './wasm/stemware-core.js';
+const M=await createStemware();const c=(n,...a)=>M.ccall(n,'number',a.map(()=> 'number'),a),v=(n,...a)=>c(n,...a)>>>0;
+const names=['Vocals','Drums','Bass','Other'],services=[1,2,4],svc=['Audio','Storage / eMMC','App loop'],s=[{gain:100,muted:0,solo:0},{gain:100,muted:0,solo:0},{gain:100,muted:0,solo:0},{gain:100,muted:0,solo:0}];
+let t=performance.now(),last=[t,t,t],stalled=[false,false,false],events=[];
+const now=()=>Math.floor(performance.now()-t),q=x=>Math.round(x*32767/100);
+function log(x){events.unshift(now()+' ms · '+x);events=events.slice(0,12);document.querySelector('#log').textContent=events.join('\n')}
+function init(){v('sw_web_init',300,1000,now());services.forEach((b,i)=>v('sw_web_report',b,now()));log('C core initialized');}
+function cmd(x){v('sw_web_command',x,now());log(['PLAY','PAUSE','STOP','TOGGLE'][x])}
+function draw(){v('sw_web_tick',now());v('sw_web_guardian_poll',now());document.querySelector('#state').textContent=['STOPPED','PLAYING','PAUSE RAMP','PAUSED','RESUME RAMP'][v('sw_web_transport')];document.querySelector('#gain').textContent=(v('sw_web_output_gain')*100/32767).toFixed(1)+'%';['feeds','faults','reboots'].forEach((x,i)=>document.querySelector('#'+x).textContent=v(['sw_web_feeds','sw_web_faults','sw_web_reboots'][i]));}
+document.querySelector('#stems').innerHTML=names.map((n,i)=>'<div class="stem"><b>'+n+'</b><input data-i="'+i+'" type="range" min="0" max="100" value="100"><span id="g'+i+'">100%</span><label><input data-m="'+i+'" type="checkbox">Mute</label><label><input data-s="'+i+'" type="checkbox">Solo</label></div>').join('');
+document.querySelectorAll('[data-i]').forEach(e=>e.oninput=()=>{s[e.dataset.i].gain=+e.value;document.querySelector('#g'+e.dataset.i).textContent=e.value+'%';apply(+e.dataset.i)});
+document.querySelectorAll('[data-m]').forEach(e=>e.onchange=()=>{s[e.dataset.m].muted=+e.checked;apply(+e.dataset.m)});
+document.querySelectorAll('[data-s]').forEach(e=>e.onchange=()=>{s[e.dataset.s].solo=+e.checked;names.forEach((_,i)=>apply(i))});
+function apply(i){v('sw_web_set_stem',i,q(s[i].gain),s[i].muted,s[i].solo)}
+document.querySelector('#master').oninput=e=>{document.querySelector('#masterval').textContent=e.target.value+'%';v('sw_web_set_master',q(+e.target.value))};
+document.querySelector('#services').innerHTML=svc.map((n,i)=>'<p>'+n+' <button data-stall="'+i+'">Toggle stall</button> <span id="svc'+i+'">Healthy</span></p>').join('');
+document.querySelectorAll('[data-stall]').forEach(e=>e.onclick=()=>{let i=+e.dataset.stall;stalled[i]=!stalled[i];document.querySelector('#svc'+i).textContent=stalled[i]?'Stalled':'Healthy';log(svc[i]+(stalled[i]?' stalled':' restored'))});
+window.cmd=cmd;
+window.restore=()=>{stalled=[false,false,false];last=[performance.now(),performance.now(),performance.now()];document.querySelectorAll('[id^=svc]').forEach(e=>e.textContent='Healthy');log('Services restored')};
+window.reset=()=>{init();log('Reset requested')};
+init();document.querySelector('#load').textContent='WASM module loaded · executing native C functions';
+setInterval(()=>{const ms=now();services.forEach((b,i)=>{if(!stalled[i]){last[i]=performance.now();v('sw_web_report',b,ms)}});draw();},50);
+</script></main></html>
