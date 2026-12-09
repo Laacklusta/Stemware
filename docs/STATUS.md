@@ -14,15 +14,15 @@ Legend: Planned = specified but not implemented; Scaffold = interfaces or projec
 | Guardian health policy | Implemented (portable core) | Connect real SP-1 watchdog/reset drivers; hardware fault injection |
 | Boot and recovery | Planned | Confirm SYSTEM_OFF handoff, RESETREAS behavior and protected flash layout |
 | Crash journal, safe mode and rollback | Planned | Verify safe persistent region and bootloader support |
-| Audio codec and I2S drivers | Planned; board format/clock contract verified | Codec initialization, clocking and DMA validation on device; Wakes reference is 16-bit stereo, 48 kHz, 96-frame blocks |
+| Audio codec and I2S drivers | Planned; shared clock topology and both known word/block formats documented | Codec initialization, clocking and DMA validation on device; Wakes uses 16-bit/96-frame blocks, Marisko uses 24-bit/128-frame blocks |
 | Bluetooth policy and output routing | Implemented (portable state machine) | Unit tests; connect to CYW20706 A2DP-source driver and verify shared I2S clocks/format |
 | Bluetooth radio, pairing and A2DP source | Planned | Matching Infineon BTSDK, module firmware, UART protocol, SBC source role and headphone tests |
 | Controls and LEDs | Planned | Complete control map and LED reference tests |
 | Transfer staging and integrity | Implemented (ordered chunks + CRC-32) | Host tests; independent from the SP-1 wire protocol |
-| Marisko-compatible song upload core | Implemented (CMD24/CMD25 state machine, 96-block Rome batch target, readback/retry recovery, abort/incomplete-commit protection) | Host fake-eMMC tests; connect to physical eMMC driver |
-| Rome-compatible USB song protocol | Implemented (5-byte framing, SONG_BEGIN/BLOCK/MULTIBLOCK/COMMIT, streaming 512-byte buffer) | Host byte-stream test; connect to Zephyr USB CDC ACM transport |
+| Marisko-compatible song upload core | Implemented (CMD24/CMD25 state machine, 96-block Rome batch target, readback/retry recovery, abort/incomplete-commit protection) | Host fake-eMMC tests; exercise through compiled Marisko eMMC adapter on a test device |
+| Rome-compatible USB song protocol | Implemented (5-byte framing, DISK_INFO/CATALOG_READ and SONG_BEGIN/BLOCK/MULTIBLOCK/COMMIT; streaming 512-byte buffer; Zephyr CDC ACM adapter) | Host byte-stream test passes; Zephyr transport compiled but not activated in main |
 | SP1F v3 disk metadata | Implemented (512-byte header, 8-block catalog, capacity checks, provisional entry, reuse holes, audio/level extents, commit/abort) | Host fake-eMMC tests; validate against actual device and real driver |
-| Physical eMMC driver and library service | Planned | Port/adapter, watchdog arbitration, geometry, interruption and power-cut tests |
+| Physical eMMC driver and library service | Marisko eMMC driver vendored (MIT) with SP1F v3 block adapter; compiled but not activated | Validate watchdog arbitration, geometry, interruption, metadata durability and power-cut behavior on a test device |
 
 ## Host validation
 
