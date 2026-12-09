@@ -19,6 +19,7 @@ typedef struct {
     uint16_t song_index;
     uint32_t aborts;
     uint32_t committed;
+    uint32_t catalog_reads;
 } fixture_t;
 
 static bool read_exact(void *ctx, uint8_t *data, uint32_t length)
@@ -83,6 +84,15 @@ static bool read_catalog_block(void *ctx,uint8_t index,uint8_t data[512])
 {
     fixture_t *f=ctx;if(index>=8u)return false;
     memcpy(data,f->disk[1u+index],512);return true;
+}
+static bool read_disk_info(void *ctx,uint8_t d[512])
+{
+    (void)ctx;memset(d,0xA5,512);return true;
+}
+static bool read_catalog(void *ctx,uint8_t index,uint8_t d[512])
+{
+    fixture_t *f=ctx;if(index>=8u)return false;
+    memset(d,(int)(0x40u+index),512);f->catalog_reads++;return true;
 }
 static void append(fixture_t *f,const uint8_t *p,uint32_t n)
 {
@@ -159,5 +169,26 @@ int main(void)
     assert(sw_marisko_usb_handle_one(&server));
     assert(!sw_marisko_usb_handle_one(&server));
     assert(g.aborts==1u);
+
+    /* Rome's read-only inspection commands return the raw 512-byte header and
+     * all eight catalog blocks (4096 bytes) without touching storage. */
+    fixture_t inspect={0};
+    storage.context=&inspect;io.context=&inspect;
+    assert(sw_marisko_usb_server_init(&server,&io,&storage));
+    command(&inspect,SW_MARISKO_USB_CMD_DISK_INFO,NULL,0u);
+    command(&inspect,SW_MARISKO_USB_CMD_CATALOG_READ,NULL,0u);
+    assert(sw_marisko_usb_handle_one(&server));
+    assert(sw_marisko_usb_handle_one(&server));
+    assert(inspect.output_length==5u+512u+5u+4096u);
+    expect_ok(&inspect,0u);
+    assert(inspect.output[1]==0u&&inspect.output[2]==2u);
+    assert(inspect.output[5]==0xA5u);
+    const uint32_t catalog_header=5u+512u;
+    expect_ok(&inspect,catalog_header);
+    assert(inspect.output[catalog_header+1u]==0u);
+    assert(inspect.output[catalog_header+2u]==0x10u);
+    assert(inspect.output[catalog_header+5u]==0x40u);
+    assert(inspect.output[catalog_header+5u+512u]==0x41u);
+    assert(inspect.catalog_reads==8u&&inspect.written==0u&&inspect.committed==0u);
     return 0;
 }
