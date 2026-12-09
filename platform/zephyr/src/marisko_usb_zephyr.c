@@ -84,10 +84,11 @@ void sw_marisko_usb_zephyr_set_storage_heartbeat_hook(void (*hook)(void))
 
 static void update_upload_ui_state(void)
 {
-    atomic_set(&s_upload_active,
-               sw_marisko_usb_upload_active(&s_server) ? 1 : 0);
+    const bool active = sw_marisko_usb_upload_active(&s_server);
+    atomic_set(&s_upload_active, active ? 1 : 0);
     atomic_set(&s_upload_progress,
                (atomic_val_t)sw_marisko_usb_upload_progress_permille(&s_server));
+    audio_set_storage_busy(active);
 }
 
 static void cdc_storage_progress(void *context)
@@ -108,7 +109,7 @@ static void cdc_pause_audio(void *context)
      * cannot restart playback during catalog reservation. */
     atomic_set(&s_upload_active, 1);
     atomic_set(&s_upload_progress, 0);
-    audio_pause();
+    audio_set_storage_busy(true);
 }
 
 static void cdc_song_committed(void *context, uint16_t song_index,
