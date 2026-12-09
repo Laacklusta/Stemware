@@ -140,6 +140,11 @@ bool sw_marisko_usb_handle_one(sw_marisko_usb_server_t *s)
         if (!sw_marisko_upload_begin(&s->upload, &s->storage, payload,
                                      audio_blocks, level_blocks))
             return send_error(s);
+        sw_marisko_upload_set_progress_hook(&s->upload,
+                                            s->io.storage_progress,
+                                            s->io.context);
+        if (s->io.storage_progress != NULL)
+            s->io.storage_progress(s->io.context);
 
         uint8_t response[2] = {
             (uint8_t)s->upload.song_index,
