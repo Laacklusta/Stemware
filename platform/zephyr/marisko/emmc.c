@@ -806,10 +806,21 @@ static bool write_multi_block_locked(const uint8_t *buf)
 	NRF_SPIM3->EVENTS_END  = 0u;
 	NRF_SPIM3->ENABLE      = 7u;
 	NRF_SPIM3->TASKS_START = 1u;
-	while (!NRF_SPIM3->EVENTS_END);
+	const uint32_t spim_start = k_cycle_get_32();
+	while (NRF_SPIM3->EVENTS_END == 0u &&
+	       k_cyc_to_us_floor32(k_cycle_get_32() - spim_start) < 5000u) {
+	}
+	/* Re-check END after the deadline: a lower-priority thread may be
+	 * descheduled between observing the clock and observing the event. */
+	const bool spim_done = NRF_SPIM3->EVENTS_END != 0u;
+	if (!spim_done) {
+		g_mb_fail = 3u; /* bounded SPIM/DMA timeout */
+		NRF_SPIM3->TASKS_STOP = 1u;
+	}
 	NRF_SPIM3->ENABLE      = 0u;
 	NRF_SPIM3->PSEL.SCK   = 0xFFFFFFFFu;
 	NRF_SPIM3->PSEL.MOSI  = 0xFFFFFFFFu;
+	if (!spim_done) return false;
 
 	/* Read data response token on DAT0.
 	 * Scan with slow clocks (pull-up settle + eMMC clock) reading on every edge.
