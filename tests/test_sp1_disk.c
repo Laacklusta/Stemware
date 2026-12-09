@@ -37,7 +37,16 @@ static bool me(void *ctx)
 {
     fake_emmc_t *f=ctx;if(!f->session)return false;f->session=false;return true;
 }
-static bool flush(void *ctx){((fake_emmc_t*)ctx)->flushes++;return true;}
+static bool flush(void *ctx)
+{
+    fake_emmc_t *f=ctx;
+    f->flushes++;
+    if(f->fail_flush_at!=0u && f->flushes==f->fail_flush_at){
+        f->fail_flush_at=0u;
+        return false;
+    }
+    return true;
+}
 static uint32_t cap(void *ctx){return ((fake_emmc_t*)ctx)->capacity;}
 static void lock(void *ctx){((fake_emmc_t*)ctx)->lock_depth++;}
 static void unlock(void *ctx){fake_emmc_t*f=ctx;assert(f->lock_depth);f->lock_depth--;}
