@@ -106,6 +106,7 @@ bool sw_marisko_usb_zephyr_init(void)
     /* Reuse Marisko's proven CS42L42/TAS2505 and I2S playback path. Keep the
      * stream paused until a physical Play control is integrated. */
     if (!codec_init()) {
+        codec_power_down();
         sw_marisko_emmc_deinit(&s_storage);
         return false;
     }
@@ -130,22 +131,10 @@ bool sw_marisko_usb_zephyr_init(void)
         }
     }
 
-    /* Match Marisko's conservative default volume (level 3) and exclusive
-     * speaker/headphone routing. */
-    if (codec_headphones_present()) {
-        (void)codec_speaker_mute(true);
-        (void)codec_headphone_volume(0x17u);
-        (void)codec_headphone_mute(false);
-    } else {
-        (void)codec_headphone_mute(true);
-        (void)codec_speaker_mute(false);
-        (void)codec_speaker_volume(0x30u);
-    }
-
     sw_marisko_upload_ops_t storage_ops;
     if (!sw_marisko_emmc_upload_ops(&s_storage, &storage_ops)) {
-        audio_pause();
-        audio_set_source(AUDIO_SRC_SILENCE);
+        if (!audio_shutdown(1000u)) return false;
+        codec_power_down();
         sw_marisko_emmc_deinit(&s_storage);
         return false;
     }
@@ -158,8 +147,8 @@ bool sw_marisko_usb_zephyr_init(void)
         .song_committed = cdc_song_committed
     };
     if (!sw_marisko_usb_server_init(&s_server, &io, &storage_ops)) {
-        audio_pause();
-        audio_set_source(AUDIO_SRC_SILENCE);
+        if (!audio_shutdown(1000u)) return false;
+        codec_power_down();
         sw_marisko_emmc_deinit(&s_storage);
         return false;
     }
@@ -218,8 +207,8 @@ void sw_marisko_usb_zephyr_deinit(void)
 {
     if (!s_started) return;
     sw_marisko_usb_disconnect(&s_server);
-    audio_pause();
-    audio_set_source(AUDIO_SRC_SILENCE);
+    if (!audio_shutdown(1000u)) return;
+    codec_power_down();
     uart_irq_rx_disable(s_cdc);
     ring_buf_reset(&s_rx_ring);
     sw_marisko_emmc_deinit(&s_storage);
