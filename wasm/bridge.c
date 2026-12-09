@@ -1,10 +1,13 @@
 #include "stemware/player.h"
 #include "stemware/guardian.h"
+#include "stemware/audio.h"
 #include <stdint.h>
 #include <stdbool.h>
 
 static sw_player_t player;
 static sw_guardian_t guardian;
+static sw_audio_t audio;
+static bool audio_ready;
 static uint32_t watchdog_feeds, fault_count, reboot_requests;
 static uint32_t required = SW_GUARDIAN_AUDIO | SW_GUARDIAN_STORAGE | SW_GUARDIAN_APP;
 
@@ -13,6 +16,8 @@ static void fault(void *ctx, sw_guardian_fault_t f, uint32_t t) { (void)ctx;(voi
 static void reboot(void *ctx) { (void)ctx;reboot_requests++; }
 
 int sw_web_init(uint32_t ramp_ms, uint32_t timeout_ms, uint32_t now) {
+ if(audio_ready) sw_audio_clear(&audio);
+ sw_audio_init(&audio); audio_ready=true;
  watchdog_feeds=fault_count=reboot_requests=0;
  sw_guardian_ops_t ops={0,feed,fault,reboot};
  return sw_player_init(&player,ramp_ms) &&
@@ -28,6 +33,17 @@ int sw_web_set_master(uint32_t gain) { return gain<=SW_GAIN_Q15_MAX && sw_player
 uint32_t sw_web_stem_gain(int i) { return sw_player_stem_output_gain(&player,(uint8_t)i); }
 uint32_t sw_web_output_gain(void) { return player.output_gain_q15; }
 uint32_t sw_web_transport(void) { return (uint32_t)sw_player_transport(&player); }
+int sw_web_upload_stem(int stem,uint32_t ptr,uint32_t frames) {
+ if(!audio_ready || ptr==0u)return 0;
+ return sw_audio_load_pcm16(&audio,(uint8_t)stem,(const int16_t *)(uintptr_t)ptr,frames);
+}
+uint32_t sw_web_stem_frames(int stem) { return sw_audio_frames(&audio,(uint8_t)stem); }
+uint32_t sw_web_render(uint32_t ptr,uint32_t frames) {
+ if(!audio_ready || ptr==0u || frames==0u)return 0u;
+ uint16_t gains[SW_AUDIO_STEM_COUNT];
+ for(uint8_t i=0u;i<SW_AUDIO_STEM_COUNT;i++) gains[i]=sw_player_stem_output_gain(&player,i);
+ return sw_audio_render(&audio,gains,(int16_t *)(uintptr_t)ptr,frames);
+}
 void sw_web_report(int service,uint32_t now) { (void)sw_guardian_report(&guardian,(uint32_t)service,now); }
 void sw_web_guardian_poll(uint32_t now) { sw_guardian_poll(&guardian,now); }
 uint32_t sw_web_feeds(void) { return watchdog_feeds; }
