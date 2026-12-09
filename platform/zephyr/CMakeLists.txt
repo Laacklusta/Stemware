@@ -14,6 +14,7 @@ target_sources(app PRIVATE
   ../../firmware/src/transfer.c
   ../../firmware/src/marisko_upload.c
   ../../firmware/src/marisko_usb.c
+  ../../firmware/src/sp1_disk.c
   ../../guardian/src/guardian.c
 )
 
