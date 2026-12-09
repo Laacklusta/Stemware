@@ -8,7 +8,7 @@
 <section><h2>Stem upload & mixer</h2><p class="muted">Upload one audio file per stem. WAV, MP3, FLAC and other formats supported by your browser's audio decoder can be used. Each file is decoded to PCM16, then the C audio engine mixes the four tracks. Stems loop independently for testing.</p><div id="stems"></div><label>Master <input id="master" type="range" min="0" max="100" value="100"><b id="masterval">100%</b></label><p id="uploadStatus" class="muted">No stems loaded.</p></section>
 <section><h2>Guardian / watchdog simulation</h2><p>Required services: audio, storage/eMMC, app loop. C Guardian deadline is 1 second.</p><div id="services"></div><button onclick="restore()">Restore all</button><button onclick="reset()">Reset core</button><p>Watchdog feeds <b id="feeds">0</b> · Faults <b id="faults">0</b> · Reboot requests <b id="reboots">0</b></p><pre id="log">Waiting for WASM…</pre></section>
 <script type="module">
-import createStemware from './wasm/stemware-core.js?v=rome-chunked-pcm-1';
+import createStemware from './wasm/stemware-core.js?v=audio-memory-view-2';
 const M=await createStemware();
 const exports={
  sw_web_init:M._sw_web_init,sw_web_command:M._sw_web_command,sw_web_tick:M._sw_web_tick,
@@ -17,7 +17,7 @@ const exports={
  sw_web_transport:M._sw_web_transport,sw_web_report:M._sw_web_report,
  sw_web_guardian_poll:M._sw_web_guardian_poll,sw_web_feeds:M._sw_web_feeds,
  sw_web_faults:M._sw_web_faults,sw_web_reboots:M._sw_web_reboots,
- sw_web_upload_stem:M._sw_web_upload_stem,sw_web_upload_stem_data:M._sw_web_upload_stem_data,sw_web_alloc:M._sw_web_alloc,
+ sw_web_upload_stem:M._sw_web_upload_stem,sw_web_alloc:M._sw_web_alloc,
  sw_web_free:M._sw_web_free,sw_web_render:M._sw_web_render
 };
 const c=(n,...a)=>{const fn=exports[n];if(typeof fn!=='function')throw new Error('WASM export missing: '+n);return fn(...a)};
@@ -26,6 +26,7 @@ const names=['Vocals','Drums','Bass','Other'],services=[1,2,4],svc=['Audio','Sto
 const s=names.map(()=>({gain:100,muted:0,solo:0,file:'',frames:0}));
 let t=performance.now(),stalled=[false,false,false],events=[],audioCtx=null,processor=null,audioKeepAlive=null,audioSilence=null,renderPtr=0;
 const now=()=>Math.floor(performance.now()-t),q=x=>Math.round(x*32767/100);
+ const heap16=()=>{const buffer=M.wasmMemory?.buffer??M.HEAP16?.buffer;if(!buffer)throw new Error('WASM linear memory is not exposed by this build.');return new Int16Array(buffer)};
 function log(x){events.unshift(now()+' ms · '+x);events=events.slice(0,12);document.querySelector('#log').textContent=events.join('\n')}
 function init(){v('sw_web_init',300,1000,now());services.forEach(b=>v('sw_web_report',b,now()));log('C firmware core initialized')}
 async function ensureAudio(){
@@ -40,7 +41,7 @@ async function ensureAudio(){
    try{
     v('sw_web_tick',now());
     const rendered=c('sw_web_render',renderPtr,frames);
-    const pcm=M.HEAP16.subarray(renderPtr>>1,(renderPtr>>1)+frames);
+    const heap=heap16(),start=renderPtr>>>1;if(start+frames>heap.length)throw new Error('WASM audio buffer is outside linear memory.');const pcm=heap.subarray(start,start+frames);
     const left=e.outputBuffer.getChannelData(0),right=e.outputBuffer.getChannelData(1);
     for(let i=0;i<frames;i++){const sample=i<rendered?pcm[i]/32768:0;left[i]=sample;right[i]=sample}
    }catch(err){
