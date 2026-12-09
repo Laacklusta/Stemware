@@ -53,6 +53,13 @@ typedef struct {
 
 typedef struct {
     sw_sp1_block_io_t io;
+    /* In-flight song reservation is RAM-only until durable commit. */
+    sw_sp1_disk_song_t pending_song;
+    uint32_t pending_start;
+    uint32_t pending_total_blocks;
+    uint16_t pending_index;
+    bool pending;
+    bool pending_appended;
 } sw_sp1_disk_t;
 
 bool sw_sp1_disk_init(sw_sp1_disk_t *disk, const sw_sp1_block_io_t *io);
