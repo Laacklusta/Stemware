@@ -128,8 +128,8 @@ bool sw_marisko_usb_zephyr_init(void)
     /* eMMC init only validates the existing SP1F v3 disk. It never formats. */
     if (!sw_marisko_emmc_init(&s_storage)) return false;
 
-    /* Reuse Marisko's proven CS42L42/TAS2505 and I2S playback path. Keep the
-     * stream paused until a physical Play control is integrated. */
+    /* Reuse Marisko's proven CS42L42/TAS2505 and I2S playback path. The
+     * Marisko UI loop owns Play/Pause, so initialize the stream paused. */
     if (!codec_init()) {
         codec_power_down();
         sw_marisko_emmc_deinit(&s_storage);
