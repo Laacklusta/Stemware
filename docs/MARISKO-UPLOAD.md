@@ -92,6 +92,30 @@ v3 metadata rules, reuse deleted catalog holes, and refuse to format or
 initialize an invalid disk. This is not yet evidence of compatibility with
 the user's physical eMMC contents.
 
+
+## Zephyr hardware adapter status
+
+The Marisko MIT-licensed eMMC implementation is now vendored under
+`platform/zephyr/marisko/` and compiled by the SP-1 Zephyr workflow. The
+Stemware adapter in `platform/zephyr/src/marisko_emmc.c` maps its streaming
+CMD25 begin/write/end calls into the portable disk/upload interfaces.
+`platform/zephyr/src/marisko_usb_zephyr.c` supplies the CDC ACM bulk transport;
+raw Rome/libusb clients are allowed even if CDC DTR is not asserted.
+
+The driver has two Stemware safety changes:
+- The SPIM3 DMA wait is bounded to 5 ms; a timeout returns a failed block so
+  the upload recovery path can stop, read back, and retry.
+- The legacy direct writes to all eight watchdog reload registers have been
+  replaced with a callback hook. No hook is installed yet. This is deliberate:
+  the Guardian needs a bounded long-operation policy before hardware uploads
+  may feed the bootloader watchdog.
+
+The Zephyr target compiles these modules, but `main.c` still refuses hardware
+startup and does not call the CDC/eMMC initialization functions. The current
+build is compile-only and produces no BIN/HEX. Do not flash or use the hardware
+adapter until watchdog authorization, power sequencing, and a physical
+read-only validation pass are complete.
+
 ## References and attribution
 
 - Marisko firmware upload handler: https://github.com/jackiscool123123121/marisko/blob/main/app/src/usb.c
