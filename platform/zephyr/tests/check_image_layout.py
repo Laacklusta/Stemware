@@ -36,7 +36,7 @@ def zephyr_dir(path):
     return path / "zephyr" if (path / "zephyr" / f"{NAME}.elf").exists() else path
 
 
-def read_config(zd):
+def read_config(zd, flashable):
     cfg = {}
     for line in (zd / ".config").read_text(encoding="utf-8").splitlines():
         if line.startswith("CONFIG_") and "=" in line:
