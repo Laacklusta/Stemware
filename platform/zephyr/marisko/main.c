@@ -1009,8 +1009,7 @@ int main(void)
 		usb_cdc_poll();
 
 		if (s_guardian_ready)
-			(void)sw_guardian_report(&s_guardian, SW_GUARDIAN_STORAGE,
-			                         k_uptime_get_32());
+			guardian_report_service(SW_GUARDIAN_STORAGE);
 		feed_wdt();
 		if (!uploading)
 			k_msleep(playing ? 18 : 30);   /* faster while playing → smoother VU */
