@@ -12,6 +12,7 @@
 #include <zephyr/drivers/uart.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/ring_buffer.h>
+#include <zephyr/sys/atomic.h>
 #include <string.h>
 
 #define SW_USB_RX_RING_SIZE 65536u
@@ -27,6 +28,8 @@ static bool s_started;
 static bool s_dtr_was_set;
 static int64_t s_last_command_ms;
 static void (*s_storage_heartbeat_hook)(void);
+static atomic_t s_upload_active;
+static atomic_t s_upload_progress;
 
 static void cdc_irq(const struct device *dev, void *user_data)
 {
@@ -79,9 +82,18 @@ void sw_marisko_usb_zephyr_set_storage_heartbeat_hook(void (*hook)(void))
     s_storage_heartbeat_hook = hook;
 }
 
+static void update_upload_ui_state(void)
+{
+    atomic_set(&s_upload_active,
+               sw_marisko_usb_upload_active(&s_server) ? 1 : 0);
+    atomic_set(&s_upload_progress,
+               (atomic_val_t)sw_marisko_usb_upload_progress_permille(&s_server));
+}
+
 static void cdc_storage_progress(void *context)
 {
     (void)context;
+    update_upload_ui_state();
     if (s_storage_heartbeat_hook != NULL)
         s_storage_heartbeat_hook();
 }
@@ -172,6 +184,8 @@ bool sw_marisko_usb_zephyr_init(void)
     uart_irq_rx_enable(s_cdc);
     s_dtr_was_set = false;
     s_last_command_ms = 0;
+    atomic_set(&s_upload_active, 0);
+    atomic_set(&s_upload_progress, 0);
     s_started = true;
     return true;
 }
@@ -186,6 +200,7 @@ void sw_marisko_usb_zephyr_poll(void)
 
     if (s_dtr_was_set && !connected) {
         sw_marisko_usb_disconnect(&s_server);
+        update_upload_ui_state();
         ring_buf_reset(&s_rx_ring);
     }
     s_dtr_was_set = connected;
@@ -198,6 +213,7 @@ void sw_marisko_usb_zephyr_poll(void)
         s_last_command_ms != 0 &&
         (k_uptime_get() - s_last_command_ms) >= SW_USB_UPLOAD_IDLE_TIMEOUT_MS) {
         sw_marisko_usb_disconnect(&s_server);
+        update_upload_ui_state();
         ring_buf_reset(&s_rx_ring);
         s_last_command_ms = 0;
         return;
@@ -210,9 +226,11 @@ void sw_marisko_usb_zephyr_poll(void)
 
     if (!sw_marisko_usb_handle_one(&s_server)) {
         sw_marisko_usb_disconnect(&s_server);
+        update_upload_ui_state();
         ring_buf_reset(&s_rx_ring);
         s_last_command_ms = 0;
     } else {
+        update_upload_ui_state();
         s_last_command_ms = k_uptime_get();
     }
 }
@@ -221,6 +239,7 @@ void sw_marisko_usb_zephyr_deinit(void)
 {
     if (!s_started) return;
     sw_marisko_usb_disconnect(&s_server);
+    update_upload_ui_state();
     if (!audio_shutdown(1000u)) return;
     codec_power_down();
     uart_irq_rx_disable(s_cdc);
@@ -255,12 +274,12 @@ bool usb_cdc_connected(void)
 
 bool usb_upload_active(void)
 {
-    return sw_marisko_usb_upload_active(&s_server);
+    return atomic_get(&s_upload_active) != 0;
 }
 
 uint32_t usb_upload_progress_permille(void)
 {
-    return sw_marisko_usb_upload_progress_permille(&s_server);
+    return (uint32_t)atomic_get(&s_upload_progress);
 }
 
 bool usb_power_off_requested(void)
