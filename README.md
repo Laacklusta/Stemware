@@ -4,7 +4,7 @@ Independent firmware recreation for the Teenage Engineering / Kanye West Stem Pl
 
 Stemware aims to reproduce the original player experience while incorporating carefully researched reliability and transfer improvements. Marisko is a reference implementation and research source, not the firmware base.
 
-> Status: portable firmware core in development; no flashable SP-01 image. The application lifecycle, four-stem transport/mixer policy, Guardian supervision, Bluetooth output policy, and checksummed transfer staging exist as host-portable C. SP-1 hardware drivers, audio decoding and original DSP effects, persistent storage, controls, and the CYW20706 A2DP-source radio application are not yet implemented or hardware-verified. Do not flash experimental builds.
+> Status: portable firmware core in development; no flashable SP-01 image. The application lifecycle, four-stem transport/mixer policy, Guardian supervision, Bluetooth output policy, and checksummed transfer staging exist as host-portable C. A compile-only Zephyr integration scaffold now links the portable core against the public Wakes SP-1 board definition. SP-1 hardware drivers, audio decoding and original DSP effects, persistent storage, controls, and the CYW20706 A2DP-source radio application are not yet implemented or hardware-verified. Do not flash experimental builds.
 
 ## Current core
 
@@ -29,6 +29,7 @@ Stemware aims to reproduce the original player experience while incorporating ca
 | firmware/usb | Host connection and high-throughput transfers |
 | guardian | Watchdog policy, fault identification and reset request |
 | platform/sp01 | Verified SP-1 hardware drivers and board configuration |
+| platform/zephyr | Zephyr integration scaffold; currently compile-only and fail-closed |
 
 ## Build and test on a host
 
@@ -36,7 +37,15 @@ Stemware aims to reproduce the original player experience while incorporating ca
     cmake --build build
     ctest --test-dir build --output-on-failure
 
-GitHub Actions runs the same host tests. This validates portable logic only; it does not produce a flashable SP-1 image.
+GitHub Actions runs the same host tests and static safety checks for the Zephyr scaffold. This validates portable logic and the scaffold's fail-closed configuration only; it does not produce a flashable SP-1 image.
+
+## Zephyr integration scaffold
+
+See [docs/ZEPHYR-BACKEND.md](docs/ZEPHYR-BACKEND.md). On Windows, after setting up Wakes' pinned Zephyr 4.3.1 workspace, run:
+
+    .\platform\zephyr\build.ps1 -WakesRoot C:\sp1-ws\wakes-sp1
+
+The scaffold deliberately refuses hardware startup and disables BIN/HEX output. **Do not flash it.**
 
 ## SP-1 safety constraints
 

@@ -10,6 +10,7 @@ Legend: Planned = specified but not implemented; Scaffold = interfaces or projec
 | Synchronized stem PCM cursors | Implemented (host-portable mixer) | Test real-time decoder/DMA pipeline and underrun behavior |
 | Pause/resume amplitude transition | Implemented (configurable linear envelope only) | Measure original tape-stop pitch/time curve; implement dedicated DSP effect |
 | SP-1 board contract | Scaffold (public Wiki facts captured) | Verify exact board revision and SDK definitions |
+| Zephyr integration | Scaffold (compile-only, fail-closed) | Build against pinned Wakes board definition; hardware activation requires separate safety review |
 | Guardian health policy | Implemented (portable core) | Connect real SP-1 watchdog/reset drivers; hardware fault injection |
 | Boot and recovery | Planned | Confirm SYSTEM_OFF handoff, RESETREAS behavior and protected flash layout |
 | Crash journal, safe mode and rollback | Planned | Verify safe persistent region and bootloader support |
@@ -22,6 +23,6 @@ Legend: Planned = specified but not implemented; Scaffold = interfaces or projec
 
 ## Host validation
 
-CMake builds the portable core as C11. GitHub Actions runs tests for Guardian deadlines and stalled-service identification, application service supervision, player transport transitions, and four-stem gain/mute/solo policy. These are host-side tests, not SP-1 hardware tests.
+CMake builds the portable core as C11. GitHub Actions runs tests for Guardian deadlines and stalled-service identification, application service supervision, player transport transitions, and four-stem gain/mute/solo policy. The Zephyr scaffold's static check verifies that its current configuration remains fail-closed. These are host-side checks, not SP-1 hardware tests.
 
 Nothing in this repository is a flashable release. Hardware support must not be marked complete based on host compilation alone.

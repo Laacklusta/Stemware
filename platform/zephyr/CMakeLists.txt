@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.20.0)
+
+find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
+project(stemware_sp1_zephyr_scaffold C)
+
+# Link the same portable C core exercised by the host test suite.
+target_sources(app PRIVATE
+  src/main.c
+  src/sp01_platform.c
+  ../../firmware/src/app.c
+  ../../firmware/src/player.c
+  ../../firmware/src/audio.c
+  ../../firmware/src/bluetooth.c
+  ../../firmware/src/transfer.c
+  ../../guardian/src/guardian.c
+)
+
+target_include_directories(app PRIVATE
+  ../../firmware/include
+  ../../guardian/include
+  ../sp01/include
+  src
+)

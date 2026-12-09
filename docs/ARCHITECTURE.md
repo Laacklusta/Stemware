@@ -12,6 +12,8 @@ Stemware is a clean-room firmware project. Public Marisko code, documentation, a
 4. **Application** — player state machine and user-facing behavior.
 5. **Guardian** — independent health supervision, reset reason capture, boot validation, and recovery policy.
 
+The portable C core must remain independent of Zephyr APIs. The first Zephyr target under `platform/zephyr` links that core but currently refuses hardware initialization. See [ZEPHYR-BACKEND.md](ZEPHYR-BACKEND.md).
+
 ## Audio model
 
 The four stems must share one transport clock and one master transport state. Pause/resume tape effects apply to the summed mix so all stems wind down and back up together. Individual stem gain/mute/solo controls are applied in the mixer without allowing transport drift.
