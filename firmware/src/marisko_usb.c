@@ -1,0 +1,154 @@
+#include "stemware/marisko_usb.h"
+
+#include <stddef.h>
+#include <string.h>
+
+static uint32_t read_u32_le(const uint8_t p[4])
+{
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+           ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static uint16_t read_u16_le(const uint8_t p[2])
+{
+    return (uint16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8));
+}
+
+static bool send_response(sw_marisko_usb_server_t *s, uint8_t status,
+                          const uint8_t *payload, uint32_t length)
+{
+    uint8_t header[SW_MARISKO_USB_HEADER_SIZE] = {
+        status,
+        (uint8_t)length,
+        (uint8_t)(length >> 8),
+        (uint8_t)(length >> 16),
+        (uint8_t)(length >> 24)
+    };
+    if (!s->io.write_all(s->io.context, header, sizeof(header))) return false;
+    return length == 0u || s->io.write_all(s->io.context, payload, length);
+}
+
+static bool send_ok(sw_marisko_usb_server_t *s, const uint8_t *p, uint32_t n)
+{
+    return send_response(s, SW_MARISKO_USB_STATUS_OK, p, n);
+}
+
+static bool send_error(sw_marisko_usb_server_t *s)
+{
+    return send_response(s, SW_MARISKO_USB_STATUS_ERR, NULL, 0u);
+}
+
+static bool read_usb_block(void *context, uint8_t block[SW_MARISKO_BLOCK_SIZE])
+{
+    sw_marisko_usb_server_t *s = (sw_marisko_usb_server_t *)context;
+    return s->io.read_exact(s->io.context, block, SW_MARISKO_BLOCK_SIZE);
+}
+
+bool sw_marisko_usb_server_init(sw_marisko_usb_server_t *s,
+                                const sw_marisko_usb_io_t *io,
+                                const sw_marisko_upload_ops_t *storage)
+{
+    if (s == NULL || io == NULL || storage == NULL ||
+        io->read_exact == NULL || io->write_all == NULL ||
+        storage->begin_song == NULL || storage->write_single == NULL ||
+        storage->multi_begin == NULL || storage->multi_write == NULL ||
+        storage->multi_end == NULL || storage->read_block == NULL ||
+        storage->commit_song == NULL || storage->abort_song == NULL)
+        return false;
+
+    memset(s, 0, sizeof(*s));
+    s->io = *io;
+    s->storage = *storage;
+    return true;
+}
+
+bool sw_marisko_usb_handle_one(sw_marisko_usb_server_t *s)
+{
+    if (s == NULL || s->io.read_exact == NULL || s->io.write_all == NULL)
+        return false;
+
+    uint8_t header[SW_MARISKO_USB_HEADER_SIZE];
+    if (!s->io.read_exact(s->io.context, header, sizeof(header))) {
+        sw_marisko_usb_disconnect(s);
+        return false;
+    }
+
+    const uint8_t command = header[0];
+    const uint32_t payload_length = read_u32_le(&header[1]);
+
+    if (command == SW_MARISKO_USB_CMD_PING && payload_length == 0u)
+        return send_ok(s, NULL, 0u);
+
+    if (command == SW_MARISKO_CMD_SONG_BEGIN) {
+        if (payload_length != 28u && payload_length != 32u) {
+            return send_error(s);
+        }
+        uint8_t payload[32] = {0};
+        if (!s->io.read_exact(s->io.context, payload, payload_length)) {
+            sw_marisko_usb_disconnect(s);
+            return false;
+        }
+
+        if (sw_marisko_upload_state(&s->upload) == SW_MARISKO_UPLOAD_ACTIVE)
+            sw_marisko_upload_abort(&s->upload);
+
+        const uint32_t audio_blocks = read_u32_le(&payload[24]);
+        const uint32_t level_blocks = payload_length >= 32u ?
+                                      read_u32_le(&payload[28]) : 0u;
+        if (!sw_marisko_upload_begin(&s->upload, &s->storage, payload,
+                                     audio_blocks, level_blocks))
+            return send_error(s);
+
+        uint8_t response[2] = {
+            (uint8_t)s->upload.song_index,
+            (uint8_t)(s->upload.song_index >> 8)
+        };
+        return send_ok(s, response, sizeof(response));
+    }
+
+    if (command == SW_MARISKO_CMD_SONG_BLOCK) {
+        if (payload_length != SW_MARISKO_BLOCK_SIZE)
+            return send_error(s);
+        uint8_t block[SW_MARISKO_BLOCK_SIZE];
+        if (!s->io.read_exact(s->io.context, block, sizeof(block))) {
+            sw_marisko_usb_disconnect(s);
+            return false;
+        }
+        if (!sw_marisko_upload_single_block(&s->upload, block))
+            return send_error(s);
+        return send_ok(s, NULL, 0u);
+    }
+
+    if (command == SW_MARISKO_CMD_SONG_MULTIBLOCK) {
+        if (payload_length != 2u)
+            return send_error(s);
+        uint8_t count_bytes[2];
+        if (!s->io.read_exact(s->io.context, count_bytes, sizeof(count_bytes))) {
+            sw_marisko_usb_disconnect(s);
+            return false;
+        }
+        const uint16_t count = read_u16_le(count_bytes);
+        if (!sw_marisko_upload_multiblock_stream(&s->upload, count,
+                                                  read_usb_block, s))
+            return send_error(s);
+        /* Rome expects one ACK after the entire batch, not one per block. */
+        return send_ok(s, NULL, 0u);
+    }
+
+    if (command == SW_MARISKO_CMD_SONG_COMMIT && payload_length == 0u) {
+        if (!sw_marisko_upload_commit(&s->upload))
+            return send_error(s);
+        return send_ok(s, NULL, 0u);
+    }
+
+    /* This compact server only owns the song path. Do not silently consume
+     * arbitrary/possibly huge payloads for commands it does not implement. */
+    return send_error(s);
+}
+
+void sw_marisko_usb_disconnect(sw_marisko_usb_server_t *s)
+{
+    if (s == NULL) return;
+    if (sw_marisko_upload_state(&s->upload) == SW_MARISKO_UPLOAD_ACTIVE)
+        sw_marisko_upload_abort(&s->upload);
+}
