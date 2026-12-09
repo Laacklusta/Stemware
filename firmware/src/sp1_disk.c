@@ -68,6 +68,7 @@ bool sw_sp1_disk_init(sw_sp1_disk_t *d, const sw_sp1_block_io_t *io)
         io->multi_write == NULL || io->multi_end == NULL ||
         io->flush == NULL || io->capacity_blocks == NULL)
         return false;
+    memset(d, 0, sizeof(*d));
     d->io = *io;
     return true;
 }
@@ -147,20 +148,13 @@ static bool disk_begin_song(void *context, const uint8_t name[24],
     const uint32_t total = audio_blocks + level_blocks;
     lock_disk(d);
     sw_sp1_disk_header_t header;
-    bool ok = read_header_unlocked(d, &header);
+    bool ok = !d->pending && read_header_unlocked(d, &header);
     const uint32_t capacity = d->io.capacity_blocks(d->io.context);
     if (!ok || header.next_free_block > capacity ||
         total > capacity - header.next_free_block) {
         unlock_disk(d);
         return false;
     }
-
-    sw_sp1_disk_song_t entry;
-    memset(&entry, 0, sizeof(entry));
-    memcpy(entry.name, name, sizeof(entry.name));
-    entry.name[23] = '\0';
-    entry.block_start = header.next_free_block;
-    entry.block_count = audio_blocks;
 
     uint16_t chosen = UINT16_MAX;
     for (uint16_t i = 0u; i < header.song_count; ++i) {
@@ -175,79 +169,115 @@ static bool disk_begin_song(void *context, const uint8_t name[24],
         }
     }
 
-    bool appended = false;
-    if (ok && chosen == UINT16_MAX && header.song_count < SW_SP1_DISK_MAX_SONGS) {
+    const bool appended = chosen == UINT16_MAX;
+    if (ok && appended && header.song_count < SW_SP1_DISK_MAX_SONGS)
         chosen = header.song_count;
-        header.song_count++;
-        appended = true;
+    if (!ok || chosen == UINT16_MAX) {
+        unlock_disk(d);
+        return false;
     }
-    if (ok && chosen == UINT16_MAX) ok = false;
-    if (ok) ok = write_song_unlocked(d, chosen, &entry);
-    if (ok && appended) ok = write_header_unlocked(d, &header);
-    if (!ok && chosen != UINT16_MAX) {
-        sw_sp1_disk_song_t empty;
-        memset(&empty, 0, sizeof(empty));
-        (void)write_song_unlocked(d, chosen, &empty);
-    }
-    if (ok) {
-        *song_index = chosen;
-        *start_block = entry.block_start;
-    }
+
+    /* Reserve only in RAM. Publishing a catalog entry here would leave a
+     * visible, incomplete song if power is lost during the data transfer. */
+    memset(&d->pending_song, 0, sizeof(d->pending_song));
+    memcpy(d->pending_song.name, name, sizeof(d->pending_song.name));
+    d->pending_song.name[23] = '\0';
+    d->pending_song.block_start = header.next_free_block;
+    d->pending_song.block_count = audio_blocks;
+    d->pending = true;
+    d->pending_appended = appended;
+    d->pending_index = chosen;
+    d->pending_start = header.next_free_block;
+    d->pending_total_blocks = total;
+
+    *song_index = chosen;
+    *start_block = header.next_free_block;
     unlock_disk(d);
-    return ok;
+    return true;
 }
 
 static bool disk_commit_song(void *context, uint16_t index, uint32_t start,
                              uint32_t audio_blocks, uint32_t total_blocks)
 {
     sw_sp1_disk_t *d = (sw_sp1_disk_t *)context;
-    if (d == NULL || index >= SW_SP1_DISK_MAX_SONGS ||
-        audio_blocks == 0u || total_blocks < audio_blocks ||
+    if (d == NULL || !d->pending || index != d->pending_index ||
+        start != d->pending_start || audio_blocks != d->pending_song.block_count ||
+        total_blocks != d->pending_total_blocks || total_blocks < audio_blocks ||
         start > UINT32_MAX - total_blocks)
         return false;
 
-    /* Flush the audio extent before making its catalog entry durable. */
-    if (!d->io.flush(d->io.context)) return false;
-
     lock_disk(d);
-    sw_sp1_disk_song_t song;
-    sw_sp1_disk_header_t header;
-    bool ok = read_song_unlocked(d, index, &song);
-    if (ok && (song.block_start != start || song.block_count != audio_blocks))
-        ok = false;
-    if (ok) ok = read_header_unlocked(d, &header);
-    if (ok && header.next_free_block != start) ok = false;
+    sw_sp1_disk_header_t old_header;
+    bool ok = read_header_unlocked(d, &old_header);
+    const uint32_t capacity = d->io.capacity_blocks(d->io.context);
+    if (!ok || old_header.next_free_block != start ||
+        start > capacity || total_blocks > capacity - start) {
+        unlock_disk(d);
+        return false;
+    }
 
-    /* Keep the pre-commit allocator value for best-effort rollback if the
-     * metadata flush fails. The catalog entry was already provisional. */
-    sw_sp1_disk_header_t old_header = {0};
-    if (ok) old_header = header;
+    if (d->pending_appended) {
+        if (index != old_header.song_count ||
+            old_header.song_count >= SW_SP1_DISK_MAX_SONGS)
+            ok = false;
+    } else {
+        sw_sp1_disk_song_t existing;
+        if (index >= old_header.song_count ||
+            !read_song_unlocked(d, index, &existing) ||
+            existing.name[0] != 0)
+            ok = false;
+    }
+
+    /* Data must be durable before allocator/catalog metadata can expose it. */
+    if (ok) ok = d->io.flush(d->io.context);
+
+    sw_sp1_disk_header_t new_header = old_header;
     if (ok) {
-        header.next_free_block = start + total_blocks;
-        ok = write_header_unlocked(d, &header);
+        new_header.next_free_block = start + total_blocks;
+        if (d->pending_appended) new_header.song_count++;
+        ok = write_header_unlocked(d, &new_header);
     }
-    unlock_disk(d);
-    if (!ok) return false;
+    if (ok) ok = d->io.flush(d->io.context);
 
-    /* The first flush above made the audio durable. This second flush makes
-     * the allocator advance durable; otherwise a reboot could reuse blocks
-     * whose catalog entry was already published. */
-    if (d->io.flush(d->io.context)) return true;
+    /* Advance and flush the allocator BEFORE publishing the song. A reset
+     * between these writes can leak space, but can never expose partial audio
+     * or let a later upload overwrite a catalog-visible song. */
+    if (ok) ok = write_song_unlocked(d, index, &d->pending_song);
+    if (ok) ok = d->io.flush(d->io.context);
 
-    lock_disk(d);
-    sw_sp1_disk_header_t current;
-    if (read_header_unlocked(d, &current) &&
-        current.next_free_block == start + total_blocks) {
-        (void)write_header_unlocked(d, &old_header);
+    if (!ok) {
+        /* Best-effort cleanup. Clear the entry before rolling the allocator
+         * back; if either cleanup flush fails, keep the advanced allocator so
+         * a possibly durable catalog entry cannot point at reused blocks. */
+        sw_sp1_disk_song_t empty;
+        memset(&empty, 0, sizeof(empty));
+        const bool cleared = write_song_unlocked(d, index, &empty) &&
+                             d->io.flush(d->io.context);
+        if (cleared) {
+            (void)write_header_unlocked(d, &old_header);
+            (void)d->io.flush(d->io.context);
+        }
+        d->pending = false;
+        unlock_disk(d);
+        return false;
     }
+
+    d->pending = false;
     unlock_disk(d);
-    (void)d->io.flush(d->io.context);
-    return false;
+    return true;
 }
 
 static void disk_abort_song(void *context, uint16_t index)
 {
-    (void)sw_sp1_disk_remove_song((sw_sp1_disk_t *)context, index);
+    sw_sp1_disk_t *d = (sw_sp1_disk_t *)context;
+    if (d == NULL) return;
+    lock_disk(d);
+    if (d->pending && d->pending_index == index) {
+        /* Nothing was published on disk before commit. */
+        d->pending = false;
+        memset(&d->pending_song, 0, sizeof(d->pending_song));
+    }
+    unlock_disk(d);
 }
 
 static bool disk_write_single(void *context, uint32_t block, const uint8_t data[512])
