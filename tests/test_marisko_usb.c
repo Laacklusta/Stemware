@@ -166,7 +166,8 @@ int main(void)
     expect_ok(&f,4625u); /* one batch ACK */
     expect_ok(&f,4630u); /* SONG_COMMIT */
     assert(f.committed==1u&&f.next_block==11u);
-    assert(f.pause_calls==1u&&f.song_commit_calls==1u);\n    assert(f.storage_progress_calls==3u);
+    assert(f.pause_calls==1u&&f.song_commit_calls==1u);
+    assert(f.storage_progress_calls==3u);
     assert(memcmp(f.disk[9],payload,512)==0);
     assert(memcmp(f.disk[10],payload+512,512)==0);
 
@@ -178,7 +179,8 @@ int main(void)
     command(&g,SW_MARISKO_CMD_SONG_MULTIBLOCK,multi_header,2u);
     assert(sw_marisko_usb_handle_one(&server));
     assert(!sw_marisko_usb_handle_one(&server));
-    assert(g.aborts==1u&&g.pause_calls==1u&&g.song_commit_calls==0u);\n    assert(g.storage_progress_calls==1u);
+    assert(g.aborts==1u&&g.pause_calls==1u&&g.song_commit_calls==0u);
+    assert(g.storage_progress_calls==1u);
 
     /* Rome's read-only inspection commands return the raw 512-byte header and
      * all eight catalog blocks (4096 bytes) without touching storage. */
