@@ -1,17 +1,26 @@
-Marisko storage driver attribution
+Marisko hardware/audio reference attribution
 
 The following files in this directory are copied from
 https://github.com/jackiscool123123121/marisko (MIT License):
-- emmc.c
-- emmc.h
-- disk.c
-- disk.h
+- audio.c / audio.h
+- codec.c / codec.h
+- disk.c / disk.h
+- emmc.c / emmc.h
+- leds.c / leds.h
+- pwm.c / pwm.h
 - util.h
 
-Copyright (c) Marisko contributors. The original repository's MIT license
-applies to these files. They are retained here with their upstream source
-comments and attribution.
+The original copyright and source comments are retained in the files.
+The full MIT license is included as LICENSE in this directory.
 
-Stemware-specific integration is maintained separately in
-platform/zephyr/src/marisko_storage.c and
-firmware/src/marisko_upload.c.
+These upstream drivers are included as a reference and compile target. They
+are not automatically initialized by Stemware's current main.c. In
+particular, codec initialization, I2S start, eMMC access, and USB transfer
+remain behind the compile-only hardware safety gate.
+
+Stemware-specific integration is maintained in:
+- platform/zephyr/src/marisko_emmc.c
+- platform/zephyr/src/marisko_usb_zephyr.c
+- firmware/src/marisko_upload.c
+- firmware/src/marisko_usb.c
+- firmware/src/sp1_disk.c
