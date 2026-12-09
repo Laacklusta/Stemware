@@ -61,6 +61,28 @@ but it is not yet connected to the Zephyr USB CDC driver or a physical SP-1 eMMC
 driver. The current Zephyr hardware backend remains fail-closed. No disk format, partition, EXT_CSD setting, or flash
 operation is performed by these host tests.
 
+## SP1F v3 metadata
+
+`firmware/src/sp1_disk.c` implements the Marisko/Rome SP1F v3 layout through
+a block-I/O interface:
+
+- block 0: 512-byte header
+- blocks 1–8: 128 catalog entries, 32 bytes each
+- block 9 onward: sequential song extents
+- catalog `block_count` stores audio blocks only; level blocks follow the
+  audio extent, and the allocator advances over both
+
+The allocator validates the existing magic/version, song count, data start,
+and device capacity. It does not expose a format operation and refuses to
+allocate when the header is absent or invalid. A new song gets a provisional
+catalog entry; abort clears that entry without advancing `next_free_block`.
+Commit flushes the data extent before advancing the header allocator.
+
+The host test uses a fake block device. It verifies that uploads preserve the
+v3 metadata rules, reuse deleted catalog holes, and refuse to format or
+initialize an invalid disk. This is not yet evidence of compatibility with
+the user's physical eMMC contents.
+
 ## References and attribution
 
 - Marisko firmware upload handler: https://github.com/jackiscool123123121/marisko/blob/main/app/src/usb.c
