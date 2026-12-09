@@ -1,8 +1,6 @@
 # Marisko-compatible SP-1 song upload path
 
-Stemware's upload path is being implemented against the observed Marisko/Rome
-wire protocol. This is an independent, portable C state machine; it does not
-reuse Marisko's firmware runtime or assume its Zephyr task layout.
+Stemware's upload path implements the observed Marisko/Rome wire protocol as an independent, portable C state machine. It uses Marisko's low-level eMMC driver and is hosted by the opt-in Marisko-derived SP-1 runtime, but the Rome command parser and upload state machine remain Stemware code.
 
 ## Wire contract
 
@@ -106,14 +104,18 @@ raw Rome/libusb clients are allowed even if CDC DTR is not asserted.
 The driver has two Stemware safety changes:
 - The SPIM3 DMA wait is bounded to 5 ms; a timeout returns a failed block so
   the upload recovery path can stop, read back, and retry.
-- The legacy direct writes to all eight watchdog reload registers have been
-  replaced with a callback hook. No hook is installed yet. This is deliberate:
-  the Guardian needs a bounded long-operation policy before hardware uploads
-  may feed the bootloader watchdog.
+- Legacy direct watchdog reloads are routed through a callback hook. The
+  opt-in runtime installs Guardian as that hook: AUDIO, STORAGE, APP and
+  CONTROLS must report progress before the bootloader watchdog is fed. Startup
+  feeding is capped at 12 seconds and the runtime service deadline is 2 seconds.
+- The upload adapter reports each successfully written block to Guardian and
+  publishes atomic progress to the Marisko UI. Audio playback/loop controls are
+  interlocked during uploads, and the I²S feed thread must stop before the
+  codec/eMMC rails are powered down.
 
 The default Zephyr build keeps the hardware option disabled. The opt-in
 runtime is compile-tested separately and now binds Marisko's driver feed hook
-to Guardian: AUDIO, STORAGE and APP must report progress before watchdog
+to Guardian: AUDIO, STORAGE, APP and CONTROLS must report progress before watchdog
 reloads are allowed. Startup watchdog feeding is time-bounded, and power-off
 waits for the I²S feed thread to stop before codec/eMMC power-down. Both CI
 builds suppress BIN/HEX output. This is not yet hardware validation; do not
