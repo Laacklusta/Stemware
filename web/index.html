@@ -8,7 +8,7 @@
 <section><h2>Stem upload & mixer</h2><p class="muted">Upload one audio file per stem. WAV, MP3, FLAC and other formats supported by your browser's audio decoder can be used. Each file is decoded to PCM16, then the C audio engine mixes the four tracks. Stems loop independently for testing.</p><div id="stems"></div><label>Master <input id="master" type="range" min="0" max="100" value="100"><b id="masterval">100%</b></label><p id="uploadStatus" class="muted">No stems loaded.</p></section>
 <section><h2>Guardian / watchdog simulation</h2><p>Required services: audio, storage/eMMC, app loop. C Guardian deadline is 1 second.</p><div id="services"></div><button onclick="restore()">Restore all</button><button onclick="reset()">Reset core</button><p>Watchdog feeds <b id="feeds">0</b> · Faults <b id="faults">0</b> · Reboot requests <b id="reboots">0</b></p><pre id="log">Waiting for WASM…</pre></section>
 <script type="module">
-import createStemware from './wasm/stemware-core.js?v=direct-pcm-ccall-2';
+import createStemware from './wasm/stemware-core.js?v=rome-chunked-pcm-1';
 const M=await createStemware();
 const exports={
  sw_web_init:M._sw_web_init,sw_web_command:M._sw_web_command,sw_web_tick:M._sw_web_tick,
