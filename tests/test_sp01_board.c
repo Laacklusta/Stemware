@@ -5,14 +5,20 @@
 
 int main(void)
 {
-    /* Cross-checked against Worldwave/Wakes at the pinned board-support
-     * revision: 16-bit stereo I2S, 48 kHz, 96-frame default blocks. */
+    /* Both known SP-1 firmware configurations share the same electrical
+     * clocking: 64 BCLKs/frame, 48 kHz stereo, 32-bit slots. */
     assert(SW_SP01_AUDIO_SAMPLE_RATE == 48000u);
-    assert(SW_SP01_AUDIO_BITS_PER_SAMPLE == 16u);
     assert(SW_SP01_AUDIO_CHANNELS == 2u);
-    assert(SW_SP01_AUDIO_FRAMES_PER_BLOCK == 96u);
-    assert((SW_SP01_AUDIO_FRAMES_PER_BLOCK * 1000u) /
+    assert(SW_SP01_AUDIO_SLOT_BITS == 32u);
+    assert(SW_SP01_AUDIO_CLOCKS_PER_FRAME == 64u);
+
+    /* Wakes and Marisko choose different word/block formats. */
+    assert(SW_SP01_WAKES_AUDIO_WORD_BITS == 16u);
+    assert(SW_SP01_WAKES_AUDIO_BLOCK_FRAMES == 96u);
+    assert((SW_SP01_WAKES_AUDIO_BLOCK_FRAMES * 1000u) /
            SW_SP01_AUDIO_SAMPLE_RATE == 2u);
+    assert(SW_SP01_MARISKO_AUDIO_WORD_BITS == 24u);
+    assert(SW_SP01_MARISKO_AUDIO_BLOCK_FRAMES == 128u);
 
     assert(SW_SP01_PIN_I2S_DOUT == 41u);
     assert(SW_SP01_PIN_I2S_LRCLK == 11u);
