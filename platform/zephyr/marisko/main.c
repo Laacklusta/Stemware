@@ -915,7 +915,6 @@ int main(void)
 		if (s_guardian_reboot_requested)
 			enter_system_off();
 
-		const uint32_t guardian_now = k_uptime_get_32();
 		if (s_guardian_ready) {
 			(void)sw_guardian_report(&s_guardian, SW_GUARDIAN_APP, guardian_now);
 			(void)sw_guardian_report(&s_guardian, SW_GUARDIAN_STORAGE, guardian_now);
