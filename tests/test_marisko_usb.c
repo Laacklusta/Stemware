@@ -167,7 +167,7 @@ int main(void)
     expect_ok(&f,4630u); /* SONG_COMMIT */
     assert(f.committed==1u&&f.next_block==11u);
     assert(f.pause_calls==1u&&f.song_commit_calls==1u);
-    assert(f.storage_progress_calls==3u);
+    assert(f.storage_progress_calls==4u);
     assert(memcmp(f.disk[9],payload,512)==0);
     assert(memcmp(f.disk[10],payload+512,512)==0);
 
