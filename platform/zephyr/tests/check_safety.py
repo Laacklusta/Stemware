@@ -113,6 +113,9 @@ assert "fast_clock_pulse();" in EMMC_SRC
 assert "static bool cmd12_stop(bool after_write)" in EMMC_SRC
 assert "send_command(12, 0x00000000u, resp, 48, after_write);" in EMMC_SRC
 assert "bool stopped = cmd12_stop(true);" in EMMC_SRC
+assert "#define EMMC_WRITE_BUSY_TIMEOUT_US 5000000u" in EMMC_SRC
+assert EMMC_SRC.count("k_cyc_to_us_floor32(k_cycle_get_32() - busy_start) < EMMC_WRITE_BUSY_TIMEOUT_US") == 1
+assert "k_cyc_to_us_floor32(k_cycle_get_32() - stop_busy_start) < EMMC_WRITE_BUSY_TIMEOUT_US" in EMMC_SRC
 assert "cmd12_stop(false);" in EMMC_SRC
 assert "write_byte_dat0(0xFDu)" not in EMMC_SRC
 assert """NRF_P0->OUTCLR = CLK_MASK;
