@@ -89,14 +89,15 @@ def check_elf(zd):
               f"highest LMA end {high:#x}")
 
         # Verify the actual Cortex-M vector words at the application origin.
-        # The initial stack must be inside the nRF52840's 256 KiB SRAM, and the
-        # reset vector must be a Thumb address inside this application slot.
+        # In addition to being in SRAM, the initial MSP must match Zephyr's
+        # configured main-thread stack top, not merely point somewhere valid.
         vector_segment = next((
             segment for segment in elf.iter_segments()
             if segment["p_type"] == "PT_LOAD"
             and segment["p_paddr"] <= APP_START
             and segment["p_paddr"] + segment["p_filesz"] >= APP_START + 8
         ), None)
+        expected_sp = None
         if vector_segment is None:
             check(False, "application vector words are present at 0x20000",
                   "no load segment covers the first 8 bytes")
@@ -109,12 +110,29 @@ def check_elf(zd):
                   (initial_sp & 0x7) == 0,
                   "initial stack pointer is aligned inside nRF52840 SRAM",
                   f"{initial_sp:#010x}")
+
+            config = {}
+            for line in (zd / ".config").read_text(encoding="utf-8").splitlines():
+                if line.startswith("CONFIG_") and "=" in line:
+                    key, value = line.split("=", 1)
+                    config[key] = value.strip().strip('"')
+            stack_size = int(config.get("CONFIG_MAIN_STACK_SIZE", "0"), 0)
+            stack_symbols = symtab.get_symbol_by_name("z_main_stack") if symtab else None
+            if stack_size and stack_symbols and len(stack_symbols) == 1:
+                expected_sp = stack_symbols[0]["st_value"] + stack_size
+                check(initial_sp == expected_sp,
+                      "initial stack pointer matches Zephyr main-stack top",
+                      f"vector {initial_sp:#010x}, expected {expected_sp:#010x}")
+            else:
+                check(False, "Zephyr main-stack symbol/config are available",
+                      "cannot independently verify initial MSP")
+
             reset_address = reset_vector & ~1
             check((reset_vector & 1) == 1 and
                   APP_START <= reset_address < APP_END,
                   "reset vector is Thumb code inside the application slot",
                   f"{reset_vector:#010x}")
-        return high - low
+        return high - low, expected_sp
 
 
 def check_map(zd):
@@ -138,7 +156,7 @@ def check_map(zd):
           vector.group(1) if vector else "not found")
 
 
-def check_bin(zd, span):
+def check_bin(zd, span, expected_sp):
     bin_path = zd / f"{NAME}.bin"
     if not bin_path.exists():
         check(False, "flashable Stemware BIN exists", str(bin_path))
@@ -154,6 +172,9 @@ def check_bin(zd, span):
               (initial_sp & 0x7) == 0,
               "BIN initial stack pointer is aligned inside nRF52840 SRAM",
               f"{initial_sp:#010x}")
+        check(expected_sp is not None and initial_sp == expected_sp,
+              "BIN initial stack pointer matches Zephyr main-stack top",
+              f"vector {initial_sp:#010x}, expected {expected_sp:#010x}")
         check((reset_vector & 1) == 1 and
               APP_START <= reset_address < APP_END,
               "BIN reset vector is Thumb code inside the application slot",
@@ -185,11 +206,11 @@ def main():
     args = parser.parse_args()
     zd = zephyr_dir(args.build)
     print(f"Stemware SP-1 image-layout check: {zd}")
-    span = check_elf(zd)
+    span, expected_sp = check_elf(zd)
     check_map(zd)
     read_config(zd, args.flashable)
     if args.flashable:
-        check_bin(zd, span)
+        check_bin(zd, span, expected_sp)
     check_no_format_symbols(zd)
     failed = results.count(False)
     print(f"Loadable image span: {span} bytes")
