@@ -32,7 +32,6 @@ typedef struct {FILE *file;uint32_t last_sector;} output_t;
 
 static uint16_t read_u16(const uint8_t*p){return (uint16_t)((uint16_t)p[0]|((uint16_t)p[1]<<8));}
 static uint32_t read_u32(const uint8_t*p){return (uint32_t)p[0]|((uint32_t)p[1]<<8)|((uint32_t)p[2]<<16)|((uint32_t)p[3]<<24);}
-static void put_u32(uint8_t*p,uint32_t v){p[0]=(uint8_t)v;p[1]=(uint8_t)(v>>8);}
 
 static int seek_file(FILE*f,uint64_t offset){
 #if defined(_WIN32)
