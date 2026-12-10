@@ -464,6 +464,7 @@ static void audio_feed_stop(void)
  * is healthy. */
 static bool audio_reprime(void)
 {
+    s_running = false;
     if (i2s_trigger(s_i2s, I2S_DIR_TX, I2S_TRIGGER_DROP) != 0)
         return false;
 
@@ -522,7 +523,7 @@ static void feed_main(void *a, void *b, void *c)
 		primed++;
 		audio_heartbeat();
 	}
-	if (s_shutdown_requested || primed == 0) { audio_feed_stop(); return; }
+	if (s_shutdown_requested || primed < 2) { audio_feed_stop(); return; }
 
 	if (i2s_trigger(s_i2s, I2S_DIR_TX, I2S_TRIGGER_START) != 0) { audio_feed_stop(); return; }
 	s_running = true;
