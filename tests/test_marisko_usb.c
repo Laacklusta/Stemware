@@ -222,7 +222,7 @@ int main(void)
     assert(failed_commit.output[7u]==SW_MARISKO_USB_STATUS_ERR);
     assert(failed_commit.aborts==1u);
     assert(failed_commit.finish_calls==1u&&failed_commit.finish_committed==0u);
-    assert(!sw_marisko_usb_upload_active(&server));
+    assert(sw_marisko_upload_state(&server.upload) != SW_MARISKO_UPLOAD_ACTIVE);
 
     /* Rome's read-only inspection commands return the raw 512-byte header and
      * all eight catalog blocks (4096 bytes) without touching storage. */
