@@ -51,6 +51,17 @@ This order prevents an incomplete transfer from publishing a valid stock album h
 
 Native fake-eMMC tests cover normal multi-batch uploads, CRC rejection, persisted-write false negatives, exact-address retries, incomplete transfers, and malformed metadata. The uploader is host-tested only and is not yet callable from the player.
 
+## Portable USB upload server milestone
+
+`firmware/src/te_usb.c` adds a separate five-byte envelope server for the stock-TE transaction, rather than extending the Marisko/SP1F commands with incompatible semantics. The command set is:
+
+- `0x20 ALBUM_BEGIN`: four-byte total TE-sector count.
+- `0x21 ALBUM_BATCH`: six-byte descriptor (block count u16 LE + CRC32 u32 LE), followed by count × 512 raw bytes. Batch count is bounded by the transaction core's 96-block limit.
+- `0x22 ALBUM_COMMIT`: exactly one 8192-byte metadata sector; publication occurs only after data flush, end-marker validation, metadata write and readback.
+- `0x23 ALBUM_ABORT`: zero-payload abort.
+
+The portable byte-stream test drives the complete command sequence against fake eMMC: begin, a 32-block data batch containing one audio sector and the end marker, commit, ACK framing, and read-only rejection. A failed batch only retains transport synchronization when its CRC failed after the entire payload was consumed; any other mid-batch failure disconnects rather than parsing leftover raw bytes as a command. This core is host-tested but is not yet wired into the Zephyr CDC adapter or the ROMe host client.
+
 ## Why this encoder is not yet the fast upload implementation
 
 Stock TE album images are laid out from the beginning of eMMC as an album image: metadata sector, song sectors, and a terminal marker sector. Marisko/Rome SP1F v3 instead places a 512-byte header and catalog at the start of eMMC and stores IMA-ADPCM song extents after that catalog. Replacing one with the other changes the entire disk interpretation.
@@ -74,6 +85,6 @@ The factory bootloader's 0x39 protocol remains a compatibility/reference path on
 1. Add a read-only storage-mode inspector that uses the existing `sw_te_parse_album` validator to classify stock TE media versus SP1F v3 and unknown/corrupt layouts without modifying storage.
 2. Add host album-folder orchestration: discover/order track WAV files, metadata editing, file-backed streaming reads and preflight capacity planning.
 3. Implement and compare the stock-format player reader/DSP against the clean-room reference.
-4. Wire the accelerated Stemware album-transfer framing and raw-eMMC adapter into the opt-in runtime, with explicit storage-mode guardrails, bounded buffers, checkpoints/resume and batch ACKs.
-5. Test the end-to-end byte-stream transport and storage transactions with fake eMMC before any physical test.
+4. Wire this portable TE USB server to the Zephyr CDC transport and a storage-mode-guarded raw-eMMC adapter; add checkpoints/resume and Guardian interlocks.
+5. Add a ROMe host client command for folder-based stock-TE albums, with batch CRCs, progress and abort handling; run end-to-end host fake-transport tests.
 6. Only after a read-only device inspection confirms the selected storage mode and safe extents should a physical album write be considered. No formatting or firmware flashing is authorized by this document.
