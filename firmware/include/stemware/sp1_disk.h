@@ -73,6 +73,8 @@ bool sw_sp1_disk_read_catalog_block(sw_sp1_disk_t *disk, uint8_t index,
                                     uint8_t data[512]);
 bool sw_sp1_disk_read_song(sw_sp1_disk_t *disk, uint16_t index,
                            sw_sp1_disk_song_t *song);
+/* Number of baked level blocks required by the SP1F v3 audio length. */
+uint32_t sw_sp1_disk_v3_level_blocks(uint32_t audio_blocks);
 /* Validate the complete v3 allocation: audio followed by baked VU blocks. */
 bool sw_sp1_disk_v3_extent_valid(uint32_t block_start, uint32_t audio_blocks,
                                  uint32_t next_free_block, uint32_t capacity_blocks);
