@@ -3,10 +3,13 @@
 #include <string.h>
 static uint16_t get16(const uint8_t*p){return (uint16_t)((uint16_t)p[0]|((uint16_t)p[1]<<8));}
 static uint32_t get32(const uint8_t*p){return (uint32_t)p[0]|((uint32_t)p[1]<<8)|((uint32_t)p[2]<<16)|((uint32_t)p[3]<<24);}
-static bool response(sw_te_usb_server_t*s,uint8_t status){
+static bool response_payload(sw_te_usb_server_t*s,uint8_t status,const uint8_t*payload,uint32_t length){
  uint8_t h[SW_TE_USB_HEADER_SIZE]={status,0,0,0,0};
- return s->io.write_all(s->io.context,h,sizeof(h));
+ h[1]=(uint8_t)length;h[2]=(uint8_t)(length>>8);h[3]=(uint8_t)(length>>16);h[4]=(uint8_t)(length>>24);
+ if(!s->io.write_all(s->io.context,h,sizeof(h)))return false;
+ return length==0u||s->io.write_all(s->io.context,payload,length);
 }
+static bool response(sw_te_usb_server_t*s,uint8_t status){return response_payload(s,status,NULL,0u);}
 static bool err(sw_te_usb_server_t*s){return response(s,SW_TE_USB_STATUS_ERR);}
 static bool read_block(void*ctx,uint8_t block[SW_TE_UPLOAD_BLOCK_SIZE]){
  sw_te_usb_server_t*s=(sw_te_usb_server_t*)ctx;
@@ -28,6 +31,13 @@ bool sw_te_usb_handle_one(sw_te_usb_server_t*s){
  uint8_t h[SW_TE_USB_HEADER_SIZE];
  if(!s->io.read_exact(s->io.context,h,sizeof(h))){sw_te_usb_disconnect(s);return false;}
  const uint8_t cmd=h[0];const uint32_t length=get32(h+1);
+ if(cmd==SW_TE_USB_CMD_CAPABILITIES&&length==0u){
+  const uint8_t caps[SW_TE_USB_CAPABILITY_BYTES]={SW_TE_USB_PROTOCOL_VERSION,
+   (uint8_t)SW_TE_UPLOAD_MAX_BATCH,(uint8_t)(SW_TE_UPLOAD_MAX_BATCH>>8),
+   (uint8_t)SW_TE_UPLOAD_BLOCK_SIZE,(uint8_t)(SW_TE_UPLOAD_BLOCK_SIZE>>8),
+   (uint8_t)SW_TE_SECTOR_SIZE,(uint8_t)(SW_TE_SECTOR_SIZE>>8),0x03u};
+  return response_payload(s,SW_TE_USB_STATUS_OK,caps,sizeof(caps));
+ }
  if(cmd==SW_TE_USB_CMD_ALBUM_BEGIN&&length==4u){
   uint8_t payload[4];if(!s->io.read_exact(s->io.context,payload,4u)){sw_te_usb_disconnect(s);return false;}
   if(s->read_only||sw_te_upload_state(&s->upload)==SW_TE_UPLOAD_ACTIVE)return err(s);
