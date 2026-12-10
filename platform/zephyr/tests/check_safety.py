@@ -75,6 +75,7 @@ assert "atomic_get(&s_storage_busy)" in AUDIO
 assert "bool audio_shutdown(uint32_t timeout_ms)" in AUDIO
 assert "sw_marisko_emmc_set_watchdog_feed_hook(guardian_watchdog_service)" in MARISKO_MAIN
 assert "firmware/src/app.c" in BUILD
+assert "firmware/src/ima_adpcm.c" in BUILD
 assert "guardian/src/guardian.c" in BUILD
 assert "marisko/emmc.c" in BUILD
 assert "marisko/disk.c" in BUILD
