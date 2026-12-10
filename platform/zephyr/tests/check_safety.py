@@ -79,6 +79,17 @@ assert "sw_marisko_emmc_set_watchdog_feed_hook(guardian_watchdog_service)" in MA
 assert "firmware/src/app.c" in BUILD
 assert "firmware/src/ima_adpcm.c" in BUILD
 assert "firmware/src/crash_journal.c" in BUILD
+assert "sw_crash_journal_boot" in CRASH
+assert "sw_crash_journal_record_fault" in CRASH
+assert "SW_CRASH_JOURNAL_SAFE_THRESHOLD" in CRASH_HEADER
+assert "crash_journal_startup(reset_reason)" in MARISKO_MAIN
+assert "crash_journal_store_fault" in MARISKO_MAIN
+assert "NRF_POWER->GPREGRET2" in MARISKO_MAIN
+assert "audio_set_safe_mode(s_safe_mode)" in MARISKO_MAIN
+assert "audio_set_safe_mode" in AUDIO
+assert "s_safe_mode" in AUDIO
+assert "sw_ima_adpcm_unpack_nibble" in AUDIO
+assert "firmware/src/crash_journal.c" in BUILD
 assert "SW_CRASH_JOURNAL_PENDING_MARKER" in CRASH_HEADER
 assert "SW_CRASH_JOURNAL_SAFE_THRESHOLD" in CRASH_HEADER
 assert "sw_crash_journal_boot" in CRASH
