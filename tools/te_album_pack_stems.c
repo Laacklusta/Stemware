@@ -134,12 +134,10 @@ static void usage(const char*program){
 }
 
 int main(int argc,char**argv){
- if(argc<10||strcmp(argv[1],"--stems")!=0||((argc-3)%7)!=0){usage(argv[0]);return 2;}
- const int start=3,tuple=7;uint32_t count=(uint32_t)(argc-start)/tuple;
+ if(argc<11||strcmp(argv[1],"--stems")!=0||((argc-4)%7)!=0){usage(argv[0]);return 2;}
+ const int start=4,tuple=7;uint32_t count=(uint32_t)(argc-start)/tuple;
  if(count==0u||count>SW_TE_MAX_SONGS){fprintf(stderr,"error: track count must be 1..%u\n",SW_TE_MAX_SONGS);return 2;}
  track_reader_t readers[SW_TE_MAX_SONGS];sw_te_pcm_track_t tracks[SW_TE_MAX_SONGS];
- sw_te_song_extent_t unused_extents[SW_TE_MAX_SONGS];
- (void)unused_extents;
  memset(readers,0,sizeof(readers));memset(tracks,0,sizeof(tracks));
  for(uint32_t i=0;i<count;i++){
   int at=start+(int)i*tuple;const char*title=argv[at];const char*artist=argv[at+1];const char*bpm_text=argv[at+2];
@@ -159,7 +157,7 @@ int main(int argc,char**argv){
  }
  FILE*out_file=fopen(argv[2],"wb+");if(!out_file){fprintf(stderr,"error: cannot create %s: %s\n",argv[2],strerror(errno));goto cleanup;}
  output_t output={.file=out_file,.last_sector=0u};uint8_t metadata[SW_TE_SECTOR_SIZE];uint32_t total=0u;
- if(!sw_te_import_album_pcm_stream(argv[2],tracks,(uint8_t)count,metadata,&total,write_sector,&output)){
+ if(!sw_te_import_album_pcm_stream(argv[3],tracks,(uint8_t)count,metadata,&total,write_sector,&output)){
   fprintf(stderr,"error: album encoding failed; output root metadata not published\n");fclose(out_file);goto cleanup;
  }
  if(output.last_sector!=total-1u||seek_file(out_file,0u)!=0||
