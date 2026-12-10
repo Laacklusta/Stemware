@@ -158,7 +158,12 @@ int main(void)
     assert(!sw_sp1_disk_read_song(&d, 0u, &hidden));
     song = valid_song;
     song.block_start = 11u;
-    song.block_count = 2u; /* exceeds committed next_free_block (12) */
+    song.block_count = 2u; /* audio itself exceeds committed next_free_block (12) */
+    memcpy(f.bytes[1], &song, sizeof(song));
+    assert(!sw_sp1_disk_read_song(&d, 0u, &hidden));
+    song = valid_song;
+    song.block_start = 10u;
+    song.block_count = 2u; /* audio fits, but the required VU tail does not */
     memcpy(f.bytes[1], &song, sizeof(song));
     assert(!sw_sp1_disk_read_song(&d, 0u, &hidden));
     song = valid_song;
