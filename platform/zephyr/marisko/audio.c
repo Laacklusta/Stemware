@@ -95,7 +95,6 @@ static volatile bool s_loop_active;
 static volatile bool s_loop_start_req;
 static volatile uint8_t s_loop_div_idx = 2u;
 static volatile uint8_t s_playback_speed = 2u; /* unity */
-static uint8_t s_speed_skip_accum;
 static uint32_t s_loop_start, s_loop_end;
 static int16_t s_loop_pred[8];
 static int8_t s_loop_sidx[8];
@@ -141,29 +140,6 @@ static void loop_set_end(void)
 	if (len > s_song_block_count) len = s_song_block_count;
 	s_loop_end = s_loop_start + len;
 	if (s_loop_end > s_song_block_count) s_loop_end = s_song_block_count;
-}
-
-/* Loop rocker moves the window by one quarter-loop. Keep movement bounded
- * inside the current song and re-anchor only on the feed thread. */
-static void loop_apply_move(void)
-{
-	int dir = s_loop_move_req;
-	if (dir == 0 || !s_loop_active) return;
-	s_loop_move_req = 0;
-	uint32_t len = s_loop_end - s_loop_start;
-	if (len < 4u) return;
-	uint32_t step = len / 4u;
-	uint32_t next = s_loop_start;
-	if (dir > 0) {
-		if (next + step + len <= s_song_block_count) next += step;
-		else next = 0u;
-	} else {
-		if (next >= step) next -= step;
-		else next = (s_song_block_count >= len) ? s_song_block_count - len : 0u;
-	}
-	s_loop_start = next;
-	loop_set_end();
-	s_loop_start_req = true;
 }
 
 /* Load the whole loop region into s_audio_buf.loop so every wrap can be served
