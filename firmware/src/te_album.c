@@ -183,7 +183,8 @@ bool sw_te_build_metadata(const char *album_title,
     uint32_t next_song_sector = 1u; /* sector zero is the metadata sector */
     for (uint8_t i = 0u; i < song_count; ++i) {
         const uint32_t song_sectors = sw_te_song_sector_count(songs[i].frame_count);
-        if (song_sectors == 0u || song_sectors >= SW_TE_MAX_ALBUM_SECTORS ||\n            next_song_sector > SW_TE_MAX_ALBUM_SECTORS - song_sectors - 1u)
+        if (song_sectors == 0u || song_sectors >= SW_TE_MAX_ALBUM_SECTORS ||
+            next_song_sector > SW_TE_MAX_ALBUM_SECTORS - song_sectors - 1u)
             return false;
         extents[i].offset_sector = next_song_sector;
         extents[i].length_sectors = song_sectors;
