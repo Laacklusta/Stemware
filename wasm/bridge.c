@@ -3,6 +3,8 @@
 #include "stemware/audio.h"
 #include "stemware/ima_adpcm.h"
 #include "stemware/te_album.h"
+#include "stemware/te_upload.h"
+#include "stemware/transfer.h"
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdlib.h>
@@ -149,4 +151,95 @@ int sw_web_te_encoder_test(void) {
         extent.offset_sector==1u && extent.length_sectors==1u &&
         total==3u && parsed.song_count==1u &&
         strcmp(parsed.title,"Test")==0 ? 1 : 0;
+}
+
+
+/* Fake-eMMC smoke test for the stock TE metadata-last uploader. */
+typedef struct {
+ uint8_t blocks[64][SW_TE_UPLOAD_BLOCK_SIZE];
+ bool active;
+ uint32_t next;
+ uint32_t remaining;
+} sw_web_te_fake_emmc_t;
+typedef struct {
+ const uint8_t *end_sector;
+ uint32_t block_index;
+} sw_web_te_fake_reader_t;
+static sw_web_te_fake_emmc_t sw_web_te_fake;
+static uint8_t sw_web_te_metadata[SW_TE_SECTOR_SIZE];
+static uint8_t sw_web_te_end_sector[SW_TE_SECTOR_SIZE];
+
+static bool sw_web_te_multi_begin(void *ctx,uint32_t first,uint32_t count) {
+ sw_web_te_fake_emmc_t *f=(sw_web_te_fake_emmc_t *)ctx;
+ if(f==NULL || f->active || count==0u || first>=64u || count>64u-first)return false;
+ f->active=true;f->next=first;f->remaining=count;return true;
+}
+static bool sw_web_te_multi_write(void *ctx,const uint8_t data[SW_TE_UPLOAD_BLOCK_SIZE]) {
+ sw_web_te_fake_emmc_t *f=(sw_web_te_fake_emmc_t *)ctx;
+ if(f==NULL || data==NULL || !f->active || f->remaining==0u || f->next>=64u)return false;
+ memcpy(f->blocks[f->next],data,SW_TE_UPLOAD_BLOCK_SIZE);f->next++;f->remaining--;return true;
+}
+static bool sw_web_te_multi_end(void *ctx) {
+ sw_web_te_fake_emmc_t *f=(sw_web_te_fake_emmc_t *)ctx;
+ if(f==NULL || !f->active)return false;f->active=false;return true;
+}
+static bool sw_web_te_read_block(void *ctx,uint32_t address,uint8_t data[SW_TE_UPLOAD_BLOCK_SIZE]) {
+ sw_web_te_fake_emmc_t *f=(sw_web_te_fake_emmc_t *)ctx;
+ if(f==NULL || data==NULL || address>=64u)return false;
+ memcpy(data,f->blocks[address],SW_TE_UPLOAD_BLOCK_SIZE);return true;
+}
+static bool sw_web_te_flush(void *ctx) {
+ sw_web_te_fake_emmc_t *f=(sw_web_te_fake_emmc_t *)ctx;
+ return f!=NULL && !f->active;
+}
+static bool sw_web_te_read_data(void *ctx,uint8_t block[SW_TE_UPLOAD_BLOCK_SIZE]) {
+ sw_web_te_fake_reader_t *r=(sw_web_te_fake_reader_t *)ctx;
+ if(r==NULL || block==NULL || r->block_index>=32u)return false;
+ if(r->block_index<16u) {
+  for(uint32_t i=0u;i<SW_TE_UPLOAD_BLOCK_SIZE;i++)
+   block[i]=(uint8_t)(((r->block_index*SW_TE_UPLOAD_BLOCK_SIZE+i)*17u+3u)&0xFFu);
+ } else {
+  memcpy(block,r->end_sector+(r->block_index-16u)*SW_TE_UPLOAD_BLOCK_SIZE,
+         SW_TE_UPLOAD_BLOCK_SIZE);
+ }
+ r->block_index++;return true;
+}
+static uint32_t sw_web_te_batch_crc(uint32_t first_block,uint32_t count,
+                                    const uint8_t end_sector[SW_TE_SECTOR_SIZE]) {
+ uint32_t crc=sw_transfer_crc32_begin();uint8_t block[SW_TE_UPLOAD_BLOCK_SIZE];
+ for(uint32_t b=first_block;b<first_block+count;b++) {
+  if(b<16u) {
+   for(uint32_t i=0u;i<SW_TE_UPLOAD_BLOCK_SIZE;i++)
+    block[i]=(uint8_t)(((b*SW_TE_UPLOAD_BLOCK_SIZE+i)*17u+3u)&0xFFu);
+  } else {
+   memcpy(block,end_sector+(b-16u)*SW_TE_UPLOAD_BLOCK_SIZE,SW_TE_UPLOAD_BLOCK_SIZE);
+  }
+  crc=sw_transfer_crc32_update(crc,block,SW_TE_UPLOAD_BLOCK_SIZE);
+ }
+ return sw_transfer_crc32_finish(crc);
+}
+int sw_web_te_upload_test(void) {
+ memset(&sw_web_te_fake,0,sizeof(sw_web_te_fake));
+ sw_te_build_end_sector(sw_web_te_end_sector);
+ sw_te_song_info_t song={.title="WASM",.artist="Stemware",.frame_count=1u,.bpm=80.0};
+ sw_te_song_extent_t extent;uint32_t total=0u;
+ if(!sw_te_build_metadata("TE Upload Test",&song,1u,sw_web_te_metadata,&extent,&total) || total!=3u)return 0;
+ const sw_te_upload_ops_t ops={
+  .context=&sw_web_te_fake,.multi_begin=sw_web_te_multi_begin,
+  .multi_write=sw_web_te_multi_write,.multi_end=sw_web_te_multi_end,
+  .read_block=sw_web_te_read_block,.flush=sw_web_te_flush
+ };
+ sw_te_upload_t upload;
+ if(!sw_te_upload_begin(&upload,&ops,total))return 0;
+ sw_web_te_fake_reader_t reader={.end_sector=sw_web_te_end_sector,.block_index=0u};
+ if(!sw_te_upload_write_stream(&upload,16u,sw_web_te_batch_crc(0u,16u,sw_web_te_end_sector),
+                               sw_web_te_read_data,&reader))return 0;
+ if(!sw_te_upload_write_stream(&upload,16u,sw_web_te_batch_crc(16u,16u,sw_web_te_end_sector),
+                               sw_web_te_read_data,&reader))return 0;
+ if(sw_web_te_fake.blocks[0][0]!=0u)return 0;
+ if(!sw_te_upload_commit(&upload,sw_web_te_metadata))return 0;
+ return sw_te_upload_state(&upload)==SW_TE_UPLOAD_COMMITTED &&
+        memcmp(sw_web_te_fake.blocks[0],sw_web_te_metadata,SW_TE_UPLOAD_BLOCK_SIZE)==0 &&
+        memcmp(sw_web_te_fake.blocks[15],sw_web_te_metadata+15u*SW_TE_UPLOAD_BLOCK_SIZE,
+               SW_TE_UPLOAD_BLOCK_SIZE)==0 ? 1 : 0;
 }
