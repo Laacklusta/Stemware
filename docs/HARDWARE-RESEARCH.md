@@ -18,6 +18,10 @@ The public pinout identifies I2S DOUT P1.09, LRCLK P0.11, BCLK P0.12 and oscilla
 
 The published pinout and two firmware references are strong evidence for the listed nRF-side connections. They do not replace checking the exact PCB revision, module-side CYBT UART/I2S wiring, BT module firmware/programming path, or safe bootloader recovery before enabling those features.
 
+### Marisko flash partition evidence
+
+Marisko's own `boards/arm/sp1/sp1.dts` declares a bootloader region at `0x00000000` with size `0x00020000`, followed by an application region at `0x00020000` with size `0x000BF000` (exclusive end `0x000DF000`). Stemware's build overlay deliberately adopts that smaller application boundary rather than Wakes' larger `0x00020000–0x000FF000` slot. This is the best available source-level match for a device currently running Marisko, but the installed bootloader binary and its actual validation/update behavior have not been independently inspected. Therefore the overlay is a conservative build constraint, not proof that a candidate is safe to flash.
+
 ## Research leads
 
 - Main application MCU: nRF52840 has been identified in public SP-01 development research.
