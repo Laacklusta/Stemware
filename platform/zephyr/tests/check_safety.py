@@ -10,6 +10,7 @@ MAIN = (ROOT / "platform/zephyr/src/main.c").read_text(encoding="utf-8")
 BUILD = (ROOT / "platform/zephyr/CMakeLists.txt").read_text(encoding="utf-8")
 KCONFIG = (ROOT / "platform/zephyr/Kconfig").read_text(encoding="utf-8")
 PREFLIGHT = (ROOT / "platform/zephyr/prj_hardware_preflight.conf").read_text(encoding="utf-8")
+PARTITION_OVERLAY = (ROOT / "platform/zephyr/sp1-marisko-safe-partition.overlay").read_text(encoding="utf-8")
 MARISKO_MAIN = (ROOT / "platform/zephyr/marisko/main.c").read_text(encoding="utf-8")
 EMMC_ADAPTER = (ROOT / "platform/zephyr/src/marisko_emmc.c").read_text(encoding="utf-8")
 EMMC_UTIL = (ROOT / "platform/zephyr/marisko/util.h").read_text(encoding="utf-8")
@@ -37,6 +38,9 @@ assert "CONFIG_STEMWARE_ENABLE_SP1_HARDWARE=y" not in CONF
 assert "CONFIG_STEMWARE_ENABLE_SP1_HARDWARE=y" in PREFLIGHT
 assert "CONFIG_BUILD_OUTPUT_BIN=n" in PREFLIGHT
 assert "CONFIG_BUILD_OUTPUT_HEX=n" in PREFLIGHT
+assert "&slot0_partition" in PARTITION_OVERLAY
+assert "0x00020000 0x000BF000" in PARTITION_OVERLAY
+assert "0xDF000" in PARTITION_OVERLAY
 assert "#include \"../marisko/main.c\"" in MAIN
 assert "sw_app_init(&app, &platform" in MAIN
 assert ".controls_init = hardware_not_ready" in ADAPTER
