@@ -126,6 +126,8 @@ static void make_fixture(uint8_t metadata[SW_TE_SECTOR_SIZE],
     assert(extent.offset_sector == 1u && extent.length_sectors == 1u);
 
     memset(data, 0, 32u * SW_TE_UPLOAD_BLOCK_SIZE);
+    for (uint32_t i = 0u; i < SW_TE_SECTOR_SIZE; ++i)
+        data[i] = (uint8_t)((i * 17u + 3u) & 0xFFu);
     uint8_t end_sector[SW_TE_SECTOR_SIZE];
     sw_te_build_end_sector(end_sector);
     memcpy(data + SW_TE_SECTOR_SIZE, end_sector, SW_TE_SECTOR_SIZE);
