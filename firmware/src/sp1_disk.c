@@ -232,31 +232,47 @@ static bool disk_commit_song(void *context, uint16_t index, uint32_t start,
     if (ok) ok = d->io.flush(d->io.context);
 
     sw_sp1_disk_header_t new_header = old_header;
+    bool header_write_attempted = false;
+    bool header_durable = false;
+    bool catalog_write_attempted = false;
     if (ok) {
         new_header.next_free_block = start + total_blocks;
         if (d->pending_appended) new_header.song_count++;
+        header_write_attempted = true;
         ok = write_header_unlocked(d, &new_header);
     }
-    if (ok) ok = d->io.flush(d->io.context);
+    if (ok) {
+        ok = d->io.flush(d->io.context);
+        header_durable = ok;
+    }
 
     /* Advance and flush the allocator BEFORE publishing the song. A reset
      * between these writes can leak space, but can never expose partial audio
      * or let a later upload overwrite a catalog-visible song. */
-    if (ok) ok = write_song_unlocked(d, index, &d->pending_song);
+    if (ok) {
+        catalog_write_attempted = true;
+        ok = write_song_unlocked(d, index, &d->pending_song);
+    }
     if (ok) ok = d->io.flush(d->io.context);
 
     if (!ok) {
-        /* Best-effort cleanup. Clear the entry before rolling the allocator
-         * back; if either cleanup flush fails, keep the advanced allocator so
-         * a possibly durable catalog entry cannot point at reused blocks. */
-        sw_sp1_disk_song_t empty;
-        memset(&empty, 0, sizeof(empty));
-        const bool cleared = write_song_unlocked(d, index, &empty) &&
-                             d->io.flush(d->io.context);
-        if (cleared) {
+        /* Never erase a pre-existing catalog entry when validation or a read
+         * failed. Cleanup is needed only if this commit actually attempted to
+         * publish its reserved slot. */
+        bool safe_to_rollback = true;
+        if (catalog_write_attempted) {
+            sw_sp1_disk_song_t empty;
+            memset(&empty, 0, sizeof(empty));
+            safe_to_rollback = write_song_unlocked(d, index, &empty) &&
+                               d->io.flush(d->io.context);
+        }
+        /* A failed/ambiguous header write is rolled back only after any
+         * possibly published catalog entry has first been cleared. */
+        if (safe_to_rollback && header_write_attempted) {
             (void)write_header_unlocked(d, &old_header);
             (void)d->io.flush(d->io.context);
         }
+        (void)header_durable;
         d->pending = false;
         unlock_disk(d);
         return false;
