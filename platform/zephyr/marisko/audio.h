@@ -123,6 +123,8 @@ typedef struct {
 	uint32_t write_fails;
 	uint32_t max_read_us;
 	uint32_t last_read_us;
+	uint32_t max_fill_us;  /* worst complete decode/mix/fill_block duration */
+	uint32_t last_fill_us;
 	uint32_t cur_block;
 	uint32_t blocks_fed;
 	uint32_t crc_errors;   /* corrupt eMMC reads caught by CRC16 (mirror of emmc_crc_errors) */
