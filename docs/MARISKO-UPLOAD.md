@@ -69,8 +69,8 @@ The protocol server is covered by byte-stream host tests and has a Zephyr
 CDC ACM transport adapter in `platform/zephyr/src/marisko_usb_zephyr.c`. The
 storage callbacks are connected through `platform/zephyr/src/marisko_emmc.c`
 to Marisko's MIT-licensed low-level eMMC driver. The opt-in runtime also
-initializes Marisko's codec/I²S player, pauses audio before upload, and loads
-the newly committed song into the paused player after commit. The default
+initializes Marisko's codec/I²S player, pauses audio before upload, restores the previous playback state after failed or interrupted uploads, and loads
+the newly committed song into the paused player after commit. Upload failures release the audio/storage interlock immediately rather than waiting for USB disconnect. The default
 build remains inert; a separate CI preflight compiles the opt-in runtime with
 BIN/HEX output disabled. Neither build performs hardware I/O.
 
