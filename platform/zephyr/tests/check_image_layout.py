@@ -102,7 +102,7 @@ def check_map(zd):
         return
     origin, length = (int(match.group(1), 16), int(match.group(2), 16))
     check(origin == APP_START, "map FLASH origin is 0x20000", f"{origin:#x}")
-    check(origin + length == APP_END, "map FLASH end is 0xFF000",
+    check(origin + length == APP_END, "map FLASH end is 0xDF000",
           f"{origin + length:#x}")
     vector = re.search(r"^\s+(0x[0-9a-fA-F]+)\s+_vector_table\s*$", content, re.M)
     check(vector is not None and int(vector.group(1), 16) == APP_START,
