@@ -64,6 +64,10 @@ assert "for (int ch = 0; ch < 8; ++ch)" in MARISKO_MAIN
 assert "audio_set_heartbeat_hook(guardian_audio_heartbeat)" in MARISKO_MAIN
 assert "guardian_storage_heartbeat" in MARISKO_MAIN
 assert "sw_marisko_usb_zephyr_set_storage_heartbeat_hook(guardian_storage_heartbeat)" in MARISKO_MAIN
+assert "sw_marisko_usb_zephyr_set_read_only(true)" in MARISKO_MAIN
+assert "sw_marisko_usb_server_set_read_only" in USB_CORE
+assert "if (s->read_only) return send_error(s);" in USB_CORE
+assert "if (s->read_only)" in USB_CORE
 assert "storage_progress" in USB_ADAPTER
 assert "audio_set_storage_busy(true)" in USB_ADAPTER
 assert "audio_set_storage_busy(active)" in USB_ADAPTER
