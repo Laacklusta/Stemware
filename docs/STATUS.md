@@ -21,7 +21,7 @@ Legend: Planned = specified but not implemented; Scaffold = interfaces or projec
 | Transfer staging and integrity | Implemented (ordered chunks + CRC-32) | Host tests; independent from the SP-1 wire protocol |
 | Marisko-compatible song upload core | Implemented (CMD24/CMD25 state machine, 96-block Rome batch target, readback/retry recovery, abort/incomplete-commit protection) | Host fake-eMMC tests include persisted/non-persisted CMD25 ACK failures and exact-address recovery starting at block 57,888; exercise through Marisko eMMC adapter on a test device |
 | Rome-compatible USB song protocol | Implemented (5-byte framing, PING/DISK_INFO/CATALOG_READ and SONG_BEGIN/BLOCK/MULTIBLOCK/COMMIT; Zephyr CDC ACM adapter) | Host byte-stream tests and opt-in Zephyr compile preflight pass; physical upload remains untested |
-| SP1F v3 disk metadata | Implemented (512-byte header, 8-block catalog, capacity checks, provisional entry, reuse holes, audio/level extents, commit/abort) | Host fake-eMMC tests; validate against actual device and real driver |
+| SP1F v3 disk metadata | Implemented (512-byte header, 8-block catalog, capacity checks, RAM-only reservations, reuse holes, audio/level extents, ordered durable commit/abort) | Host fake-eMMC tests cover reset before commit, occupied-slot conflict, and metadata flush failure; validate against actual device and real driver |
 | Physical eMMC driver and library service | Marisko eMMC driver (MIT) and SP1F v3 block adapter integrated into opt-in runtime; formatter removed and no format command/API linked | Validate watchdog arbitration, geometry, interruption, metadata durability and power-cut behavior on a test device |
 
 ## Host validation
