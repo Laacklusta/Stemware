@@ -76,6 +76,11 @@ int main(void)
 
     /* SP1F v3 allocates a four-stem level tail after audio. Validate the
      * complete extent, not only the audio range, using overflow-safe math. */
+    assert(sw_sp1_disk_v3_level_blocks(1u) == 1u);
+    assert(sw_sp1_disk_v3_level_blocks(16u) == 1u);
+    assert(sw_sp1_disk_v3_level_blocks(17u) == 1u);
+    assert(sw_sp1_disk_v3_level_blocks(2048u) == 1u);
+    assert(sw_sp1_disk_v3_level_blocks(2049u) == 2u);
     assert(sw_sp1_disk_v3_extent_valid(9u, 2u, 12u, BLOCKS));
     assert(!sw_sp1_disk_v3_extent_valid(9u, 2u, 11u, BLOCKS));
     assert(!sw_sp1_disk_v3_extent_valid(8u, 2u, 12u, BLOCKS));
@@ -180,7 +185,7 @@ int main(void)
     /* A reused hole is revalidated at commit. If another writer has occupied
      * it since reservation, a failed commit must not erase that other entry. */
     assert(sw_sp1_disk_remove_song(&d,0u));
-    assert(sw_marisko_upload_begin(&up,&ops,name,1u,0u));
+    assert(sw_marisko_upload_begin(&up,&ops,name,1u,1u));
     assert(up.song_index==0u&&up.start_block==12u);
     sw_sp1_disk_song_t competing={0};
     memcpy(competing.name,"other writer",12u);
@@ -194,20 +199,20 @@ int main(void)
     assert(f.lock_depth==0u);
 
     /* Aborting an in-RAM reservation writes no catalog or allocator data. */
-    assert(sw_marisko_upload_begin(&up,&ops,name,1u,0u));
+    assert(sw_marisko_upload_begin(&up,&ops,name,1u,1u));
     assert(up.song_index==1u&&up.start_block==12u);
     sw_marisko_upload_abort(&up);
     assert(sw_sp1_disk_read_header(&d,&h));
     assert(h.song_count==1u&&h.next_free_block==12u);
     assert(sw_sp1_disk_read_song(&d,1u,&song));
     assert(song.name[0]==0);
-    assert(sw_marisko_upload_begin(&up,&ops,name,1u,0u));
+    assert(sw_marisko_upload_begin(&up,&ops,name,1u,1u));
     assert(up.song_index==1u&&up.start_block==12u);
     sw_marisko_upload_abort(&up);
 
     /* If catalog publication is not durable, cleanup clears it before
      * rolling the allocator back. */
-    assert(sw_marisko_upload_begin(&up,&ops,name,1u,0u));
+    assert(sw_marisko_upload_begin(&up,&ops,name,1u,1u));
     assert(sw_marisko_upload_multiblock(&up,block,1u));
     f.fail_flush_at=f.flushes+3u; /* audio + allocator flush pass; catalog flush fails */
     assert(!sw_marisko_upload_commit(&up));
@@ -219,7 +224,7 @@ int main(void)
 
     /* No valid v3 header means no song allocation; this must not format. */
     memset(f.bytes[0],0,512u);
-    assert(!sw_marisko_upload_begin(&up,&ops,name,1u,0u));
+    assert(!sw_marisko_upload_begin(&up,&ops,name,1u,1u));
     assert(f.bytes[0][0]==0u);
     return 0;
 }
