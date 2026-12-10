@@ -2,7 +2,7 @@
 
 ## Current compile-time baseline
 
-The latest Marisko-only opt-in Zephyr candidate/preflight (source `8cb8333f7745c185fbd2c4bd49ab4ddaf94bd5d0`, candidate run [#48469577722](https://github.com/Laacklusta/Stemware/actions/runs/48469577722), preflight run [#48469577469](https://github.com/Laacklusta/Stemware/actions/runs/48469577469)) reports:
+The latest Marisko-only opt-in Zephyr candidate/preflight (source `7fb9639eba8cf3a3a178ac32c4e42b411c74597f`, candidate run [#48470458911](https://github.com/Laacklusta/Stemware/actions/runs/48470458911), preflight run [#48470459011](https://github.com/Laacklusta/Stemware/actions/runs/48470459011)) reports:
 
 - RAM region: 256 KiB (262,144 bytes)
 - Linker-reported RAM use: 230,660 bytes (87.99%)
