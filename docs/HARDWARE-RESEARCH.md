@@ -16,7 +16,7 @@ The public pinout identifies I2S DOUT P1.09, LRCLK P0.11, BCLK P0.12 and oscilla
 
 ### Audio payload cross-check
 
-The Marisko reference `app/src/disk.h` and `app/src/audio.c` directly corroborate the 512-byte audio payload: four stereo stems/eight IMA-ADPCM channels, 128 samples per channel, 64 bytes per channel, low nibble first, and per-channel predictor/index state carried across blocks from an initial zero state. Stemware's shared decoder table and update algorithm were compared against the Marisko implementation and match. See `docs/AUDIO-FORMAT.md` for offsets and the outstanding SP1F v2/v3 metadata discrepancy.
+The Marisko reference `app/src/disk.h` and `app/src/audio.c` directly corroborate the 512-byte audio payload: four stereo stems/eight IMA-ADPCM channels, 128 samples per channel, 64 bytes per channel, low nibble first, and per-channel predictor/index state carried across blocks from an initial zero state. Stemware's shared decoder table and update algorithm were compared against the Marisko implementation and match. See `docs/AUDIO-FORMAT.md` for offsets and the Rome v3 header/catalog/level-block cross-check. The older upstream Marisko disk.h version constant is stale relative to Rome's v3 writer and audio-level comments.
 
 ## Scope boundaries
 
