@@ -48,11 +48,13 @@ static bool parse_pcm16_stereo(const uint8_t*b,size_t n,pcm16_view_t*out){
   const uint8_t*ck=b+off;uint32_t sz=read_u32(ck+4);size_t payload=off+8u;
   if((uint64_t)payload+sz>end)return false;
   if(!memcmp(ck,"fmt ",4u)){
-   if(fmt||sz<16u)return false;tag=read_u16(b+payload);ch=read_u16(b+payload+2u);
+   if(fmt||sz<16u)return false;
+   tag=read_u16(b+payload);ch=read_u16(b+payload+2u);
    rate=read_u32(b+payload+4u);byte_rate=read_u32(b+payload+8u);
    align=read_u16(b+payload+12u);bits=read_u16(b+payload+14u);fmt=true;
   }else if(!memcmp(ck,"data",4u)){
-   if(data)return false;data_off=payload;data_size=sz;data=true;
+   if(data)return false;
+   data_off=payload;data_size=sz;data=true;
   }
   uint64_t next=(uint64_t)payload+sz+(sz&1u);
   if(next>end){if((uint64_t)payload+sz==end)off=end;else return false;}else off=(size_t)next;
@@ -144,7 +146,9 @@ int main(int argc,char**argv){
  fclose(out_file);
  fprintf(stderr,"created %s: %u TE sectors, %.2f MiB, %u tracks\n",argv[base],total,
   (double)total*SW_TE_SECTOR_SIZE/(1024.0*1024.0),count);
- for(uint32_t i=0;i<count;i++)free(file_bytes[i]);return 0;
+ for(uint32_t i=0;i<count;i++)free(file_bytes[i]);
+ return 0;
 cleanup:
- for(uint32_t i=0;i<count;i++)free(file_bytes[i]);return 1;
+ for(uint32_t i=0;i<count;i++)free(file_bytes[i]);
+ return 1;
 }
