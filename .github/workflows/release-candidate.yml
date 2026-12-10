@@ -82,7 +82,7 @@ jobs:
           sha256sum stemware.bin > stemware.bin.sha256
           cat > FLASH-OFFSET.txt <<'EOF'
           Application image start: 0x00020000
-          Application slot end (exclusive): 0x000FF000
+          Application slot end (exclusive): 0x000DF000
           Flash only to the application slot. Never full-chip erase.
           This image has not been physically validated on an SP-1.
           EOF
