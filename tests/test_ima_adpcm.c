@@ -5,6 +5,11 @@
 
 int main(void)
 {
+    /* SP1F channel bytes are low-nibble-first, then high-nibble. */
+    assert(sw_ima_adpcm_unpack_nibble(0xA5u, 0u) == 5u);
+    assert(sw_ima_adpcm_unpack_nibble(0xA5u, 1u) == 10u);
+    assert(sw_ima_adpcm_unpack_nibble(0xA5u, 2u) == 0u);
+
     int16_t predictor = 0;
     int8_t index = 0;
 
