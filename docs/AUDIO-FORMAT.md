@@ -16,7 +16,7 @@ Marisko's `app/src/disk.h` and `app/src/audio.c` define the same 512-byte audio 
 - Audio rate is 48 kHz. A 128-frame block represents approximately 2.667 ms.
 - Marisko decodes every stem even when its fader is muted, preserving predictor synchronization.
 
-Stemware's shared `sw_ima_adpcm_decode_nibble()` uses the same 89-entry IMA step table, 16-entry index table, predictor saturation and index clamping as Marisko. The runtime now also calls the shared low/high-nibble unpack helper; host tests cover packed-byte ordering and decoder state vectors.
+Stemware's shared `sw_ima_adpcm_decode_nibble()` uses the same 89-entry IMA step table, 16-entry index table, predictor saturation and index clamping as Marisko. The runtime now also calls the shared low/high-nibble unpack helper; host tests cover packed-byte ordering and decoder state vectors, including a two-block golden vector emitted by the current ROMe Rust encoder to verify predictor/index continuity across blocks.
 
 ## Output path
 
