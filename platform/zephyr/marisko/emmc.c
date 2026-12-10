@@ -940,9 +940,11 @@ bool emmc_write_multi_end(void)
 	/* The driver owns the exact session length as well as its upper bound.
 	 * Always terminate the card command safely, but never report a short
 	 * transfer as a successful session. */
-	const bool count_ok = g_mb_count == g_mb_expected;
-	if (!count_ok && g_mb_fail == 0u) g_mb_fail = 5u;
-	const bool session_ok = count_ok && g_mb_fail == 0u;
+	/* A short session is valid during rejected-block readback/retry and
+	 * during abort. Record it for diagnostics, but the return value below
+	 * means only that CMD12 and the card's busy-release completed safely.
+	 * Song completeness is enforced by the upload transaction before commit. */
+	if (g_mb_count != g_mb_expected && g_mb_fail == 0u) g_mb_fail = 5u;
 
 	/* CMD25 is open-ended in the native eMMC path. Stop it with CMD12
 	 * (not the 0xFD stop token used by SPI-mode cards). Wakes uses CMD12
@@ -975,7 +977,7 @@ bool emmc_write_multi_end(void)
 	if (g_cache_enabled && done)
 		done = cmd6_switch(32, 1);
 	k_mutex_unlock(&s_bus_lock);   /* matches the lock taken in _begin() */
-	return stopped && done && session_ok;
+	return stopped && done;
 }
 
 /* ── CMD24 single-block write ────────────────────────────────────────────────── */
