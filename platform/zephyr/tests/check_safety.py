@@ -165,6 +165,8 @@ assert "return stopped && done;" in EMMC_SRC, "CMD25 close reports safe stop ind
 DISK_ADAPTER = (ROOT / "platform/zephyr/marisko/disk.c").read_text(encoding="utf-8")
 assert '#include "stemware/sp1_disk.h"' in DISK_ADAPTER
 assert "sw_sp1_disk_v3_extent_valid(entry->block_start" in DISK_ADAPTER
+assert "static disk_header_t s_read_hdr_buf;" in DISK_ADAPTER
+assert "disk_header_t hdr;" not in DISK_ADAPTER, "live catalog reads must not allocate a 512-byte header on the main stack"
 assert "level_blocks != sw_sp1_disk_v3_level_blocks(audio_blocks)" in (ROOT / "firmware/src/sp1_disk.c").read_text(encoding="utf-8"), "v3 upload must reserve the exact baked-level tail"
 DISK_CORE = (ROOT / "firmware/src/sp1_disk.c").read_text(encoding="utf-8")
 DISK_HEADER = (ROOT / "firmware/include/stemware/sp1_disk.h").read_text(encoding="utf-8")
