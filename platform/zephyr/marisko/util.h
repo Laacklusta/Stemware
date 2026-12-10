@@ -20,6 +20,17 @@ static inline void feed_wdt(void)
 	sw_marisko_emmc_watchdog_feed();
 }
 
+/* eMMC busy/ready loops are bounded but can legitimately wait longer than
+ * Guardian's normal app deadline during NAND garbage collection. Report
+ * progress only from the eMMC driver before polling the watchdog; generic
+ * fatal/main-loop feed_wdt() calls must not refresh application health. */
+void sw_marisko_emmc_progress(void);
+static inline void feed_emmc_wdt(void)
+{
+	sw_marisko_emmc_progress();
+	feed_wdt();
+}
+
 /* ~1 ms per count at 64 MHz (12000 NOPs). Not precise — use only for init delays. */
 static inline void delay_ms(uint32_t ms)
 {
