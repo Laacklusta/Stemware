@@ -166,6 +166,12 @@ DISK_ADAPTER = (ROOT / "platform/zephyr/marisko/disk.c").read_text(encoding="utf
 assert '#include "stemware/sp1_disk.h"' in DISK_ADAPTER
 assert "sw_sp1_disk_v3_extent_valid(entry->block_start" in DISK_ADAPTER
 assert "level_blocks != sw_sp1_disk_v3_level_blocks(audio_blocks)" in (ROOT / "firmware/src/sp1_disk.c").read_text(encoding="utf-8"), "v3 upload must reserve the exact baked-level tail"
+DISK_CORE = (ROOT / "firmware/src/sp1_disk.c").read_text(encoding="utf-8")
+DISK_HEADER = (ROOT / "firmware/include/stemware/sp1_disk.h").read_text(encoding="utf-8")
+assert "sw_sp1_disk_header_t header_scratch[2];" in DISK_HEADER
+assert "uint8_t catalog_scratch[512];" in DISK_HEADER
+assert "uint8_t catalog[512]" not in DISK_CORE, "catalog block buffers must not consume the caller stack"
+assert "sw_sp1_disk_header_t old_header;" not in DISK_CORE, "commit headers must not consume the caller stack"
 assert "#define EMMC_WRITE_BUSY_TIMEOUT_US 5000000u" in EMMC_SRC
 assert EMMC_SRC.count("k_cyc_to_us_floor32(k_cycle_get_32() - busy_start) < EMMC_WRITE_BUSY_TIMEOUT_US") == 1
 assert "k_cyc_to_us_floor32(k_cycle_get_32() - stop_busy_start) < EMMC_WRITE_BUSY_TIMEOUT_US" in EMMC_SRC
