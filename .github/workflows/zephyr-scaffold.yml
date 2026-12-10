@@ -112,7 +112,7 @@ jobs:
           from pathlib import Path
           rows = []
           for line in Path("preflight-report/stack-usage.txt").read_text().splitlines():
-              parts = line.rsplit("\\t", 2)
+              parts = line.rsplit("\t", 2)
               if len(parts) == 3:
                   try:
                       rows.append((int(parts[1]), parts[0], parts[2]))
@@ -120,9 +120,9 @@ jobs:
                       pass
           rows.sort(reverse=True)
           with Path("preflight-report/stack-usage-top.txt").open("w") as out:
-              out.write("Largest compiler-reported static stack frames (bytes)\\n")
+              out.write("Largest compiler-reported static stack frames (bytes)\n")
               for size, function, kind in rows[:100]:
-                  out.write(f"{size:6d}  {function}  [{kind}]\\n")
+                  out.write(f"{size:6d}  {function}  [{kind}]\n")
           PY
           echo "RAM section sizes and per-function compiler stack estimates captured."
       - name: Upload RAM preflight diagnostics
