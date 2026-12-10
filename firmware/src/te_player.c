@@ -15,7 +15,9 @@ bool sw_te_player_init(sw_te_player_t*p,void*ctx,sw_te_player_read_sector_fn rea
  p->total_frames=frames;p->cursor_frame=0u;p->cache_valid=false;return true;
 }
 bool sw_te_player_seek(sw_te_player_t*p,uint32_t frame){
- if(!p||frame>p->total_frames)return false;p->cursor_frame=frame;return true;
+ if(!p||frame>p->total_frames) return false;
+ p->cursor_frame=frame;
+ return true;
 }
 bool sw_te_player_read_frame(sw_te_player_t*p,int16_t out[SW_TE_CHANNEL_COUNT]){
  if(!p||!out||p->cursor_frame>=p->total_frames)return false;
