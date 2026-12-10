@@ -3,6 +3,7 @@
 #include "stemware/audio.h"
 #include "stemware/ima_adpcm.h"
 #include "stemware/te_album.h"
+#include "stemware/te_wav.h"
 #include "stemware/te_upload.h"
 #include "stemware/transfer.h"
 #include <stdint.h>
@@ -151,6 +152,35 @@ int sw_web_te_encoder_test(void) {
         extent.offset_sector==1u && extent.length_sectors==1u &&
         total==3u && parsed.song_count==1u &&
         strcmp(parsed.title,"Test")==0 ? 1 : 0;
+}
+
+
+/* Browser smoke test for the real PCM WAV importer feeding the TE encoder. */
+int sw_web_te_wav_test(void) {
+ uint8_t wav_bytes[68]={0};
+ memcpy(wav_bytes,"RIFF",4);wav_bytes[4]=60u;memcpy(wav_bytes+8,"WAVE",4);
+ memcpy(wav_bytes+12,"fmt ",4);wav_bytes[16]=16u;
+ wav_bytes[20]=1u;wav_bytes[22]=2u;wav_bytes[24]=0x80u;wav_bytes[25]=0xBBu; /* 48000 */
+ wav_bytes[28]=0x00u;wav_bytes[29]=0x65u;wav_bytes[30]=0x04u; /* byte rate 288000 */
+ wav_bytes[32]=6u;wav_bytes[34]=24u;
+ memcpy(wav_bytes+36,"data",4);wav_bytes[40]=24u;
+ static const uint8_t pcm[24]={
+  0x56u,0x34u,0x12u,0xAAu,0xCBu,0xEDu,0xFFu,0xFFu,0x7Fu,0x00u,0x00u,0x80u,
+  0x00u,0x00u,0x00u,0x00u,0x00u,0x00u,0x00u,0x00u,0x00u,0x00u,0x00u,0x00u
+ };
+ memcpy(wav_bytes+44,pcm,sizeof(pcm));
+ sw_te_wav_t wav;
+ if(!sw_te_wav_open(&wav,wav_bytes,sizeof(wav_bytes))||wav.frame_count!=4u||wav.channels!=2u)return 0;
+ int32_t sample=0;
+ if(!sw_te_wav_read_sample(&wav,0u,0u,&sample)||sample!=0x123456)return 0;
+ if(!sw_te_wav_read_sample(&wav,0u,1u,&sample)||sample!=-0x123456)return 0;
+ if(!sw_te_wav_read_sample(&wav,0u,7u,&sample)||sample!=0)return 0;
+ sw_web_te_fixture_t fixture={0};
+ if(!sw_te_encode_song(wav.frame_count,80.0,sw_te_wav_read_sample,&wav,
+                       sw_web_te_write_sector,&fixture))return 0;
+ int32_t decoded[SW_TE_CHANNEL_COUNT]={0};
+ return sw_te_decode_sector_frame(fixture.sector,0u,decoded)&&
+        decoded[0]==0x123456&&decoded[1]==-0x123456&&decoded[2]==0 ? 1 : 0;
 }
 
 
