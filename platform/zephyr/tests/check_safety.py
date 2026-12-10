@@ -143,6 +143,10 @@ assert "fast_clock_pulse();" in EMMC_SRC
 assert "static bool cmd12_stop(bool after_write)" in EMMC_SRC
 assert "send_command(12, 0x00000000u, resp, 48, after_write);" in EMMC_SRC
 assert "bool stopped = cmd12_stop(true);" in EMMC_SRC
+assert "num_blocks == 0u" in EMMC_SRC, "CMD25 must reject an empty session"
+assert "g_mb_expected = num_blocks;" in EMMC_SRC, "CMD25 must retain its reserved block limit"
+assert "if (g_mb_count >= g_mb_expected)" in EMMC_SRC, "CMD25 must reject writes beyond the reserved range"
+assert "g_mb_fail = 4u" in EMMC_SRC, "CMD25 overrun must be reported distinctly"
 assert "#define EMMC_WRITE_BUSY_TIMEOUT_US 5000000u" in EMMC_SRC
 assert EMMC_SRC.count("k_cyc_to_us_floor32(k_cycle_get_32() - busy_start) < EMMC_WRITE_BUSY_TIMEOUT_US") == 1
 assert "k_cyc_to_us_floor32(k_cycle_get_32() - stop_busy_start) < EMMC_WRITE_BUSY_TIMEOUT_US" in EMMC_SRC
