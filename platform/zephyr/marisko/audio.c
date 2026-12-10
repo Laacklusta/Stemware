@@ -551,14 +551,13 @@ static void feed_main(void *a, void *b, void *c)
 		if (i2s_write(s_i2s, blk, BLOCK_BYTES) != 0) {
 			s_write_fails++;
 			k_mem_slab_free(&s_tx_slab, blk);
-			/* DMA not running (no BCLK yet or error). Drop into the recovery
-			 * path on the next iteration via a short yield. */
-			if (i2s_trigger(s_i2s, I2S_DIR_TX, I2S_TRIGGER_DROP) != 0) {
+			/* A rejected write means the TX state is no longer trustworthy.
+			 * Rebuild it immediately rather than queueing into a dropped stream. */
+			s_recoveries++;
+			if (!audio_reprime()) {
 				audio_feed_stop();
 				return;
 			}
-			s_running = false;
-			k_sleep(K_MSEC(2));
 		} else {
 			s_blocks_fed++;
 			audio_heartbeat();
@@ -612,8 +611,8 @@ bool audio_init(void)
 	 * the speaker path live even with headphones already plugged in). */
 
 	codec_note_audio_running(s_running);
-	codec_note_audio(0, 4);
-	return true;
+	codec_note_audio(s_running ? 0 : -1, 4);
+	return s_running;
 }
 
 bool audio_shutdown(uint32_t timeout_ms)
