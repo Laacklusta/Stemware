@@ -571,6 +571,7 @@ bool audio_init(void)
 {
 	s_shutdown_requested = false;
 	s_feed_stopped = false;
+	s_running = false;
 	atomic_set(&s_storage_busy, 0);
 	atomic_set(&s_skip_req, 0);
 	codec_note_audio(0, 1);
