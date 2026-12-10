@@ -32,7 +32,7 @@ Reference source snapshot:
 - Generates the sector tempo/MIDI-clock fields and four peak-envelope LED bytes.
 - Builds the 8192-byte album metadata sector, song extents, and terminal ALBUM_PRESENT sector.
 
-The native host test covers signed sample packing, all four physical block positions, sector boundary behavior, tempo/clock and LED side-data, album metadata offsets, end marker, and invalid input. This is an encoder/metadata milestone, not proof of stock playback compatibility.
+The native host test covers signed sample packing, all four physical block positions, sector boundary behavior, tempo/clock and LED side-data, album metadata offsets, end marker, and invalid input. The builder caps albums at 59 songs: although the reference parser reports a 60-song validation ceiling, 60 entries × 136 bytes plus the 82-byte header exceed the 8192-byte metadata sector. It also enforces the reference encoder's 0x76000-sector eMMC capacity. This is an encoder/metadata milestone, not proof of stock playback compatibility.
 
 ## Why this encoder is not yet the fast upload implementation
 
