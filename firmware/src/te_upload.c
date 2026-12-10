@@ -4,6 +4,12 @@
 #include <stddef.h>
 #include <string.h>
 
+static uint32_t read_u32_le(const uint8_t bytes[4])
+{
+    return (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8) |
+           ((uint32_t)bytes[2] << 16) | ((uint32_t)bytes[3] << 24);
+}
+
 static bool ops_valid(const sw_te_upload_ops_t *ops)
 {
     return ops != NULL && ops->multi_begin != NULL &&
@@ -154,6 +160,8 @@ bool sw_te_upload_commit(sw_te_upload_t *upload,
         return false;
     if (upload->blocks_written != upload->data_blocks)
         return fail(upload, SW_TE_UPLOAD_ERROR_INCOMPLETE);
+    if (read_u32_le(&metadata[13]) != upload->total_sectors)
+        return fail(upload, SW_TE_UPLOAD_ERROR_METADATA);
     if (!close_multi(upload))
         return fail(upload, SW_TE_UPLOAD_ERROR_SESSION);
     if (!upload->ops.flush(upload->ops.context))
