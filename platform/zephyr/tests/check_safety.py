@@ -165,6 +165,7 @@ assert "return stopped && done;" in EMMC_SRC, "CMD25 close reports safe stop ind
 DISK_ADAPTER = (ROOT / "platform/zephyr/marisko/disk.c").read_text(encoding="utf-8")
 assert '#include "stemware/sp1_disk.h"' in DISK_ADAPTER
 assert "sw_sp1_disk_v3_extent_valid(entry->block_start" in DISK_ADAPTER
+assert "level_blocks != sw_sp1_disk_v3_level_blocks(audio_blocks)" in (ROOT / "firmware/src/sp1_disk.c").read_text(encoding="utf-8"), "v3 upload must reserve the exact baked-level tail"
 assert "#define EMMC_WRITE_BUSY_TIMEOUT_US 5000000u" in EMMC_SRC
 assert EMMC_SRC.count("k_cyc_to_us_floor32(k_cycle_get_32() - busy_start) < EMMC_WRITE_BUSY_TIMEOUT_US") == 1
 assert "k_cyc_to_us_floor32(k_cycle_get_32() - stop_busy_start) < EMMC_WRITE_BUSY_TIMEOUT_US" in EMMC_SRC
