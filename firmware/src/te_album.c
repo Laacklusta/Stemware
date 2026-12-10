@@ -326,7 +326,7 @@ bool sw_te_build_metadata(const char *album_title,
                                       "untitled" : songs[i].title;
         if (!copy_text_field(&entry[8], 63u, songs[i].artist,
                              SW_TE_MAX_TEXT_BYTES, true) ||
-            !copy_text_field(&entry[71], 65u, safe_song_title,
+            !copy_text_field(&entry[72], 64u, safe_song_title,
                              SW_TE_MAX_TEXT_BYTES, false))
             return false;
     }
