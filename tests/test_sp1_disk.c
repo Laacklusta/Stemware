@@ -81,6 +81,7 @@ int main(void)
     assert(sw_sp1_disk_v3_level_blocks(17u) == 1u);
     assert(sw_sp1_disk_v3_level_blocks(2048u) == 1u);
     assert(sw_sp1_disk_v3_level_blocks(2049u) == 2u);
+    assert(sw_sp1_disk_v3_level_blocks(200000u) == 98u); /* disk tail is not RAM-capped */
     assert(sw_sp1_disk_v3_extent_valid(9u, 2u, 12u, BLOCKS));
     assert(!sw_sp1_disk_v3_extent_valid(9u, 2u, 11u, BLOCKS));
     assert(!sw_sp1_disk_v3_extent_valid(8u, 2u, 12u, BLOCKS));
