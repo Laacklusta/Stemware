@@ -194,6 +194,20 @@ int main(void)
     assert(g.finish_calls==1u&&g.finish_committed==0u);
     assert(g.storage_progress_calls==1u);
 
+    /* A premature commit must release the upload audio lock even though
+     * the USB connection remains available for later read-only inspection. */
+    fixture_t failed_commit={.next_block=9u,.expected_audio=2u};
+    storage.context=&failed_commit;io.context=&failed_commit;
+    assert(sw_marisko_usb_server_init(&server,&io,&storage));
+    command(&failed_commit,SW_MARISKO_CMD_SONG_BEGIN,begin,sizeof(begin));
+    command(&failed_commit,SW_MARISKO_CMD_SONG_COMMIT,NULL,0u);
+    assert(sw_marisko_usb_handle_one(&server));
+    assert(sw_marisko_usb_handle_one(&server));
+    assert(failed_commit.output[7u]==SW_MARISKO_USB_STATUS_ERR);
+    assert(failed_commit.aborts==1u);
+    assert(failed_commit.finish_calls==1u&&failed_commit.finish_committed==0u);
+    assert(!sw_marisko_usb_upload_active(&server));
+
     /* Rome's read-only inspection commands return the raw 512-byte header and
      * all eight catalog blocks (4096 bytes) without touching storage. */
     fixture_t inspect={0};
