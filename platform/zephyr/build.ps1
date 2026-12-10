@@ -45,14 +45,14 @@ Push-Location $workspaceRoot
 try {
     Write-Host "Building default inert Zephyr configuration."
     Write-Host "Board definition: $boardRoot"
-    west build -p always -b stem_player -d $defaultBuild $application -- "-DBOARD_ROOT=$boardRoot"
+    west build -p always -b stem_player -d $defaultBuild $application -- "-DBOARD_ROOT=$boardRoot" "-DDTC_OVERLAY_FILE=$partitionOverlay"
     if ($LASTEXITCODE -ne 0) {
         throw "Default Zephyr build failed with exit code $LASTEXITCODE."
     }
 
     Write-Host "Building opt-in Marisko hardware runtime as a compile-only preflight."
     Write-Host "The overlay explicitly disables BIN/HEX output; this does not create a flashable image."
-    west build -p always -b stem_player -d $hardwareBuild $application -- "-DBOARD_ROOT=$boardRoot" "-DOVERLAY_CONFIG=$overlay"
+    west build -p always -b stem_player -d $hardwareBuild $application -- "-DBOARD_ROOT=$boardRoot"  "-DOVERLAY_CONFIG=$overlay" "-DDTC_OVERLAY_FILE=$partitionOverlay"
     if ($LASTEXITCODE -ne 0) {
         throw "Hardware runtime preflight failed with exit code $LASTEXITCODE."
     }
