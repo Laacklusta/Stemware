@@ -74,12 +74,13 @@ Each input WAV must be classic integer PCM, signed 24-bit, 48 kHz, with 1–8 in
 
 `firmware/src/te_usb.c` adds a separate five-byte envelope server for the stock-TE transaction, rather than extending the Marisko/SP1F commands with incompatible semantics. The command set is:
 
+- `0x1F CAPABILITIES`: eight-byte protocol descriptor (version 1, max 96 blocks/batch, 512-byte blocks, 8192-byte TE sectors, CRC32 and storage-mode validation required). The ROMe client uses this handshake to refuse Marisko/unknown firmware before opening an album transaction.
 - `0x20 ALBUM_BEGIN`: four-byte total TE-sector count.
 - `0x21 ALBUM_BATCH`: six-byte descriptor (block count u16 LE + CRC32 u32 LE), followed by count × 512 raw bytes. Batch count is bounded by the transaction core's 96-block limit.
 - `0x22 ALBUM_COMMIT`: exactly one 8192-byte metadata sector; publication occurs only after data flush, end-marker validation, metadata write and readback.
 - `0x23 ALBUM_ABORT`: zero-payload abort.
 
-The portable byte-stream test drives the complete command sequence against fake eMMC: begin, a 32-block data batch containing one audio sector and the end marker, commit, ACK framing, and read-only rejection. A failed batch only retains transport synchronization when its CRC failed after the entire payload was consumed; any other mid-batch failure disconnects rather than parsing leftover raw bytes as a command. This core is host-tested but is not yet wired into the Zephyr CDC adapter or the ROMe host client.
+The portable byte-stream test drives the complete command sequence against fake eMMC: capabilities negotiation, begin, a 32-block data batch containing one audio sector and the end marker, commit, ACK framing, CRC rejection/resynchronization and read-only rejection. A failed batch only retains transport synchronization when its CRC failed after the entire payload was consumed; any other mid-batch failure disconnects rather than parsing leftover raw bytes as a command. This core is host-tested but is not yet wired into the Zephyr CDC adapter or the ROMe host client.
 
 ## Why this encoder is not yet the fast upload implementation
 
