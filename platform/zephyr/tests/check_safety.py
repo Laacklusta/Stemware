@@ -163,6 +163,9 @@ for forbidden in ("gpio_pin_configure", "i2c_write", "i2s_configure", "wdt_insta
 assert "firmware/src/te_album.c" in BUILD
 assert "firmware/src/te_upload.c" in BUILD
 assert "firmware/src/te_usb.c" in BUILD
+assert "firmware/src/storage_mode.c" in BUILD
+assert "SW_STORAGE_MODE_STOCK_TE_VALID" in (ROOT / "firmware/include/stemware/storage_mode.h").read_text(encoding="utf-8")
+assert "sw_storage_classify" in (ROOT / "firmware/src/storage_mode.c").read_text(encoding="utf-8")
 assert "SW_TE_USB_CMD_ALBUM_BATCH" in (ROOT / "firmware/include/stemware/te_usb.h").read_text(encoding="utf-8")
 assert "SW_TE_UPLOAD_MAX_BATCH" in (ROOT / "firmware/include/stemware/te_upload.h").read_text(encoding="utf-8")
 
