@@ -206,6 +206,23 @@ int main(void)
     assert(inspect.output[catalog_header+5u+512u]==0x41u);
     assert(inspect.catalog_reads==8u&&inspect.written==0u&&inspect.committed==0u);
 
+    /* Rome's info command may query optional diagnostics before reading the
+     * catalog. Unsupported zero-payload commands should return ERR without
+     * tearing down the session, so the following catalog read still works. */
+    fixture_t optional={0};
+    storage.context=&optional;io.context=&optional;
+    assert(sw_marisko_usb_server_init(&server,&io,&storage));
+    command(&optional,0x0Au,NULL,0u); /* EXTCSD_DUMP not exposed */
+    command(&optional,0x12u,NULL,0u); /* BATTERY not exposed */
+    command(&optional,SW_MARISKO_USB_CMD_CATALOG_READ,NULL,0u);
+    assert(sw_marisko_usb_handle_one(&server));
+    assert(sw_marisko_usb_handle_one(&server));
+    assert(sw_marisko_usb_handle_one(&server));
+    assert(optional.output[0]==SW_MARISKO_USB_STATUS_ERR);
+    assert(optional.output[5]==SW_MARISKO_USB_STATUS_ERR);
+    assert(optional.output[10]==SW_MARISKO_USB_STATUS_OK);
+    assert(optional.catalog_reads==8u);
+
     /* Match Rome's production batch size exactly: 96 blocks in one coalesced
      * USB command, one batch ACK, then a separate commit ACK. */
     fixture_t batch={.next_block=9u,.expected_audio=96u};
