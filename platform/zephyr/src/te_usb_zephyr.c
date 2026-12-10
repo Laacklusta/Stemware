@@ -1,5 +1,6 @@
 #include "te_usb_zephyr.h"
 #include "te_emmc_zephyr.h"
+#include "stemware/te_library.h"
 #include "stemware/te_usb.h"
 #include <zephyr/device.h>
 #include <zephyr/drivers/uart.h>
@@ -11,6 +12,7 @@
 RING_BUF_DECLARE(s_te_rx,TE_CDC_RX_SIZE);
 static const struct device*s_cdc;
 static sw_te_usb_server_t s_server;
+static sw_te_library_t s_library;
 static atomic_t s_overflow;
 static bool s_started;
 static bool read_exact(void*ctx,uint8_t*out,uint32_t len){
@@ -25,6 +27,8 @@ static void rx_irq(const struct device*dev,void*ctx){
 }
 bool sw_te_usb_zephyr_init(void){
  if(s_started)return true;s_cdc=DEVICE_DT_GET_ONE(zephyr_cdc_acm_uart);if(!device_is_ready(s_cdc))return false;
+ /* Validate stock media read-only before exposing this protocol. */
+ if(!sw_te_library_mount(&s_library,NULL,sw_te_zephyr_read_sector,sw_te_zephyr_capacity_sectors()))return false;
  ring_buf_reset(&s_te_rx);atomic_set(&s_overflow,0);uart_irq_callback_user_data_set(s_cdc,rx_irq,NULL);uart_irq_rx_enable(s_cdc);
  sw_te_usb_io_t io={.context=NULL,.read_exact=read_exact,.write_all=write_all,.disconnect=disconnect};sw_te_upload_ops_t ops;
  if(!sw_te_zephyr_upload_ops(&ops)||!sw_te_usb_server_init(&s_server,&io,&ops)){uart_irq_rx_disable(s_cdc);return false;}
