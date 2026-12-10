@@ -15,6 +15,13 @@ static const int8_t s_index_table[16] = {
     -1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8
 };
 
+uint8_t sw_ima_adpcm_unpack_nibble(uint8_t packed, uint8_t sample_in_pair)
+{
+    if (sample_in_pair == 0u) return (uint8_t)(packed & 0x0Fu);
+    if (sample_in_pair == 1u) return (uint8_t)(packed >> 4);
+    return 0u;
+}
+
 int16_t sw_ima_adpcm_decode_nibble(uint8_t nibble,
                                   int16_t *predictor,
                                   int8_t *step_index)
