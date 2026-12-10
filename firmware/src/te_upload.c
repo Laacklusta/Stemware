@@ -124,7 +124,7 @@ bool sw_te_upload_write_stream(sw_te_upload_t *upload, uint16_t count,
         !open_multi(upload, first_address, remaining))
         return fail(upload, SW_TE_UPLOAD_ERROR_SESSION);
 
-    uint32_t crc = 0xFFFFFFFFu;
+    uint32_t crc = sw_transfer_crc32_begin();
     uint8_t block[SW_TE_UPLOAD_BLOCK_SIZE];
     for (uint16_t i = 0u; i < count; ++i) {
         if (!read_block(read_context, block))
@@ -146,7 +146,7 @@ bool sw_te_upload_write_stream(sw_te_upload_t *upload, uint16_t count,
             return fail(upload, SW_TE_UPLOAD_ERROR_SESSION);
     }
 
-    crc ^= 0xFFFFFFFFu;
+    crc = sw_transfer_crc32_finish(crc);
     if (crc != expected_crc32)
         return fail(upload, SW_TE_UPLOAD_ERROR_CRC);
     return true;
