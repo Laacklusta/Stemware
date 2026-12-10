@@ -1033,8 +1033,10 @@ int main(void)
             crash_journal_clear_after_stable_boot();
             s_crash_clear_deadline_ms = 0;
         }
-		if (s_guardian_reboot_requested)
+		if (s_guardian_reboot_requested) {
+            crash_journal_store_fault((uint8_t)(s_guardian_fault_code & 0x0Fu));
 			enter_system_off();
+        }
 
 		if (s_guardian_ready) {
 			guardian_report_service(SW_GUARDIAN_APP);
