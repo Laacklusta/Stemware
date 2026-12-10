@@ -17,5 +17,7 @@ jobs:
         run: cmake --build build --parallel
       - name: Test
         run: ctest --test-dir build --output-on-failure
+      - name: Exercise stock TE album packer
+        run: python3 tools/tests/test_te_album_pack.py build/te_album_pack
       - name: Check Zephyr scaffold safety lock
         run: python3 platform/zephyr/tests/check_safety.py
