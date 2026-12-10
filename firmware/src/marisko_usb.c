@@ -89,6 +89,16 @@ bool sw_marisko_usb_server_init(sw_marisko_usb_server_t *s,
     return true;
 }
 
+void sw_marisko_usb_server_set_read_only(sw_marisko_usb_server_t *s, bool read_only)
+{
+    if (s == NULL) return;
+    s->read_only = read_only;
+    if (read_only && sw_marisko_upload_state(&s->upload) == SW_MARISKO_UPLOAD_ACTIVE) {
+        sw_marisko_upload_abort(&s->upload);
+        finish_audio(s, false);
+    }
+}
+
 bool sw_marisko_usb_handle_one(sw_marisko_usb_server_t *s)
 {
     if (s == NULL || s->io.read_exact == NULL || s->io.write_all == NULL)
@@ -146,6 +156,7 @@ bool sw_marisko_usb_handle_one(sw_marisko_usb_server_t *s)
             sw_marisko_usb_disconnect(s);
             return false;
         }
+        if (s->read_only) return send_error(s);
 
         if (sw_marisko_upload_state(&s->upload) == SW_MARISKO_UPLOAD_ACTIVE)
             sw_marisko_upload_abort(&s->upload);
@@ -189,6 +200,7 @@ bool sw_marisko_usb_handle_one(sw_marisko_usb_server_t *s)
             sw_marisko_usb_disconnect(s);
             return false;
         }
+        if (s->read_only) return send_error(s);
         if (!sw_marisko_upload_single_block(&s->upload, block)) {
             finish_audio(s, false);
             return send_error(s);
@@ -207,6 +219,11 @@ bool sw_marisko_usb_handle_one(sw_marisko_usb_server_t *s)
             return false;
         }
         const uint16_t count = read_u16_le(count_bytes);
+        if (s->read_only) {
+            (void)send_error(s);
+            sw_marisko_usb_disconnect(s);
+            return false;
+        }
         if (!sw_marisko_upload_multiblock_stream(&s->upload, count,
                                                   read_usb_block, s)) {
             (void)send_error(s);
@@ -220,6 +237,7 @@ bool sw_marisko_usb_handle_one(sw_marisko_usb_server_t *s)
     }
 
     if (command == SW_MARISKO_CMD_SONG_COMMIT && payload_length == 0u) {
+        if (s->read_only) return send_error(s);
         if (!sw_marisko_upload_commit(&s->upload)) {
             finish_audio(s, false);
             return send_error(s);
