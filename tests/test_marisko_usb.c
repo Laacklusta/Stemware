@@ -214,14 +214,20 @@ int main(void)
     assert(sw_marisko_usb_server_init(&server,&io,&storage));
     command(&optional,0x0Au,NULL,0u); /* EXTCSD_DUMP not exposed */
     command(&optional,0x12u,NULL,0u); /* BATTERY not exposed */
+    uint8_t read_address[4]={5u,0u,0u,0u};
+    memset(optional.disk[5],0x5C,512u);
+    command(&optional,SW_MARISKO_USB_CMD_READ_BLOCK,read_address,sizeof(read_address));
     command(&optional,SW_MARISKO_USB_CMD_CATALOG_READ,NULL,0u);
+    assert(sw_marisko_usb_handle_one(&server));
     assert(sw_marisko_usb_handle_one(&server));
     assert(sw_marisko_usb_handle_one(&server));
     assert(sw_marisko_usb_handle_one(&server));
     assert(optional.output[0]==SW_MARISKO_USB_STATUS_ERR);
     assert(optional.output[5]==SW_MARISKO_USB_STATUS_ERR);
     assert(optional.output[10]==SW_MARISKO_USB_STATUS_OK);
-    assert(optional.catalog_reads==8u);
+    assert(optional.output[15]==0x5Cu);
+    assert(optional.output[527]==SW_MARISKO_USB_STATUS_OK);
+    assert(optional.catalog_reads==8u&&optional.written==0u);
 
     /* Match Rome's production batch size exactly: 96 blocks in one coalesced
      * USB command, one batch ACK, then a separate commit ACK. */
