@@ -44,7 +44,7 @@ static uint8_t  g_fail_step;
 static bool     g_multi_active;
 static uint32_t g_mb_count;   /* blocks written in current CMD25 session */
 static uint32_t g_mb_expected; /* hard upper bound supplied to CMD25 begin */
-static uint8_t  g_mb_fail;    /* 0=none 1=resp-reject 2=busy-timeout */
+static uint8_t  g_mb_fail;    /* 0=none 1=resp-reject 2=busy-timeout 4=overrun 5=short close */
 static uint64_t g_busy_total; /* accumulated busy-wait µs over the session */
 static uint32_t g_busy_n;     /* blocks counted for the busy average */
 #define EMMC_WRITE_BUSY_TIMEOUT_US 5000000u /* bound NAND GC/program stalls by elapsed time */
