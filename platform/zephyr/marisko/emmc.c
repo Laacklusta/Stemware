@@ -710,6 +710,9 @@ bool emmc_write_multi_active(void)
 bool emmc_cache_flush(void)
 {
 	if (!g_initialized) return false;
+	/* With cache disabled, CMD24 writes have already waited for card-ready and
+	 * CMD25 end has no deferred cache data. Avoid issuing an unsupported switch. */
+	if (!g_cache_enabled) return true;
 	/* EXT_CSD[32] FLUSH_CACHE: write 1 triggers flush; CMD6 polls until done */
 	k_mutex_lock(&s_bus_lock, K_FOREVER);
 	bool ok = cmd6_switch(32, 1);
