@@ -248,7 +248,7 @@ static bool cmd1_poll(void)
 {
 	uint8_t resp[6];
 	for (int attempt = 0; attempt < 1000; attempt++) {
-		feed_wdt();
+		feed_emmc_wdt();
 		if (!send_command(1, 0x40FF8080u, resp, 48, false))
 			return false;
 		uint32_t ocr = ((uint32_t)resp[1] << 24) | ((uint32_t)resp[2] << 16) |
@@ -291,7 +291,7 @@ static bool cmd7_select_card(void)
 {
 	uint8_t resp[6];
 	for (int attempt = 0; attempt < 100; attempt++) {
-		feed_wdt();
+		feed_emmc_wdt();
 		if (send_command(7, (uint32_t)g_rca << 16, resp, 48, false))
 			return true;
 		for (volatile int d = 0; d < 6400; d++) __ASM volatile ("nop");
@@ -339,7 +339,7 @@ static bool cmd6_access(uint8_t access, uint8_t index, uint8_t value)
 	uint8_t resp[6];
 	if (!send_command(6, arg, resp, 48, false)) return false;
 	for (int i = 0; i < 1000; i++) {
-		feed_wdt();
+		feed_emmc_wdt();
 		uint32_t status;
 		if (!cmd13_send_status(&status)) return false;
 		if (((status >> 9) & 0x0Fu) == 4u)            /* reached TRANSFER */
@@ -375,7 +375,7 @@ static bool wait_for_data_start(void)
 		fast_clk_delay();
 		if (dat0 == 0u)
 			return true;
-		if ((i & 0xFFFFu) == 0u) feed_wdt();
+		if ((i & 0xFFFFu) == 0u) feed_emmc_wdt();
 	}
 	return false;
 }
@@ -889,7 +889,7 @@ static bool write_multi_block_locked(const uint8_t *buf)
 		NRF_P0->OUTCLR = CLK_MASK;
 		fast_clk_delay();
 		if (done) break;
-		if ((t & 0x3FFFFu) == 0u) feed_wdt();
+		if ((t & 0x3FFFFu) == 0u) feed_emmc_wdt();
 	}
 	g_busy_total += k_cyc_to_us_floor32(k_cycle_get_32() - bt0);
 	g_busy_n++;
@@ -943,7 +943,7 @@ bool emmc_write_multi_end(void)
 		NRF_P0->OUTCLR = CLK_MASK;
 		fast_clk_delay();
 		if (done) break;
-		if ((t & 0x3FFFFu) == 0u) feed_wdt();
+		if ((t & 0x3FFFFu) == 0u) feed_emmc_wdt();
 	}
 
 	for (int i = 0; i < 16; i++) fast_clock_pulse();
@@ -1026,7 +1026,7 @@ static bool write_block_locked(uint32_t block_addr, const uint8_t *buf)
 		NRF_P0->OUTCLR = CLK_MASK;
 		fast_clk_delay();
 		if (done) break;
-		if ((t & 0x3FFFFu) == 0u) feed_wdt();
+		if ((t & 0x3FFFFu) == 0u) feed_emmc_wdt();
 	}
 
 	for (int i = 0; i < 16; i++) fast_clock_pulse();
