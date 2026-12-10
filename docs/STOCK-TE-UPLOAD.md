@@ -34,13 +34,30 @@ Reference source snapshot:
 
 The native host test covers signed sample packing, all four physical block positions, sector boundary behavior, tempo/clock and LED side-data, album metadata offsets, end marker, and invalid input. The builder caps albums at 59 songs: although the reference parser reports a 60-song validation ceiling, 60 entries × 136 bytes plus the 82-byte header exceed the 8192-byte metadata sector. It also enforces the reference encoder's 0x76000-sector eMMC capacity. This is an encoder/metadata milestone, not proof of stock playback compatibility.
 
+## Transactional fast-upload core
+
+Stemware now has a portable raw-eMMC transaction core in `firmware/src/te_upload.c`. It is intentionally not connected to USB or the Zephyr hardware runtime yet.
+
+The transaction contract is:
+
+1. Begin with a validated total album-sector count.
+2. Stream only the data sectors (song sectors plus terminal marker) to eMMC blocks starting at LBA 16. The metadata sector at LBA 0 is deliberately withheld.
+3. Accept batches of up to 96 native 512-byte blocks (six TE sectors) and verify CRC32 for each batch.
+4. Use open-ended CMD25 multi-block writes, exact-address readback after a rejected block, and fresh-session retry at that address.
+5. Flush all data and verify the terminal marker from the final eMMC block.
+6. Validate the metadata against the on-device terminal marker, write the 16 metadata blocks at LBA 0 last, flush, and read back all metadata blocks byte-for-byte.
+
+This order prevents an incomplete transfer from publishing a valid stock album header. A failed or interrupted transfer can still overwrite the old song data (and the user has accepted losing songs), but it does not touch MCU flash or the bootloader. A partial metadata write may leave the library invalid; the runtime must reject it safely rather than format or guess.
+
+Native fake-eMMC tests cover normal multi-batch uploads, CRC rejection, persisted-write false negatives, exact-address retries, incomplete transfers, and malformed metadata. The uploader is host-tested only and is not yet callable from the player.
+
 ## Why this encoder is not yet the fast upload implementation
 
 Stock TE album images are laid out from the beginning of eMMC as an album image: metadata sector, song sectors, and a terminal marker sector. Marisko/Rome SP1F v3 instead places a 512-byte header and catalog at the start of eMMC and stores IMA-ADPCM song extents after that catalog. Replacing one with the other changes the entire disk interpretation.
 
 Stemware must therefore choose an explicit storage mode. The safe future design is a separate stock-TE album mode with its own catalog/image validation and a transactional write sequence. It must not write stock album sectors into an SP1F v3 disk or vice versa.
 
-The accelerated path should use Stemware's own firmware USB bulk/CDC transport with a bounded receive ring and the existing CMD25 multi-block eMMC driver. One 8192-byte TE sector is sixteen native 512-byte eMMC blocks. A host can send larger framed batches, the device can stream them into CMD25, and the device should acknowledge only after each durable batch boundary. Add sequence numbers, CRC32, explicit offsets, bounded retries, and a resumable journal; do not copy Solderless's fire-and-forget semantics.
+The accelerated path should expose this transaction core through Stemware's own firmware USB bulk/CDC transport with a bounded receive ring and the existing CMD25 multi-block eMMC driver. One 8192-byte TE sector is sixteen native 512-byte eMMC blocks. A host can send larger framed batches, the device can stream them into CMD25, and the device should acknowledge only after each durable batch boundary. Add sequence numbers, CRC32, explicit offsets, bounded retries, and a resumable journal; do not copy Solderless's fire-and-forget semantics.
 
 The factory bootloader's 0x39 protocol remains a compatibility/reference path only. We have not established its erase scope or its exact write behavior sufficiently to use it for Stemware firmware updates. Album data writes are a different operation from MCU flash updates; do not conflate their safety properties.
 
