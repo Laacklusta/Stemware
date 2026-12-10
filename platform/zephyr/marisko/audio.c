@@ -457,6 +457,50 @@ static void audio_feed_stop(void)
     s_feed_stopped = true;
 }
 
+/* Rebuild the TX queue after an underrun. Never issue START after a failed
+ * DROP or with an empty/one-block queue: doing so can leave the I2S driver in
+ * an error state while the feed thread loops forever. A failed recovery is
+ * surfaced as a stopped stream for diagnostics instead of pretending audio
+ * is healthy. */
+static bool audio_reprime(void)
+{
+    if (i2s_trigger(s_i2s, I2S_DIR_TX, I2S_TRIGGER_DROP) != 0)
+        return false;
+
+    int primed = 0;
+    for (int i = 0; i < (int)NUM_BLOCKS - 1; i++) {
+        if (s_shutdown_requested) return false;
+        void *blk;
+        if (k_mem_slab_alloc(&s_tx_slab, &blk, K_MSEC(I2S_TIMEOUT_MS)) != 0)
+            break;
+        fill_block((int32_t *)blk);
+        if (s_shutdown_requested) {
+            k_mem_slab_free(&s_tx_slab, blk);
+            return false;
+        }
+        if (i2s_write(s_i2s, blk, BLOCK_BYTES) != 0) {
+            s_write_fails++;
+            k_mem_slab_free(&s_tx_slab, blk);
+            break;
+        }
+        primed++;
+        audio_heartbeat();
+    }
+
+    /* A single block is only 2.67 ms of audio and can drain before the next
+     * feed iteration is scheduled. Require at least two queued blocks. */
+    if (primed < 2) {
+        (void)i2s_trigger(s_i2s, I2S_DIR_TX, I2S_TRIGGER_DROP);
+        return false;
+    }
+    if (i2s_trigger(s_i2s, I2S_DIR_TX, I2S_TRIGGER_START) != 0) {
+        (void)i2s_trigger(s_i2s, I2S_DIR_TX, I2S_TRIGGER_DROP);
+        return false;
+    }
+    s_running = true;
+    return true;
+}
+
 static void feed_main(void *a, void *b, void *c)
 {
 	(void)a; (void)b; (void)c;
@@ -493,27 +537,13 @@ static void feed_main(void *a, void *b, void *c)
 		if (k_mem_slab_alloc(&s_tx_slab, &blk, K_MSEC(I2S_TIMEOUT_MS)) != 0) {
 			if (s_shutdown_requested) { audio_feed_stop(); return; }
 			s_recoveries++;
-			i2s_trigger(s_i2s, I2S_DIR_TX, I2S_TRIGGER_DROP);
-			/* DROP returns all queued buffers to the slab. Re-prime the FULL
-			 * queue (not just 2) before restarting — a shallow re-prime drains
-			 * before the next ~20 ms eMMC prefetch read completes and underruns
-			 * again, cascading. Full runway lets a transient underrun self-heal. */
-			for (int i = 0; i < (int)NUM_BLOCKS - 1; i++) {
-				if (s_shutdown_requested) { audio_feed_stop(); return; }
-				/* Bounded, NOT K_FOREVER: this assumed DROP always returns every
-				 * queued buffer to the slab. If DROP fails (i2s in an error
-				 * state) nothing is freed, and a K_FOREVER alloc parks the feed
-				 * thread for good — audio dies permanently with no way back,
-				 * since only this thread can restart the stream. */
-				if (k_mem_slab_alloc(&s_tx_slab, &blk, K_MSEC(I2S_TIMEOUT_MS)) != 0) break;
-				fill_block((int32_t *)blk);
-				if (i2s_write(s_i2s, blk, BLOCK_BYTES) != 0) {
-					k_mem_slab_free(&s_tx_slab, blk);
-					break;
-				}
-				audio_heartbeat();
+			/* Recovery owns the entire DROP/re-prime/START sequence. If any
+			 * stage fails, stop the stream cleanly; never spin on an empty slab
+			 * or report a running stream after a rejected START. */
+			if (!audio_reprime()) {
+				audio_feed_stop();
+				return;
 			}
-			i2s_trigger(s_i2s, I2S_DIR_TX, I2S_TRIGGER_START);
 			continue;
 		}
 
@@ -523,7 +553,11 @@ static void feed_main(void *a, void *b, void *c)
 			k_mem_slab_free(&s_tx_slab, blk);
 			/* DMA not running (no BCLK yet or error). Drop into the recovery
 			 * path on the next iteration via a short yield. */
-			i2s_trigger(s_i2s, I2S_DIR_TX, I2S_TRIGGER_DROP);
+			if (i2s_trigger(s_i2s, I2S_DIR_TX, I2S_TRIGGER_DROP) != 0) {
+				audio_feed_stop();
+				return;
+			}
+			s_running = false;
 			k_sleep(K_MSEC(2));
 		} else {
 			s_blocks_fed++;
