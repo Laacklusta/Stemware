@@ -4,6 +4,7 @@
 #include "stemware/ima_adpcm.h"
 #include "stemware/te_album.h"
 #include "stemware/te_wav.h"
+#include "stemware/te_player.h"
 #include "stemware/te_upload.h"
 #include "stemware/transfer.h"
 #include <stdint.h>
@@ -181,6 +182,35 @@ int sw_web_te_wav_test(void) {
  int32_t decoded[SW_TE_CHANNEL_COUNT]={0};
  return sw_te_decode_sector_frame(fixture.sector,0u,decoded)&&
         decoded[0]==0x123456&&decoded[1]==-0x123456&&decoded[2]==0 ? 1 : 0;
+}
+
+
+/* Exercise the same sector-cached stock TE playback reader used by native
+ * tests, including the 340-frame sector boundary. Synthetic data only. */
+typedef struct { uint8_t sectors[2][SW_TE_SECTOR_SIZE]; } sw_web_te_player_fixture_t;
+static bool sw_web_te_player_sample(void *ctx,uint32_t frame,uint8_t ch,int32_t *out){
+ (void)ctx;(void)frame;if(!out||ch>=8u)return false;*out=(int32_t)(ch+1u)*256;return true;
+}
+static bool sw_web_te_player_write(void *ctx,uint32_t index,const uint8_t sector[SW_TE_SECTOR_SIZE]){
+ sw_web_te_player_fixture_t*f=(sw_web_te_player_fixture_t*)ctx;
+ if(!f||index>=2u)return false;memcpy(f->sectors[index],sector,SW_TE_SECTOR_SIZE);return true;
+}
+static bool sw_web_te_player_read(void *ctx,uint32_t sector,uint8_t out[SW_TE_SECTOR_SIZE]){
+ sw_web_te_player_fixture_t*f=(sw_web_te_player_fixture_t*)ctx;
+ if(!f||sector<1u||sector>2u)return false;memcpy(out,f->sectors[sector-1u],SW_TE_SECTOR_SIZE);return true;
+}
+int sw_web_te_player_test(void){
+ static sw_web_te_player_fixture_t fixture;
+ memset(&fixture,0,sizeof(fixture));
+ if(!sw_te_encode_song(341u,80.0,sw_web_te_player_sample,NULL,sw_web_te_player_write,&fixture))return 0;
+ sw_te_album_song_t song={.offset_sector=1u,.length_sectors=2u};
+ sw_te_player_t player;
+ if(!sw_te_player_init(&player,&fixture,sw_web_te_player_read,&song,341u))return 0;
+ int16_t out[8];if(!sw_te_player_seek(&player,339u)||!sw_te_player_read_frame(&player,out))return 0;
+ if(!sw_te_player_read_frame(&player,out))return 0;
+ for(uint8_t ch=0;ch<8u;ch++)if(out[ch]!=(int16_t)(ch+1u))return 0;
+ if(sw_te_player_position(&player)!=341u||sw_te_player_read_frame(&player,out))return 0;
+ return sw_te_player_seek(&player,340u)&&sw_te_player_read_frame(&player,out)?1:0;
 }
 
 
