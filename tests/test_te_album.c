@@ -52,6 +52,8 @@ int main(void)
     assert(sw_te_song_sector_count(1u) == 1u);
     assert(sw_te_song_sector_count(340u) == 1u);
     assert(sw_te_song_sector_count(341u) == 2u);
+    assert(sw_te_song_sector_count(UINT32_MAX) > SW_TE_MAX_ALBUM_SECTORS);
+    assert(!sw_te_encode_song(UINT32_MAX, 80.0, read_sample, &f, write_sector, &f));
     assert(sw_te_frame_offset_in_sector(0u) == 0u);
     assert(sw_te_frame_offset_in_sector(1u) == 2u * SW_TE_BLOCK_SIZE);
     assert(sw_te_frame_offset_in_sector(2u) == SW_TE_BLOCK_SIZE);
