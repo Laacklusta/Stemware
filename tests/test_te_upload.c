@@ -203,6 +203,7 @@ int main(void)
 
     /* Normal two-batch upload: data/end marker first, root metadata last. */
     fake_emmc_t fake = {0};
+    fake.stock_te_mode = true;
     sw_te_upload_ops_t ops = make_ops(&fake);
     sw_te_upload_t upload;
     assert(sw_te_upload_begin(&upload, &ops, 3u));
