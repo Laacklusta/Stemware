@@ -44,6 +44,21 @@ int main(void) {
     assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,true,3500));
     assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,false,3510));
     assert(!(u.effect_latched_mask&(1u<<2)));
+    /* Basic Function+Track Gate is momentary and must stop whichever
+       control is released first, without turning the Track release into mute. */
+    assert(sw_ux_init(&u,SW_UX_BASIC));
+    assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,true,0));
+    assert(sw_ux_button(&u,SW_UX_BTN_TRACK_1,true,1));
+    assert(u.gate_mask==2 && u.gate_consumed_mask==2);
+    assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,false,10));
+    assert(u.gate_mask==0 && u.gate_consumed_mask==2);
+    assert(sw_ux_button(&u,SW_UX_BTN_TRACK_1,false,20));
+    assert(u.gate_consumed_mask==0 && u.muted_mask==0);
+    assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,true,30));
+    assert(sw_ux_button(&u,SW_UX_BTN_TRACK_2,true,31));
+    assert(sw_ux_button(&u,SW_UX_BTN_TRACK_2,false,40));
+    assert(u.gate_mask==0 && u.gate_consumed_mask==0 && u.muted_mask==0);
+    assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,false,50));
     puts("manual UX state machine: PASS");
     return 0;
 }
