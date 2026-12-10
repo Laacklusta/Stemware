@@ -27,6 +27,7 @@ target_sources(app PRIVATE
   ../../firmware/src/bluetooth.c
   ../../firmware/src/transfer.c
   ../../firmware/src/te_album.c
+  ../../firmware/src/te_player.c
   ../../firmware/src/te_upload.c
   ../../firmware/src/te_usb.c
   ../../firmware/src/marisko_upload.c
