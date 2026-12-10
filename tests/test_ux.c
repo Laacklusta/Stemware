@@ -75,6 +75,7 @@ int main(void) {
     /* Advanced FF/REW speed is clamped and releasing the rocker unlatches it. */
     assert(sw_ux_button(&u,SW_UX_BTN_NEXT,true,500));
     assert(u.ff_active);
+    assert(sw_ux_button(&u,SW_UX_BTN_NEXT,false,505));
     for (int i=0;i<12;i++) {
         assert(sw_ux_button(&u,SW_UX_BTN_VOL_UP,true,510+i*2));
         assert(sw_ux_button(&u,SW_UX_BTN_VOL_UP,false,511+i*2));
