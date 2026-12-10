@@ -26,7 +26,7 @@ typedef struct {
     sw_transfer_state_t state;
 } sw_transfer_t;
 
-uint32_t sw_transfer_crc32(const uint8_t *data, uint32_t length);
+uint32_t sw_transfer_crc32_begin(void);\nuint32_t sw_transfer_crc32_update(uint32_t crc, const uint8_t *data, uint32_t length);\nuint32_t sw_transfer_crc32_finish(uint32_t crc);\nuint32_t sw_transfer_crc32(const uint8_t *data, uint32_t length);
 bool sw_transfer_begin(sw_transfer_t *transfer, uint8_t *destination,
                        uint32_t capacity, uint32_t total_bytes);
 bool sw_transfer_chunk(sw_transfer_t *transfer, uint16_t sequence,
