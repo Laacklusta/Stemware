@@ -13,6 +13,7 @@ typedef struct{uint8_t input[INPUT_CAP],output[64];uint32_t in_len,in_pos,out_le
 static void p16(uint8_t*p,uint16_t v){p[0]=(uint8_t)v;p[1]=(uint8_t)(v>>8);}
 static void p32(uint8_t*p,uint32_t v){p[0]=(uint8_t)v;p[1]=(uint8_t)(v>>8);p[2]=(uint8_t)(v>>16);p[3]=(uint8_t)(v>>24);}
 static uint32_t g32(const uint8_t*p){return (uint32_t)p[0]|((uint32_t)p[1]<<8)|((uint32_t)p[2]<<16)|((uint32_t)p[3]<<24);}
+static bool validate_target(void*ctx,uint32_t sectors){fake_t*f=ctx;return f&&sectors==3u&&((sectors-1u)*SW_TE_UPLOAD_BLOCKS_PER_SECTOR)<=EMMC_BLOCKS-SW_TE_UPLOAD_BLOCKS_PER_SECTOR;}
 static bool begin(void*ctx,uint32_t first,uint32_t count){fake_t*f=ctx;if(!f||f->active||!count||first>=EMMC_BLOCKS||count>EMMC_BLOCKS-first)return false;f->active=true;f->next=first;f->remaining=count;return true;}
 static bool write_block(void*ctx,const uint8_t data[SW_TE_UPLOAD_BLOCK_SIZE]){fake_t*f=ctx;if(!f||!f->active||!f->remaining)return false;memcpy(f->blocks[f->next],data,SW_TE_UPLOAD_BLOCK_SIZE);f->next++;f->remaining--;return true;}
 static bool end(void*ctx){fake_t*f=ctx;if(!f||!f->active)return false;f->active=false;return true;}
@@ -24,7 +25,7 @@ static void disconnect(void*ctx){io_t*i=ctx;if(i)i->disconnects++;}
 static void add_header(io_t*i,uint8_t cmd,uint32_t len){uint8_t h[5]={cmd,0,0,0,0};p32(h+1,len);memcpy(i->input+i->in_len,h,5);i->in_len+=5;}
 int main(void){
  fake_t fake={0};io_t io={0};
- sw_te_upload_ops_t storage={.context=&fake,.multi_begin=begin,.multi_write=write_block,.multi_end=end,.read_block=read_block,.flush=flush};
+ sw_te_upload_ops_t storage={.context=&fake,.validate_target=validate_target,.multi_begin=begin,.multi_write=write_block,.multi_end=end,.read_block=read_block,.flush=flush};
  sw_te_usb_io_t transport={.context=&io,.read_exact=read_exact,.write_all=write_all,.disconnect=disconnect};
  sw_te_usb_server_t server;assert(sw_te_usb_server_init(&server,&transport,&storage));
  sw_te_song_info_t song={.title="Test",.artist="Stemware",.frame_count=1u,.bpm=80.0};
