@@ -2,7 +2,7 @@
 
 ## Current compile-time baseline
 
-The opt-in Zephyr hardware preflight (commit `2808e6a`) reported:
+The latest opt-in Zephyr hardware preflight, including compile-checking the portable stock-TE USB protocol (commit `8d4614b`, run [#48456006035](https://github.com/Laacklusta/Stemware/actions/runs/48456006035)), reported:
 
 - RAM region: 256 KiB (262,144 bytes)
 - Linker-reported RAM use: 227,588 bytes (86.82%)
@@ -41,7 +41,7 @@ The report is uploaded as the `stemware-ram-preflight` GitHub Actions artifact. 
 
 ## Latest measured linker-map inventory
 
-The corrected diagnostic workflow completed on commit `62098912f373d128de652b75b908a1f70cc7ba34` (Zephyr run [#48450707581](https://github.com/Laacklusta/Stemware/actions/runs/48450707581)). Both default and opt-in hardware builds passed; the image-layout/no-format checks passed; the report uploaded; and neither build produced BIN/HEX. The `stemware-ram-preflight` artifact was downloaded and inspected.
+The diagnostic workflow completed on commit `8d4614b26a103eaa8d994697d8a861340e09a07b` (Zephyr run [#48456006035](https://github.com/Laacklusta/Stemware/actions/runs/48456006035)). It compile-checks the portable TE USB protocol and mandatory target-validation API in addition to the existing Marisko runtime. Both default and opt-in hardware builds passed; image-layout/no-format checks passed; the RAM report uploaded; and neither build produced BIN/HEX. The `stemware-ram-preflight` artifact was downloaded and inspected.
 
 The hardware-runtime map reports `_image_ram_size = 0x37904` = **227,588 bytes**, leaving **34,556 bytes** (13.18%) of the 256 KiB RAM region. The map shows these additional large allocations that were not called out in the earlier summary:
 
