@@ -128,6 +128,7 @@ static bool guardian_start(void)
     s_guardian_ready = true;
     audio_set_heartbeat_hook(guardian_audio_heartbeat);
     sw_marisko_emmc_set_watchdog_feed_hook(guardian_watchdog_service);
+    sw_marisko_emmc_set_progress_hook(guardian_storage_heartbeat);
     sw_marisko_usb_zephyr_set_storage_heartbeat_hook(guardian_storage_heartbeat);
     return true;
 }
