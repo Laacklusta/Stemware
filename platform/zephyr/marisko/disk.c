@@ -20,7 +20,14 @@ bool disk_read_header(disk_header_t *hdr)
 {
     if (!hdr) return false;
     if (!emmc_read_block(DISK_HEADER_BLOCK, (uint8_t *)hdr)) return false;
-    return hdr->magic == DISK_MAGIC && hdr->version == DISK_VERSION;
+
+    const uint32_t capacity = emmc_capacity_blocks();
+    return hdr->magic == DISK_MAGIC &&
+           hdr->version == DISK_VERSION &&
+           hdr->song_count <= DISK_MAX_SONGS &&
+           hdr->next_free_block >= DISK_DATA_START_BLOCK &&
+           capacity >= DISK_DATA_START_BLOCK &&
+           hdr->next_free_block <= capacity;
 }
 
 bool disk_write_header(const disk_header_t *hdr)
@@ -44,10 +51,35 @@ static uint32_t cat_offset(uint16_t idx)
 bool disk_read_song(uint16_t idx, disk_song_entry_t *entry)
 {
     if (!entry || idx >= DISK_MAX_SONGS) return false;
+
     emmc_bus_lock();
-    bool ok = emmc_read_block(cat_block(idx), s_cat_buf);
-    if (ok)
+    disk_header_t hdr;
+    bool ok = disk_read_header(&hdr) && idx < hdr.song_count;
+    if (ok) ok = emmc_read_block(cat_block(idx), s_cat_buf);
+    if (ok) {
         memcpy(entry, s_cat_buf + cat_offset(idx), sizeof(disk_song_entry_t));
+
+        if (entry->name[0] != DISK_ENTRY_FREE_MARKER) {
+            /* SP1F v3 stores a decimated four-stem VU region immediately
+             * after the audio. Bound BOTH regions before audio.c can read
+             * either one. Use 64-bit intermediates so corrupt counts cannot
+             * wrap the extent arithmetic. */
+            const uint64_t audio_start = entry->block_start;
+            const uint64_t audio_count = entry->block_count;
+            const uint64_t allocator_end = hdr.next_free_block;
+            const uint64_t capacity = emmc_capacity_blocks();
+            uint64_t level_bytes = ((audio_count + 15u) / 16u) * 4u;
+            if (level_bytes > 24576u) level_bytes = 24576u;
+            const uint64_t level_blocks = (level_bytes + 511u) / 512u;
+            const uint64_t allocation_end = audio_start + audio_count + level_blocks;
+
+            ok = audio_count > 0u &&
+                 audio_start >= DISK_DATA_START_BLOCK &&
+                 audio_start <= allocator_end &&
+                 allocation_end <= allocator_end &&
+                 allocation_end <= capacity;
+        }
+    }
     emmc_bus_unlock();
     return ok;
 }
