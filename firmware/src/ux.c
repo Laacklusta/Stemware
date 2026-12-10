@@ -153,7 +153,7 @@ uint8_t sw_ux_effective_track_mask(const sw_ux_t *u) {
     return (uint8_t)(0x0Fu & (uint8_t)~u->muted_mask);
 }
 void sw_ux_led_state(const sw_ux_t *u, sw_ux_leds_t *l) {
-    if(!l) return; memset(l,0,sizeof(*l)); if(!u||!u->initialized)return;
+    if (!l) return;\n    memset(l, 0, sizeof(*l));\n    if (!u || !u->initialized) return;
     l->mode_select=u->mode_select;l->track_select=u->track_select;
     l->loop_active=u->loop_active;l->slow_playback=u->slow_playback;
     if(u->mode_select) l->top_led_mask=(uint8_t)(1u<<(u->pending_mode-1u));
