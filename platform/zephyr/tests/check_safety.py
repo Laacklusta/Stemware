@@ -106,6 +106,14 @@ assert "send_command(12, 0x00000000u, resp, 48, after_write);" in EMMC_SRC
 assert "bool stopped = cmd12_stop(true);" in EMMC_SRC
 assert "cmd12_stop(false);" in EMMC_SRC
 assert "write_byte_dat0(0xFDu)" not in EMMC_SRC
+assert """NRF_P0->OUTCLR = CLK_MASK;
+		fast_clk_delay();
+		if ((NRF_P0->IN >> PIN_DAT0) & 1u) done = true;""" in EMMC_SRC, "CMD12 R1b DAT0 must be sampled after the falling edge"
+assert """NRF_P0->OUTCLR = CLK_MASK;
+		fast_clk_delay();
+		/* Native eMMC updates DAT0 after the falling edge; sample only
+		 * after that edge, matching Wakes' hardware-verified busy timing. */
+		uint32_t low = !((NRF_P0->IN >> PIN_DAT0) & 1u);""" in EMMC_SRC, "CMD25 block busy must be sampled after the falling edge"
 
 for forbidden in ("gpio_pin_configure", "i2c_write", "i2s_configure", "wdt_install_timeout"):
     assert forbidden not in ADAPTER, f"unverified hardware access found: {forbidden}"
