@@ -117,7 +117,7 @@ int main(void)
     assert(memcmp(&end_sector[SW_TE_SECTOR_SIZE - 13u], "ALBUM_PRESENT", 13u) == 0);
     assert(end_sector[0] == 0u);
     sw_te_album_t parsed;
-    assert(sw_te_parse_album(metadata, end_sector, SW_TE_MAX_ALBUM_SECTORS, &parsed));
+    assert(sw_te_parse_album(metadata, &end_sector[SW_TE_SECTOR_SIZE - SW_TE_MAGIC_SIZE], SW_TE_MAX_ALBUM_SECTORS, &parsed));
     assert(parsed.total_sectors == 5u && parsed.song_count == 2u);
     assert(strcmp(parsed.title, "Test Album") == 0);
     assert(parsed.songs[0].offset_sector == 1u && parsed.songs[0].length_sectors == 2u);
@@ -126,12 +126,12 @@ int main(void)
     uint8_t corrupt_metadata[SW_TE_SECTOR_SIZE];
     memcpy(corrupt_metadata, metadata, sizeof(corrupt_metadata));
     corrupt_metadata[82] = 2u; /* break contiguous song extent ordering */
-    assert(!sw_te_parse_album(corrupt_metadata, end_sector,
+    assert(!sw_te_parse_album(corrupt_metadata, &end_sector[SW_TE_SECTOR_SIZE - SW_TE_MAGIC_SIZE],
                               SW_TE_MAX_ALBUM_SECTORS, &parsed));
     uint8_t corrupt_end[SW_TE_SECTOR_SIZE];
     memcpy(corrupt_end, end_sector, sizeof(corrupt_end));
     corrupt_end[SW_TE_SECTOR_SIZE - 1u] = 0u;
-    assert(!sw_te_parse_album(metadata, corrupt_end,
+    assert(!sw_te_parse_album(metadata, &corrupt_end[SW_TE_SECTOR_SIZE - SW_TE_MAGIC_SIZE],
                               SW_TE_MAX_ALBUM_SECTORS, &parsed));
 
     /* Reject invalid channel samples, empty metadata and oversized titles. */
