@@ -94,6 +94,9 @@ static const uint8_t s_loop_divisors[LOOP_DIV_COUNT] = { 1u, 2u, 4u, 8u, 16u };
 static volatile bool s_loop_active;
 static volatile bool s_loop_start_req;
 static volatile uint8_t s_loop_div_idx = 2u;
+static volatile int8_t s_loop_move_req;
+static volatile uint8_t s_playback_speed = 2u; /* unity */
+static uint8_t s_speed_skip_accum;
 static uint32_t s_loop_start, s_loop_end;
 static int16_t s_loop_pred[8];
 static int8_t s_loop_sidx[8];
@@ -134,6 +137,35 @@ static bool     s_lvl_loaded;     /* level array read into RAM for this song */
 
 static void loop_set_end(void)
 {
+	uint32_t len = LOOP_BASE_BLOCKS / s_loop_divisors[s_loop_div_idx];
+	if (len == 0) len = 1;
+	if (len > s_song_block_count) len = s_song_block_count;
+	s_loop_end = s_loop_start + len;
+	if (s_loop_end > s_song_block_count) s_loop_end = s_song_block_count;
+}
+
+/* Loop rocker moves the window by one quarter-loop. Keep movement bounded
+ * inside the current song and re-anchor only on the feed thread. */
+static void loop_apply_move(void)
+{
+	int dir = s_loop_move_req;
+	if (dir == 0 || !s_loop_active) return;
+	s_loop_move_req = 0;
+	uint32_t len = s_loop_end - s_loop_start;
+	if (len < 4u) return;
+	uint32_t step = len / 4u;
+	uint32_t next = s_loop_start;
+	if (dir > 0) {
+		if (next + step + len <= s_song_block_count) next += step;
+		else next = 0u;
+	} else {
+		if (next >= step) next -= step;
+		else next = (s_song_block_count >= len) ? s_song_block_count - len : 0u;
+	}
+	s_loop_start = next;
+	loop_set_end();
+	s_loop_start_req = true;
+}
 	uint32_t len = LOOP_BASE_BLOCKS / s_loop_divisors[s_loop_div_idx];
 	if (len == 0) len = 1;
 	if (len > s_song_block_count) len = s_song_block_count;
@@ -416,6 +448,7 @@ static void fill_block(int32_t *buf)
 	    && !emmc_write_multi_active()) {
 		/* Consume loop start on the feed thread so the saved ADPCM state and
 		 * block position are an atomic, decoder-owned boundary. */
+		if (s_loop_move_req != 0) loop_apply_move();
 		if (s_loop_start_req) {
 			s_loop_start_req = false;
 			s_loop_start = s_cur_block < s_song_block_count ? s_cur_block : 0;
@@ -811,10 +844,10 @@ void audio_loop_change_divider(int direction)
 void audio_loop_move(int direction)
 {
 	if (s_safe_mode || atomic_get(&s_storage_busy) != 0) return;
-	(void)direction;
-	/* Re-anchor at a decoded block boundary; this is safe for the ADPCM state
-	 * and gives the rocker a responsive momentary loop gesture. */
-	if (s_loop_active) audio_loop_start();
+	if (s_loop_active) {
+		s_loop_move_req = (direction < 0) ? -1 : 1;
+		if (atomic_get(&s_storage_busy) != 0) s_loop_move_req = 0;
+	}
 }
 
 bool audio_loop_active(void) { return s_loop_active; }
