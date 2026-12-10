@@ -743,9 +743,9 @@ void emmc_power_down(void)
 
 bool emmc_write_multi_begin(uint32_t block_addr, uint32_t num_blocks)
 {
-\tif (!g_initialized || g_multi_active || num_blocks == 0u) return false;
-\tif (block_addr >= g_capacity_blocks) return false;
-\tif ((uint64_t)block_addr + num_blocks > (uint64_t)g_capacity_blocks)
+	if (!g_initialized || g_multi_active || num_blocks == 0u) return false;
+	if (block_addr >= g_capacity_blocks) return false;
+	if ((uint64_t)block_addr + num_blocks > (uint64_t)g_capacity_blocks)
 		return false;
 
 	/* Hold the bus for the WHOLE CMD25 session — released in
