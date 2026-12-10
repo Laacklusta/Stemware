@@ -42,6 +42,41 @@
 #define SW_SP01_WAKES_AUDIO_WORD_BITS   16u
 #define SW_SP01_WAKES_AUDIO_BLOCK_FRAMES 96u
 
+/* Controls and analog inputs, cross-checked against Adafruit's SP-1 pinout
+ * and the Wakes/Marisko board definitions. Pin values use port*32 + pin. */
+#define SW_SP01_PIN_FADER1             5u  /* P0.05 */
+#define SW_SP01_PIN_FADER2            30u  /* P0.30 */
+#define SW_SP01_PIN_FADER3             4u  /* P0.04 */
+#define SW_SP01_PIN_FADER4            31u  /* P0.31 */
+#define SW_SP01_PIN_LADDER1            2u  /* P0.02 */
+#define SW_SP01_PIN_LADDER2            3u  /* P0.03 */
+#define SW_SP01_PIN_LADDER_POWER      42u  /* P1.10 */
+#define SW_SP01_PIN_FUNCTION_BUTTON   27u  /* P0.27, active low */
+
+/* Shared I2C bus and codec reset/clock enables. */
+#define SW_SP01_PIN_I2C_SDA           39u  /* P1.07 */
+#define SW_SP01_PIN_I2C_SCL           43u  /* P1.11 */
+#define SW_SP01_PIN_TAS2505_RESET      9u  /* P0.09, active low */
+#define SW_SP01_PIN_CS42L42_RESET     15u  /* P0.15, active low */
+
+/* Four track LEDs followed by four side/play LEDs. */
+#define SW_SP01_PIN_LED_TRACK1        29u  /* P0.29 */
+#define SW_SP01_PIN_LED_TRACK2        26u  /* P0.26 */
+#define SW_SP01_PIN_LED_TRACK3        47u  /* P1.15 */
+#define SW_SP01_PIN_LED_TRACK4        46u  /* P1.14 */
+#define SW_SP01_PIN_LED_PLAY1         45u  /* P1.13 */
+#define SW_SP01_PIN_LED_PLAY2          0u  /* P0.00 */
+#define SW_SP01_PIN_LED_PLAY3         44u  /* P1.12 */
+#define SW_SP01_PIN_LED_PLAY4          1u  /* P0.01 */
+
+/* One-bit eMMC bus and Bluetooth module reset. */
+#define SW_SP01_PIN_EMMC_CLK           6u  /* P0.06 */
+#define SW_SP01_PIN_EMMC_DAT0          7u  /* P0.07 */
+#define SW_SP01_PIN_EMMC_CMD           8u  /* P0.08 */
+#define SW_SP01_PIN_EMMC_RESET        40u  /* P1.08 */
+#define SW_SP01_PIN_EMMC_VCCQ         14u  /* P0.14 */
+#define SW_SP01_PIN_BLUETOOTH_RESET   10u  /* P0.10, active low */
+
 /* Existing bootloader watchdog is documented as an approximately 5-second
  * watchdog. This is a constraint, not a request to reconfigure hardware. */
 #define SW_SP01_BOOT_WATCHDOG_LIMIT_MS 5000u
