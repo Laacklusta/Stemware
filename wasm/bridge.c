@@ -95,5 +95,9 @@ int sw_web_adpcm_reset(int32_t predictor, int32_t index) {
 int32_t sw_web_adpcm_decode(int32_t nibble) {
  return sw_ima_adpcm_decode_nibble((uint8_t)nibble,&adpcm_predictor,&adpcm_step_index);
 }
+int32_t sw_web_adpcm_unpack_nibble(int32_t packed, int32_t sample_in_pair) {
+ if (packed < 0 || packed > 255 || sample_in_pair < 0 || sample_in_pair > 1) return -1;
+ return sw_ima_adpcm_unpack_nibble((uint8_t)packed, (uint8_t)sample_in_pair);
+}
 int32_t sw_web_adpcm_predictor(void) { return adpcm_predictor; }
 int32_t sw_web_adpcm_index(void) { return adpcm_step_index; }
