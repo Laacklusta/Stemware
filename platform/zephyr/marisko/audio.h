@@ -50,7 +50,7 @@ bool audio_running(void);
  * audio_load_song(). */
 void audio_set_playlist(uint16_t song_count, uint16_t current_idx);
 
-/* Enable baked per-block VU levels (disk v2). The level array (one decimated
+/* Enable baked per-block VU levels (SP1F v3 layout; verify disk metadata before use). The level array (one decimated
  * byte per LVL_DECIM audio blocks) follows each song's audio at
  * block_start + block_count; the feed thread loads it into RAM once at song
  * start. Disable for v1 discs → falls back to on-device peak. Call before
