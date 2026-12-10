@@ -17,7 +17,7 @@ typedef struct {
     sw_ux_mode_t mode, pending_mode;
     sw_ux_transport_t transport;
     uint8_t selected_track, loop_divider, playback_speed;
-    uint8_t muted_mask, solo_mask, effect_latched_mask;
+    uint8_t muted_mask, solo_mask, effect_latched_mask, gate_mask;
     int8_t loop_offset;
     bool mode_select_confirm_armed, mode_confirm_release;
     uint8_t effect_variation[SW_UX_TRACKS];
