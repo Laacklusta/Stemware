@@ -12,7 +12,7 @@ static uint32_t read_u32_le(const uint8_t bytes[4])
 
 static bool ops_valid(const sw_te_upload_ops_t *ops)
 {
-    return ops != NULL && ops->multi_begin != NULL &&
+    return ops != NULL && ops->validate_target != NULL && ops->multi_begin != NULL &&
            ops->multi_write != NULL && ops->multi_end != NULL &&
            ops->read_block != NULL && ops->flush != NULL;
 }
@@ -92,6 +92,8 @@ bool sw_te_upload_begin(sw_te_upload_t *upload,
     upload->ops = *ops;
     upload->total_sectors = total_sectors;
     upload->data_blocks = (total_sectors - 1u) * SW_TE_UPLOAD_BLOCKS_PER_SECTOR;
+    if (!upload->ops.validate_target(upload->ops.context, total_sectors))
+        return fail(upload, SW_TE_UPLOAD_ERROR_STORAGE_MODE);
     upload->state = SW_TE_UPLOAD_ACTIVE;
     return true;
 }
