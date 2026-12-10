@@ -76,14 +76,17 @@ static bool write_with_recovery(sw_te_upload_t *upload, uint32_t address,
     return false;
 }
 
-bool sw_te_upload_begin(sw_te_upload_t *upload,
-                        const sw_te_upload_ops_t *ops,
-                        uint32_t total_sectors)
+bool sw_te_upload_begin_mode(sw_te_upload_t *upload,
+                             const sw_te_upload_ops_t *ops,
+                             uint32_t total_sectors,
+                             sw_te_upload_target_mode_t target_mode)
 {
     if (upload == NULL) return false;
     memset(upload, 0, sizeof(*upload));
     if (!ops_valid(ops) || total_sectors < 3u ||
-        total_sectors > SW_TE_MAX_ALBUM_SECTORS) {
+        total_sectors > SW_TE_MAX_ALBUM_SECTORS ||
+        (target_mode != SW_TE_UPLOAD_TARGET_STOCK_TE &&
+         target_mode != SW_TE_UPLOAD_TARGET_REPLACE_SP1F_V3)) {
         upload->state = SW_TE_UPLOAD_FAILED;
         upload->error = SW_TE_UPLOAD_ERROR_ARGUMENT;
         return false;
@@ -91,11 +94,21 @@ bool sw_te_upload_begin(sw_te_upload_t *upload,
 
     upload->ops = *ops;
     upload->total_sectors = total_sectors;
+    upload->target_mode = target_mode;
     upload->data_blocks = (total_sectors - 1u) * SW_TE_UPLOAD_BLOCKS_PER_SECTOR;
-    if (!upload->ops.validate_target(upload->ops.context, total_sectors))
+    if (!upload->ops.validate_target(upload->ops.context, total_sectors,
+                                     target_mode))
         return fail(upload, SW_TE_UPLOAD_ERROR_STORAGE_MODE);
     upload->state = SW_TE_UPLOAD_ACTIVE;
     return true;
+}
+
+bool sw_te_upload_begin(sw_te_upload_t *upload,
+                        const sw_te_upload_ops_t *ops,
+                        uint32_t total_sectors)
+{
+    return sw_te_upload_begin_mode(upload, ops, total_sectors,
+                                   SW_TE_UPLOAD_TARGET_STOCK_TE);
 }
 
 void sw_te_upload_set_progress_hook(sw_te_upload_t *upload,
