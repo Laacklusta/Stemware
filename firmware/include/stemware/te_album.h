@@ -38,7 +38,7 @@ typedef struct {
 } sw_te_song_extent_t;
 
 /* Returns ceil(frame_count / 340), or zero for an empty/overflowing song. */
-uint32_t sw_te_song_sector_count(uint32_t frame_count);
+uint32_t sw_te_song_sector_count(uint32_t frame_count);\n\n/* Map a logical frame within one TE sector to its physical byte offset. */\nuint32_t sw_te_frame_offset_in_sector(uint32_t frame_in_sector);\n\n/* Decode the eight signed 24-bit channel samples from one 24-byte frame. */\nbool sw_te_decode_frame(const uint8_t frame[SW_TE_FRAME_SIZE], int32_t samples[SW_TE_CHANNEL_COUNT]);\n\nbool sw_te_decode_sector_frame(const uint8_t sector[SW_TE_SECTOR_SIZE],\n                               uint32_t frame_in_sector,\n                               int32_t samples[SW_TE_CHANNEL_COUNT]);
 
 /* Stream-encode a stock-format song one 8192-byte sector at a time.
  * song_sector is relative to the album's first audio sector, not eMMC LBA.
