@@ -34,6 +34,12 @@ Reference source snapshot:
 
 The native host test covers signed sample packing, all four physical block positions, sector boundary behavior, tempo/clock and LED side-data, album metadata offsets, end marker, and invalid input. The builder caps albums at 59 songs: although the reference parser reports a 60-song validation ceiling, 60 entries × 136 bytes plus the 82-byte header exceed the 8192-byte metadata sector. It also enforces the reference encoder's 0x76000-sector eMMC capacity. This is an encoder/metadata milestone, not proof of stock playback compatibility.
 
+## Streaming stock-TE playback reader milestone
+
+`firmware/src/te_player.c` now reads stock TE album song extents lazily: it maps absolute album-sector positions, caches one 8192-byte sector, decodes the custom 24-bit/eight-channel frame layout and converts each channel to signed PCM16 for the common mixer. It supports frame seek and bounds-checks the track extent; it never loads an entire song into RAM. Native tests encode a 341-frame fixture across a sector boundary, verify eight-channel playback values, cache reuse, seek, EOF and invalid extent rejection.
+
+This is a portable reader primitive, not yet the live audio task. The opt-in Zephyr runtime still starts Marisko's SP1F v3 IMA-ADPCM player and its disk validator; a full stock-TE runtime must select a verified stock media mode, feed this reader into the I2S mixer, and not invoke the Marisko catalog path on stock media.
+
 ## Transactional fast-upload core
 
 Stemware now has a portable raw-eMMC transaction core in `firmware/src/te_upload.c`. It is intentionally not connected to USB or the Zephyr hardware runtime yet.
