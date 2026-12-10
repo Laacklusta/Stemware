@@ -3,10 +3,15 @@
 #include <stddef.h>
 #include <string.h>
 
-uint32_t sw_transfer_crc32(const uint8_t *data, uint32_t length)
+uint32_t sw_transfer_crc32_begin(void)
 {
-    if (data == NULL && length != 0u) return 0u;
-    uint32_t crc = 0xFFFFFFFFu;
+    return 0xFFFFFFFFu;
+}
+
+uint32_t sw_transfer_crc32_update(uint32_t crc, const uint8_t *data,
+                                  uint32_t length)
+{
+    if (data == NULL && length != 0u) return crc;
     for (uint32_t i = 0u; i < length; ++i) {
         crc ^= data[i];
         for (uint8_t bit = 0u; bit < 8u; ++bit) {
@@ -14,7 +19,19 @@ uint32_t sw_transfer_crc32(const uint8_t *data, uint32_t length)
             crc = (crc >> 1u) ^ (0xEDB88320u & mask);
         }
     }
+    return crc;
+}
+
+uint32_t sw_transfer_crc32_finish(uint32_t crc)
+{
     return crc ^ 0xFFFFFFFFu;
+}
+
+uint32_t sw_transfer_crc32(const uint8_t *data, uint32_t length)
+{
+    if (data == NULL && length != 0u) return 0u;
+    return sw_transfer_crc32_finish(
+        sw_transfer_crc32_update(sw_transfer_crc32_begin(), data, length));
 }
 
 bool sw_transfer_begin(sw_transfer_t *t, uint8_t *destination,
