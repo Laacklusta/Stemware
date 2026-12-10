@@ -15,8 +15,10 @@ _Static_assert(sizeof(disk_header_t) == 512, "disk_header_t must be 512 bytes");
  * our own: a separate lock deadlocked against the upload's CMD25 session (see
  * emmc_bus_lock). It is recursive, so the emmc_* calls below nest for free. */
 
-static uint8_t s_cat_buf[512];
-static disk_header_t s_read_hdr_buf; /* protected by the eMMC bus lock */
+static union {
+    disk_header_t header;
+    uint8_t catalog[512];
+} s_disk_scratch; /* shared under the eMMC bus lock; naturally 4-byte aligned */
 
 bool disk_read_header(disk_header_t *hdr)
 {
@@ -55,20 +57,21 @@ bool disk_read_song(uint16_t idx, disk_song_entry_t *entry)
     if (!entry || idx >= DISK_MAX_SONGS) return false;
 
     emmc_bus_lock();
-    /* Header scratch is static because this path runs on the 4 KiB main
-     * stack and the catalog read itself is serialized by the same bus lock. */
-    bool ok = disk_read_header(&s_read_hdr_buf) &&
-              idx < s_read_hdr_buf.song_count;
-    if (ok) ok = emmc_read_block(cat_block(idx), s_cat_buf);
+    /* Reuse one aligned 512-byte scratch block for header then catalog.
+     * Copy the allocator scalar before the catalog read overwrites the union. */
+    bool ok = disk_read_header(&s_disk_scratch.header) &&
+              idx < s_disk_scratch.header.song_count;
+    const uint32_t next_free = ok ? s_disk_scratch.header.next_free_block : 0u;
+    if (ok) ok = emmc_read_block(cat_block(idx), s_disk_scratch.catalog);
     if (ok) {
-        memcpy(entry, s_cat_buf + cat_offset(idx), sizeof(disk_song_entry_t));
+        memcpy(entry, s_disk_scratch.catalog + cat_offset(idx), sizeof(disk_song_entry_t));
 
         if (entry->name[0] != DISK_ENTRY_FREE_MARKER) {
             /* Shared with the host-tested portable disk core: validate the
              * audio blocks AND the v3 baked-level tail before playback reads. */
             ok = sw_sp1_disk_v3_extent_valid(entry->block_start,
                                              entry->block_count,
-                                             s_read_hdr_buf.next_free_block,
+                                             next_free,
                                              emmc_capacity_blocks());
         }
     }
@@ -81,10 +84,10 @@ bool disk_write_song(uint16_t idx, const disk_song_entry_t *entry)
     if (!entry || idx >= DISK_MAX_SONGS) return false;
     /* Held across the whole read-modify-write, not just each half. */
     emmc_bus_lock();
-    bool ok = emmc_read_block(cat_block(idx), s_cat_buf);
+    bool ok = emmc_read_block(cat_block(idx), s_disk_scratch.catalog);
     if (ok) {
-        memcpy(s_cat_buf + cat_offset(idx), entry, sizeof(disk_song_entry_t));
-        ok = emmc_write_block(cat_block(idx), s_cat_buf);
+        memcpy(s_disk_scratch.catalog + cat_offset(idx), entry, sizeof(disk_song_entry_t));
+        ok = emmc_write_block(cat_block(idx), s_disk_scratch.catalog);
     }
     emmc_bus_unlock();
     return ok;
