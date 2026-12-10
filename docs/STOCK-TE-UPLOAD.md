@@ -61,11 +61,13 @@ The accelerated path should expose this transaction core through Stemware's own 
 
 The factory bootloader's 0x39 protocol remains a compatibility/reference path only. We have not established its erase scope or its exact write behavior sufficiently to use it for Stemware firmware updates. Album data writes are a different operation from MCU flash updates; do not conflate their safety properties.
 
+## WAV/PCM importer milestone
+
+`firmware/src/te_wav.c` now provides a bounded, non-owning RIFF/WAVE parser for integer PCM at 48 kHz, signed 24-bit, with 1–8 channels. It walks RIFF chunks with size/padding bounds checks, rejects unsupported format/rate/depth/channel/layout combinations, reads signed little-endian 24-bit samples, and maps missing SP-1 channels to silence. A native regression test feeds the parsed WAV sample callback directly into the stock TE sector encoder and decodes the resulting frame to check the bridge. The parser accepts only classic PCM format tag 1; WAVE_FORMAT_EXTENSIBLE, resampling, and channel remixing are intentionally rejected rather than guessed.
+
 ## Remaining engineering work
 
 1. Add an independent stock-TE album layout validator and read-only parser.
-2. Add WAV/PCM input and channel mapping to the host importer; do not silently resample or reinterpret channel order.
-3. Add album transaction planning and storage-mode selection before enabling any writes.
 4. Implement the stock-format player reader/decoder and compare its output against the clean-room reference.
 5. Implement the accelerated Stemware USB album-transfer command set with bounded memory and resumable sector/block progress.
 6. Test end-to-end with fake eMMC and byte-stream transport before any physical test.
