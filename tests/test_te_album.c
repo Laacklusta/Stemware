@@ -105,6 +105,14 @@ int main(void)
     f.samples[0][0] = 0x800000;
     assert(!sw_te_encode_song(1u, 80.0, read_sample, &f, write_sector, &f));
     assert(!sw_te_build_metadata("x", songs, 0u, metadata, extents, &album_sectors));
+    sw_te_song_info_t too_many[SW_TE_MAX_SONGS + 1u] = {0};
+    for (uint8_t i = 0u; i < SW_TE_MAX_SONGS + 1u; ++i) {
+        too_many[i].title = "Track";
+        too_many[i].frame_count = 1u;
+    }
+    sw_te_song_extent_t too_many_extents[SW_TE_MAX_SONGS + 1u];
+    assert(!sw_te_build_metadata("x", too_many, SW_TE_MAX_SONGS + 1u,
+                                 metadata, too_many_extents, &album_sectors));
     char too_long[64];
     memset(too_long, 'A', sizeof(too_long) - 1u);
     too_long[sizeof(too_long) - 1u] = '\0';
