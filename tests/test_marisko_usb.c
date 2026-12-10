@@ -208,7 +208,7 @@ int main(void)
     assert(failed_block.output[7u]==SW_MARISKO_USB_STATUS_ERR);
     assert(failed_block.aborts==1u);
     assert(failed_block.finish_calls==1u&&failed_block.finish_committed==0u);
-    assert(!sw_marisko_usb_upload_active(&server));
+    assert(sw_marisko_upload_state(&server.upload)!=SW_MARISKO_UPLOAD_ACTIVE);
 
     /* A premature commit must release the upload audio lock even though
      * the USB connection remains available for later read-only inspection. */
