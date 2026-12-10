@@ -18,7 +18,7 @@ Source: user-provided TE Stem Player manual.pdf (3 pages). This records the manu
 - Rocker skips track forward/backward. Hold Function and use rocker for fast-forward/rewind.
 - Hold Play to loop one bar.
 - Function+Play toggles slow playback.
-- Track buttons solo individual stems.
+- Track-button behavior clarified by the user: a short click toggles that stem off/on (mute persists until clicked again); holding temporarily solos it. Solo works even while the stem is toggled off. Releasing the hold restores the prior mute state and fader-based level.
 - Function+Track activates an audio effect on the corresponding stem. Only Gate is used in Basic mode.
 
 ## Bluetooth (page 2)
@@ -51,7 +51,7 @@ Source: user-provided TE Stem Player manual.pdf (3 pages). This records the manu
 ## Initial source-to-code audit
 These are observations from current main-branch source, not statements from the manual:
 - Zephyr UI currently implements fader sampling, master volume, rocker track skip, Play, and a momentary one-bar loop path.
-- Current track-button handling is tap = toggle mute; hold >250 ms = momentary solo. This differs from the manual's Basic-mode statement that track buttons solo individual stems.
+- Current Zephyr track-button handling is tap = toggle mute; hold >250 ms = momentary solo. This matches the user's clarification: mute is latched independently, a held solo temporarily overrides mute (including on a muted stem), and release restores the original mute/fader state.
 - Function+Track currently routes to Gate. The manual requires this in Basic mode, but Advanced mode requires Filter, Chorus/Delay, Distortion and Gate with four variations each.
 - Current loop implementation has divider control, but Advanced loop movement, latch/unlatch gestures and side-LED indication need further implementation/audit.
 - No verified implementation was found for four user-selectable modes, Pocket Operator sync output, MIDI clock output, or the documented Bluetooth scan/reconnect workflow.
@@ -59,7 +59,7 @@ These are observations from current main-branch source, not statements from the 
 - Do not claim behavior is hardware-verified until tested on the user's SP-01.
 
 ## Implementation order
-1. Correct Basic-mode track-button semantics without breaking Function+Track Gate.
+1. Preserve and regression-test Basic-mode track-button semantics: tap toggles mute; hold temporarily solos, overriding mute only until release.
 2. Add explicit mode state and safe mode-selection gesture/LED feedback.
 3. Implement Advanced active-track selection and FX type/variation/latch state.
 4. Complete Advanced loop movement/divider/latch and FFWD/REW speed controls.
