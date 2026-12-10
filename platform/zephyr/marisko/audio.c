@@ -438,6 +438,9 @@ static void decode_block(const uint8_t *blk, int32_t *buf)
 	if (bufpeak > s_peak) s_peak = bufpeak;
 }
 
+static void fill_block(int32_t *buf);
+static void fill_block_timed(int32_t *buf);
+
 static void fill_block(int32_t *buf)
 {
 	if (s_source == AUDIO_SRC_TONE) {
@@ -694,8 +697,6 @@ static void feed_main(void *a, void *b, void *c)
 
 /* Time the entire render operation, not just eMMC reads. A high fill time
  * with a low max_read_us points at decode/DSP/loop work rather than storage. */
-static void fill_block_timed(int32_t *buf);
-
 static void fill_block_timed(int32_t *buf)
 {
 	const uint32_t started = k_cycle_get_32();
