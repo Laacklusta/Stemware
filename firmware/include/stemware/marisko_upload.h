@@ -83,6 +83,11 @@ typedef struct {
     bool provisional_active;
     sw_marisko_upload_progress_fn progress_hook;
     void *progress_context;
+    /* Upload/retry staging lives in the persistent session object, not on
+     * the USB/main thread stack. One buffer holds incoming data; the second
+     * holds readback while the expected bytes remain intact. */
+    uint8_t block_scratch[SW_MARISKO_BLOCK_SIZE];
+    uint8_t verify_scratch[SW_MARISKO_BLOCK_SIZE];
 } sw_marisko_upload_t;
 
 /* Begin reserves a RAM-only pending catalog slot; it is not visible on disk
