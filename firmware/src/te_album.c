@@ -110,15 +110,13 @@ bool sw_te_decode_sector_frame(const uint8_t sector[SW_TE_SECTOR_SIZE],
 }
 
 bool sw_te_parse_album(const uint8_t metadata[SW_TE_SECTOR_SIZE],
-                       const uint8_t end_sector[SW_TE_SECTOR_SIZE],
+                       const uint8_t end_magic[SW_TE_MAGIC_SIZE],
                        uint32_t capacity_sectors, sw_te_album_t *album)
 {
-    if (metadata == NULL || end_sector == NULL || album == NULL ||
-        capacity_sectors == 0u)
+    if (metadata == NULL || end_magic == NULL || capacity_sectors == 0u)
         return false;
     if (memcmp(metadata, SW_TE_MAGIC, SW_TE_MAGIC_SIZE) != 0 ||
-        memcmp(&end_sector[SW_TE_SECTOR_SIZE - SW_TE_MAGIC_SIZE],
-               SW_TE_MAGIC, SW_TE_MAGIC_SIZE) != 0)
+        memcmp(end_magic, SW_TE_MAGIC, SW_TE_MAGIC_SIZE) != 0)
         return false;
 
     const uint32_t total_sectors = get_u32_le(&metadata[13]);
@@ -145,20 +143,22 @@ bool sw_te_parse_album(const uint8_t metadata[SW_TE_SECTOR_SIZE],
     if (expected_song_sector != total_sectors - 1u)
         return false;
 
-    memset(album, 0, sizeof(*album));
-    album->total_sectors = total_sectors;
-    album->song_count = song_count;
-    read_padded_text(album->title, sizeof(album->title), &metadata[18], 64u);
-    for (uint8_t i = 0u; i < song_count; ++i) {
-        const uint32_t entry_offset = SW_TE_METADATA_SONG_OFFSET +
-                                      (uint32_t)i * SW_TE_METADATA_SONG_SIZE;
-        sw_te_album_song_t *song = &album->songs[i];
-        song->offset_sector = get_u32_le(&metadata[entry_offset]);
-        song->length_sectors = get_u32_le(&metadata[entry_offset + 4u]);
-        read_padded_text(song->artist, sizeof(song->artist),
-                         &metadata[entry_offset + 8u], 64u);
-        read_padded_text(song->title, sizeof(song->title),
-                         &metadata[entry_offset + 72u], 64u);
+    if (album != NULL) {
+        memset(album, 0, sizeof(*album));
+        album->total_sectors = total_sectors;
+        album->song_count = song_count;
+        read_padded_text(album->title, sizeof(album->title), &metadata[18], 64u);
+        for (uint8_t i = 0u; i < song_count; ++i) {
+            const uint32_t entry_offset = SW_TE_METADATA_SONG_OFFSET +
+                                          (uint32_t)i * SW_TE_METADATA_SONG_SIZE;
+            sw_te_album_song_t *song = &album->songs[i];
+            song->offset_sector = get_u32_le(&metadata[entry_offset]);
+            song->length_sectors = get_u32_le(&metadata[entry_offset + 4u]);
+            read_padded_text(song->artist, sizeof(song->artist),
+                             &metadata[entry_offset + 8u], 64u);
+            read_padded_text(song->title, sizeof(song->title),
+                             &metadata[entry_offset + 72u], 64u);
+        }
     }
     return true;
 }
