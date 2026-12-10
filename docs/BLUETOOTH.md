@@ -1,5 +1,10 @@
 # Bluetooth headphone output
 
+**Profile confidence:** A2DP source is Stemware's current intended target, but the original TE firmware's Bluetooth profile has not been publicly verified. The community reference library says stock TE headphone output is presumed, not confirmed. Do not describe A2DP source as a recovered stock behavior yet.
+
+A newer public SP-1 project, [Tape Looper 4.0](https://github.com/chattock/sp1-tape-looper), demonstrates Bluetooth **audio input** (A2DP sink) using the same CYBT-353027 family, but explicitly says Bluetooth headphone output is not included. Its release also relies on separately licensed Infineon/Cypress radio components that are not all present in its public source checkout. It is a valuable integration lead, not proof of the stock profile or a drop-in module image.
+
+Reference: [community Bluetooth-module research](https://github.com/dot-Justin/SP-1-knowledgebase-skill/blob/main/references/07-bluetooth-module.md).
 Stemware's target is Bluetooth Classic A2DP **source** mode: Stemware sends the mixed player audio to wireless headphones. This is intentionally not BLE-MIDI/HID, and it is not the factory A2DP-sink direction (phone sends audio into the player).
 
 ## What is implemented
