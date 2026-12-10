@@ -12,6 +12,11 @@ int main(void)
     sw_transfer_t t = {0};
 
     assert(sw_transfer_crc32((const uint8_t *)"123456789", 9u) == 0xCBF43926u);
+    uint32_t incremental_crc = sw_transfer_crc32_begin();
+    incremental_crc = sw_transfer_crc32_update(incremental_crc, first, sizeof(first));
+    incremental_crc = sw_transfer_crc32_update(incremental_crc, second, sizeof(second));
+    assert(sw_transfer_crc32_finish(incremental_crc) ==
+           sw_transfer_crc32(expected, sizeof(expected)));
     assert(sw_transfer_begin(&t, buffer, sizeof(buffer), sizeof(expected)));
     assert(!sw_transfer_chunk(&t, 1u, 0u, first, sizeof(first),
                               sw_transfer_crc32(first, sizeof(first))));
