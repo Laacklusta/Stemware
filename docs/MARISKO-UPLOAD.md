@@ -77,20 +77,26 @@ a block-I/O interface:
 - catalog `block_count` stores audio blocks only; level blocks follow the
   audio extent, and the allocator advances over both
 
-The allocator validates the existing magic/version, song count, data start,
-and device capacity. It does not expose a format operation and refuses to
-allocate when the header is absent or invalid. A new song gets a provisional
-catalog entry; abort clears that entry without advancing `next_free_block`.
-Commit flushes the data extent before advancing the header allocator, then
-flushes the metadata update. If that metadata flush fails, it attempts to
-restore the old allocator value before the upload layer removes the provisional
-catalog entry.
+The allocator validates the existing magic/version, song count, data
+start, and device capacity. It does not expose a format operation and refuses
+to allocate when the header is absent or invalid. A new song reservation is
+held in RAM only: neither the catalog entry nor `next_free_block` is changed
+at SONG_BEGIN. Aborting or losing power during transfer therefore leaves no
+visible partial song and does not advance the allocator.
 
-The host test uses a fake block device. It verifies that uploads preserve the
-v3 metadata rules, reuse deleted catalog holes, and refuse to format or
-initialize an invalid disk. This is not yet evidence of compatibility with
-the user's physical eMMC contents.
+Commit flushes the audio/level extent first, advances and flushes the allocator,
+then writes and flushes the catalog entry. A reset between the allocator and
+catalog writes can leave unused space, but cannot publish an incomplete song
+or allow a later upload to overwrite a published song. If catalog publication
+fails, the adapter clears the attempted entry before trying to roll back the
+allocator. Validation/read failures never clear an existing catalog entry.
 
+The host fake-block-device tests simulate reset both immediately after
+reservation and after data blocks have been written but before commit. They
+also test an occupied catalog slot appearing between reservation and commit,
+ensuring a failed commit does not erase the other entry, and verify metadata
+flush-failure cleanup. This is not yet evidence of compatibility with the
+user's physical eMMC contents.
 
 ## Zephyr hardware adapter status
 
