@@ -52,7 +52,10 @@ uint16_t sw_player_stem_output_gain(const sw_player_t*p,uint8_t stem){
  bool any_solo=false;
  for(uint8_t i=0u;i<SW_PLAYER_STEM_COUNT;i++){if(p->stems[i].solo)any_solo=true;}
  const sw_stem_control_t*s=&p->stems[stem];
- if(s->muted||(any_solo&&!s->solo))return 0u;
+ /* A held solo temporarily overrides that stem's latched mute. On release,
+  * the unchanged mute flag takes effect again; fader/master gains are never
+  * modified by either gesture. */
+ if((any_solo&&!s->solo)||(!any_solo&&s->muted))return 0u;
  return scale_q15(scale_q15(s->gain_q15,p->master_gain_q15),p->output_gain_q15);
 }
 sw_transport_state_t sw_player_transport(const sw_player_t*p){return p!=NULL&&p->initialized?p->transport:SW_TRANSPORT_STOPPED;}
