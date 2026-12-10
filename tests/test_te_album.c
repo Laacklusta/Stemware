@@ -42,7 +42,10 @@ int main(void)
     f.samples[0][1] = 0x654321;
     f.samples[0][2] = -0x123456;
     f.samples[0][3] = -0x234567;
-    f.samples[1][0] = 0x112233;\n    f.samples[2][0] = 0x223344;\n    f.samples[3][0] = 0x334455;\n    f.samples[4][0] = 0x7FFFFF;
+    f.samples[1][0] = 0x112233;
+    f.samples[2][0] = 0x223344;
+    f.samples[3][0] = 0x334455;
+    f.samples[4][0] = 0x7FFFFF;
     f.samples[4][1] = -0x800000;
 
     assert(sw_te_song_sector_count(0u) == 0u);
