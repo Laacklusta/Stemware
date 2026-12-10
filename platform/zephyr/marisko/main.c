@@ -956,6 +956,8 @@ int main(void)
 	/* Bring up the existing SP1F disk, Marisko codec/I2S playback, and the
 	 * restricted Rome-compatible USB upload server. No format command exists;
 	 * an unsupported/unformatted disk is left unchanged and startup fails. */
+    /* Set the policy before the CDC server is initialized or can accept a command. */
+    if (s_safe_mode) sw_marisko_usb_zephyr_set_read_only(true);
 	if (!usb_cdc_init()) {
 		uint8_t step = emmc_fail_step();
 		if (step == 0u) step = 9u; /* codec/audio/USB bring-up failure */
