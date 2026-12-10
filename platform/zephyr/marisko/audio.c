@@ -81,6 +81,7 @@ static uint32_t s_song_block_start;
 static uint32_t s_song_block_count;
 static uint32_t s_cur_block;
 static volatile bool s_playing;
+static volatile bool s_safe_mode;
 
 /* Basic-mode loop state.  Looping is momentary: the UI owns the hold gesture
  * and clears this flag when Play is released. */
@@ -632,9 +633,21 @@ void audio_load_song(uint32_t block_start, uint32_t block_count)
 
 void audio_set_levels_enabled(bool enabled) { s_lvl_enabled = enabled; }
 
-void audio_play(void)  { if (atomic_get(&s_storage_busy) == 0 && !s_shutdown_requested) { s_playing = true; if (atomic_get(&s_storage_busy) != 0) s_playing = false; } }
+void audio_set_safe_mode(bool enabled)
+{
+    s_safe_mode = enabled;
+    if (enabled) {
+        s_playing = false;
+        s_loop_active = false;
+        s_loop_start_req = false;
+        s_loop_pf_dirty = true;
+        atomic_set(&s_skip_req, 0);
+    }
+}
+
+void audio_play(void)  { if (!s_safe_mode && atomic_get(&s_storage_busy) == 0 && !s_shutdown_requested) { s_playing = true; if (atomic_get(&s_storage_busy) != 0) s_playing = false; } }
 void audio_pause(void) { s_playing = false; }
-void audio_skip(int dir) { if (atomic_get(&s_storage_busy) == 0) { atomic_set(&s_skip_req, (dir < 0) ? -1 : 1); if (atomic_get(&s_storage_busy) != 0) atomic_set(&s_skip_req, 0); } }
+void audio_skip(int dir) { if (!s_safe_mode && atomic_get(&s_storage_busy) == 0) { atomic_set(&s_skip_req, (dir < 0) ? -1 : 1); if (atomic_get(&s_storage_busy) != 0) atomic_set(&s_skip_req, 0); } }
 
 void audio_set_storage_busy(bool busy)
 {
@@ -649,7 +662,7 @@ void audio_set_storage_busy(bool busy)
 
 void audio_loop_start(void)
 {
-	if (atomic_get(&s_storage_busy) != 0 || s_song_block_count == 0) return;
+	if (s_safe_mode || atomic_get(&s_storage_busy) != 0 || s_song_block_count == 0) return;
 	s_loop_start_req = true;
 	if (atomic_get(&s_storage_busy) != 0) s_loop_start_req = false;
 }
@@ -663,7 +676,7 @@ void audio_loop_stop(void)
 
 void audio_loop_change_divider(int direction)
 {
-	if (atomic_get(&s_storage_busy) != 0) return;
+	if (s_safe_mode || atomic_get(&s_storage_busy) != 0) return;
 	int next = (int)s_loop_div_idx + (direction < 0 ? -1 : 1);
 	if (next < 0) next = 0;
 	if (next >= (int)LOOP_DIV_COUNT) next = (int)LOOP_DIV_COUNT - 1;
@@ -676,7 +689,7 @@ void audio_loop_change_divider(int direction)
 
 void audio_loop_move(int direction)
 {
-	if (atomic_get(&s_storage_busy) != 0) return;
+	if (s_safe_mode || atomic_get(&s_storage_busy) != 0) return;
 	(void)direction;
 	/* Re-anchor at a decoded block boundary; this is safe for the ADPCM state
 	 * and gives the rocker a responsive momentary loop gesture. */
@@ -733,7 +746,7 @@ uint32_t audio_vu_level_at(uint32_t blk)
 	return (uint32_t)(v > 255 ? 255 : v);
 }
 
-void audio_toggle(void) { if (atomic_get(&s_storage_busy) == 0) { s_playing = !s_playing; if (atomic_get(&s_storage_busy) != 0) s_playing = false; } }
+void audio_toggle(void) { if (!s_safe_mode && atomic_get(&s_storage_busy) == 0) { s_playing = !s_playing; if (atomic_get(&s_storage_busy) != 0) s_playing = false; } }
 
 uint32_t audio_cur_block(void) { return s_cur_block; }
 
