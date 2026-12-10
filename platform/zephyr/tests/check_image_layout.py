@@ -2,6 +2,7 @@
 """Verify SP-1 flash placement and no-format constraints from the linked ELF/map."""
 import argparse
 import re
+import struct
 import sys
 from pathlib import Path
 
@@ -86,6 +87,33 @@ def check_elf(zd):
               f"lowest LMA {low:#x}")
         check(high <= APP_END, "no load segment reaches reserved storage/boot area",
               f"highest LMA end {high:#x}")
+
+        # Verify the actual Cortex-M vector words at the application origin.
+        # The initial stack must be inside the nRF52840's 256 KiB SRAM, and the
+        # reset vector must be a Thumb address inside this application slot.
+        vector_segment = next((
+            segment for segment in elf.iter_segments()
+            if segment["p_type"] == "PT_LOAD"
+            and segment["p_paddr"] <= APP_START
+            and segment["p_paddr"] + segment["p_filesz"] >= APP_START + 8
+        ), None)
+        if vector_segment is None:
+            check(False, "application vector words are present at 0x20000",
+                  "no load segment covers the first 8 bytes")
+        else:
+            vector_offset = APP_START - vector_segment["p_paddr"]
+            initial_sp, reset_vector = struct.unpack_from(
+                "<II", vector_segment.data(), vector_offset
+            )
+            check(0x20000000 <= initial_sp <= 0x20040000 and
+                  (initial_sp & 0x7) == 0,
+                  "initial stack pointer is aligned inside nRF52840 SRAM",
+                  f"{initial_sp:#010x}")
+            reset_address = reset_vector & ~1
+            check((reset_vector & 1) == 1 and
+                  APP_START <= reset_address < APP_END,
+                  "reset vector is Thumb code inside the application slot",
+                  f"{reset_vector:#010x}")
         return high - low
 
 
@@ -115,9 +143,23 @@ def check_bin(zd, span):
     if not bin_path.exists():
         check(False, "flashable Stemware BIN exists", str(bin_path))
         return
-    size = bin_path.stat().st_size
+    data = bin_path.read_bytes()
+    size = len(data)
     check(size == span, "BIN length matches linked flash span",
           f"{size} bytes vs {span} bytes")
+    if len(data) >= 8:
+        initial_sp, reset_vector = struct.unpack_from("<II", data, 0)
+        reset_address = reset_vector & ~1
+        check(0x20000000 <= initial_sp <= 0x20040000 and
+              (initial_sp & 0x7) == 0,
+              "BIN initial stack pointer is aligned inside nRF52840 SRAM",
+              f"{initial_sp:#010x}")
+        check((reset_vector & 1) == 1 and
+              APP_START <= reset_address < APP_END,
+              "BIN reset vector is Thumb code inside the application slot",
+              f"{reset_vector:#010x}")
+    else:
+        check(False, "BIN contains Cortex-M vector words", f"only {len(data)} bytes")
     check(not (zd / f"{NAME}.hex").exists(), "HEX output remains disabled")
 
 
