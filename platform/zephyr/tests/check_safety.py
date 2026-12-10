@@ -88,6 +88,10 @@ assert "sw_crash_journal_record_fault" in CRASH
 assert "SW_CRASH_JOURNAL_SAFE_THRESHOLD" in CRASH_HEADER
 assert "crash_journal_startup(reset_reason)" in MARISKO_MAIN
 assert "crash_journal_store_fault" in MARISKO_MAIN
+assert "__noinit volatile sw_crash_journal_retained_t" in MARISKO_MAIN
+assert "SW_CRASH_RETAINED_MAGIC" in MARISKO_MAIN
+assert "NRF_POWER->GPREGRET" not in MARISKO_MAIN
+assert "NRF_POWER->GPREGRET2" not in MARISKO_MAIN
 assert "NRF_POWER->GPREGRET2" in MARISKO_MAIN
 assert "audio_set_safe_mode(s_safe_mode)" in MARISKO_MAIN
 assert "audio_set_safe_mode" in AUDIO
