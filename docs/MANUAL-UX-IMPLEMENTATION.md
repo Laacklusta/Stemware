@@ -2,10 +2,23 @@
 
 This branch connects a first pass of the manual-driven controls to the Marisko-derived SP-1 hardware runtime. It remains experimental; no physical SP-01 has been tested with it.
 
+## Physical control names (from the original printed guide)
+
+Use the labels printed on the device/manual in user-facing text and code comments:
+
+- **Function**: side function/power button; a sustained hold powers the player off.
+- **Play / Pause**: side transport button.
+- **Volume + / Volume −**: the two master-volume buttons.
+- **Rocker**: the Previous / Next control. In Basic mode it skips tracks; Function + Rocker is fast-forward / rewind in the printed guide.
+- **Faders**: four continuous per-stem level controls.
+- **Track buttons**: four stem buttons below the faders.
+
+The original guide also documents holding Volume + and Volume − together to scan for Bluetooth speakers/headphones. That gesture is not yet connected to the CYW20706 radio firmware. Keep the printed name “rocker” in the UI/manual; “Prev/Next” may remain an internal enum name.
+
 ## Connected to the runtime
 
-- Basic-mode track tap toggles mute; a hold temporarily solos, including a muted stem, and release restores the original mute/fader state.
-- Basic Function+Track continues to drive the existing rhythmic Gate DSP.
+- Basic-mode track tap toggles mute; a hold temporarily solos, including a muted stem, and release restores the original mute/fader state. This is the current Stemware interaction choice; confirm against the supplied illustrated/manual revision before calling it factory-identical.
+- Basic Function+Track drives the existing rhythmic Gate DSP. Gate is momentary: releasing either Function or the Track button stops it; the portable state machine now guards against the other release accidentally toggling mute.
 - Advanced mode selection uses Function+Play while paused, then +/- or one of the four track buttons to choose a mode, and Play to confirm.
 - Advanced short Function click enters active-track selection; a track button selects the stem, and Function+volume changes the active stem while selecting.
 - Advanced Function+Track selects Filter, Chorus/Delay, Distortion or Gate on the active stem. Volume +/- while holding the FX gesture changes its variation. Repeating the same FX gesture toggles that effect off.
