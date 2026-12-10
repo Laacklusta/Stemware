@@ -507,12 +507,10 @@ static void ui_main(void *a, void *b, void *c)
 	bool track_select = false;
 	bool mode_select = false;
 	bool mode_chord_candidate = false;
-	bool mode_chord_handled = false;
 	int64_t mode_chord_started_ms = 0;
 	uint8_t pending_mode = 0;
 	uint8_t selected_track = 0;
 	bool fx_gesture_active = false;
-	uint8_t fx_gesture_mask = 0;
 	uint8_t fx_type[4] = {0, 0, 0, 0};
 	uint8_t fx_variation[4] = {0, 0, 0, 0};
 	bool fx_enabled[4] = {false, false, false, false};
@@ -627,7 +625,6 @@ static void ui_main(void *a, void *b, void *c)
 					audio_set_effect(selected_track, fx_type[selected_track],
 					                 fx_variation[selected_track], fx_enabled[selected_track]);
 					fx_gesture_active = true;
-					fx_gesture_mask = cur;
 				}
 			}
 		} else {
@@ -686,7 +683,6 @@ static void ui_main(void *a, void *b, void *c)
 			mode_chord_candidate = true;
 			if (gesture_now_ms - mode_chord_started_ms >= 1800) {
 				mode_select = true;
-				mode_chord_handled = true;
 				pending_mode = s_user_mode;
 				s_fn_hold_tainted = true;
 			}
@@ -709,7 +705,6 @@ static void ui_main(void *a, void *b, void *c)
 				if (play_now && !play_prev) {
 					s_user_mode = pending_mode;
 					mode_select = false;
-					mode_chord_handled = false;
 					track_select = false;
 					play_suppressed_until_release = true;
 				}
