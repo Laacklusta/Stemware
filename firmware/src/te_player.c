@@ -8,7 +8,9 @@ static int16_t pcm24_to_pcm16(int32_t value){
 }
 bool sw_te_player_init(sw_te_player_t*p,void*ctx,sw_te_player_read_sector_fn read,
  const sw_te_album_song_t*song,uint32_t frames){
- if(!p||!read||!song||frames==0u||song->length_sectors==0u||
+ if(!p||!read||!song||frames==0u||song->offset_sector==0u||
+    song->length_sectors==0u||song->offset_sector>SW_TE_MAX_ALBUM_SECTORS||
+    song->length_sectors>SW_TE_MAX_ALBUM_SECTORS-song->offset_sector||
     sw_te_song_sector_count(frames)>song->length_sectors)return false;
  memset(p,0,sizeof(*p));p->context=ctx;p->read_sector=read;
  p->album_song_start_sector=song->offset_sector;p->song_sector_count=song->length_sectors;
