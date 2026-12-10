@@ -52,6 +52,12 @@ int main(void)
     assert(sw_te_song_sector_count(1u) == 1u);
     assert(sw_te_song_sector_count(340u) == 1u);
     assert(sw_te_song_sector_count(341u) == 2u);
+    assert(sw_te_frame_offset_in_sector(0u) == 0u);
+    assert(sw_te_frame_offset_in_sector(1u) == 2u * SW_TE_BLOCK_SIZE);
+    assert(sw_te_frame_offset_in_sector(2u) == SW_TE_BLOCK_SIZE);
+    assert(sw_te_frame_offset_in_sector(3u) == 3u * SW_TE_BLOCK_SIZE);
+    assert(sw_te_frame_offset_in_sector(4u) == SW_TE_FRAME_SIZE);
+    assert(sw_te_frame_offset_in_sector(340u) == UINT32_MAX);
 
     assert(sw_te_encode_song(341u, 80.0, read_sample, &f, write_sector, &f));
     assert(f.written == 2u);
@@ -64,6 +70,11 @@ int main(void)
     /* Frame four returns to block zero, next 24-byte frame slot. */
     assert(f.sectors[0][24] == 0xFFu);
     assert(f.sectors[0][25] == 0x7Fu);
+    int32_t decoded[SW_TE_CHANNEL_COUNT] = {0};
+    assert(sw_te_decode_sector_frame(f.sectors[0], 0u, decoded));
+    for (uint8_t channel = 0u; channel < SW_TE_CHANNEL_COUNT; ++channel)
+        assert(decoded[channel] == f.samples[0][channel]);
+    assert(!sw_te_decode_sector_frame(f.sectors[0], 340u, decoded));
     /* Frames 1, 2 and 3 are physically in blocks 2, 1 and 3. */
     assert(f.sectors[0][2u * SW_TE_BLOCK_SIZE] == 0x22u);
     assert(f.sectors[0][SW_TE_BLOCK_SIZE] == 0x33u);
