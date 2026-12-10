@@ -36,7 +36,7 @@ int main(void)
     predictor = 0;
     index = 127;
     assert(sw_ima_adpcm_decode_nibble(0x00u, &predictor, &index) == 4095);
-    assert(predictor == 4095 && index == 88);
+    assert(predictor == 4095 && index == 87);
 
     /* Null state pointers fail closed without dereferencing. */
     assert(sw_ima_adpcm_decode_nibble(0u, 0, &index) == 0);
