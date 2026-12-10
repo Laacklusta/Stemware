@@ -177,6 +177,7 @@ int main(void)
     sw_sp1_disk_header_t valid_header = h;
     h.next_free_block = BLOCKS + 1u;
     memcpy(f.bytes[0], &h, sizeof(h));
+    assert(!sw_sp1_disk_read_header(&d, &h));
     song = valid_song;
     song.block_start = BLOCKS - 1u;
     song.block_count = 1u;
