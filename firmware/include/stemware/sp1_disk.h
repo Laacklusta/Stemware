@@ -56,6 +56,10 @@ typedef struct {
 
 typedef struct {
     sw_sp1_block_io_t io;
+    /* Serialized I/O scratch is context-owned, not placed on the main-thread
+     * stack. The disk bus lock protects these buffers across catalog/commit. */
+    sw_sp1_disk_header_t header_scratch[2];
+    uint8_t catalog_scratch[512];
     /* In-flight song reservation is RAM-only until durable commit. */
     sw_sp1_disk_song_t pending_song;
     uint32_t pending_start;
