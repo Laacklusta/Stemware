@@ -14,6 +14,7 @@ MARISKO_MAIN = (ROOT / "platform/zephyr/marisko/main.c").read_text(encoding="utf
 EMMC_ADAPTER = (ROOT / "platform/zephyr/src/marisko_emmc.c").read_text(encoding="utf-8")
 EMMC_UTIL = (ROOT / "platform/zephyr/marisko/util.h").read_text(encoding="utf-8")
 USB_ADAPTER = (ROOT / "platform/zephyr/src/marisko_usb_zephyr.c").read_text(encoding="utf-8")
+USB_CORE = (ROOT / "firmware/src/marisko_usb.c").read_text(encoding="utf-8")
 AUDIO = (ROOT / "platform/zephyr/marisko/audio.c").read_text(encoding="utf-8")
 DISK_C = (ROOT / "platform/zephyr/marisko/disk.c").read_text(encoding="utf-8")
 DISK_H = (ROOT / "platform/zephyr/marisko/disk.h").read_text(encoding="utf-8")
@@ -60,6 +61,11 @@ assert "sw_marisko_usb_zephyr_set_storage_heartbeat_hook(guardian_storage_heartb
 assert "storage_progress" in USB_ADAPTER
 assert "audio_set_storage_busy(true)" in USB_ADAPTER
 assert "audio_set_storage_busy(active)" in USB_ADAPTER
+assert ".upload_finished = cdc_upload_finished" in USB_ADAPTER
+assert "audio_set_storage_busy(false)" in USB_ADAPTER
+assert "finish_audio(s, false);" in USB_CORE
+assert "finish_audio(s, true);" in USB_CORE
+assert "if (!sw_marisko_upload_commit(&s->upload)) {\n            finish_audio(s, false);" in USB_CORE
 assert "atomic_get(&s_upload_active)" in USB_ADAPTER
 assert "atomic_get(&s_storage_busy)" in AUDIO
 assert "bool audio_shutdown(uint32_t timeout_ms)" in AUDIO
