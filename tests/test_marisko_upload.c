@@ -25,6 +25,7 @@ typedef struct {
     bool session;
     bool fail_once_after_persist;
     bool fail_once_before_persist;
+    bool fail_always_before_persist;
     bool commit_ok;
 } fake_store_t;
 
@@ -74,6 +75,7 @@ static bool multi_write(void *ctx, const uint8_t data[512])
 {
     fake_store_t *s = ctx;
     if (!s->session || s->session_left == 0u) return false;
+    if (s->fail_always_before_persist) return false;
     if (s->fail_once_before_persist) {
         s->fail_once_before_persist = false;
         return false;
@@ -222,5 +224,15 @@ int main(void)
     assert(store.next_block == 57890u);
     assert(memcmp(store.data[0],blocks[2],512)==0);
     assert(memcmp(store.data[1],blocks[3],512)==0);
+
+    /* Persistent rejection exhausts the bounded retry budget. The upload must
+     * fail closed, close the last CMD25 session, and release its reservation. */
+    store.fail_always_before_persist = true;
+    assert(sw_marisko_upload_begin(&upload,&ops,name,1u,0u));
+    assert(!sw_marisko_upload_multiblock(&upload,&blocks[0][0],1u));
+    assert(sw_marisko_upload_error(&upload)==SW_MARISKO_UPLOAD_ERROR_VERIFY);
+    assert(!store.session);
+    assert(store.aborts==4u);
+    store.fail_always_before_persist = false;
     return 0;
 }

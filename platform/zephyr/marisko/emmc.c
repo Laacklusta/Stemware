@@ -316,17 +316,13 @@ static bool cmd13_send_status(uint32_t *status)
 	return true;
 }
 
-static bool cmd12_stop(void)
+static bool cmd12_stop(bool after_write)
 {
 	uint8_t resp[6];
-	return send_command(12, 0x00000000u, resp, 48, false);
-}
-
-/* CMD23: SET_BLOCK_COUNT — pre-declare write count before CMD25. */
-static bool cmd23_set_block_count(uint32_t count)
-{
-	uint8_t resp[6];
-	return send_command(23, count, resp, 48, false);
+	/* For R1b after a write, do not clock an extra idle tail after the
+	 * response: Wakes enters its DAT0 busy wait immediately. Those extra
+	 * clocks could consume an early busy interval before our poll begins. */
+	return send_command(12, 0x00000000u, resp, 48, after_write);
 }
 
 /* CMD6: SWITCH — modify one EXT_CSD byte. access: 1=set bits, 2=clear bits,
@@ -465,13 +461,14 @@ static bool read_block_single(uint32_t block_addr, uint8_t *buf)
 }
 
 /* ── SPIM3 16 MHz data burst ─────────────────────────────────────────────────
- * SPIM3 (0x4002F000) drives CLK+DAT0 via EasyDMA for the 515-byte data write
- * in CMD25 blocks.  All other phases (CMD, response, busy) stay GPIO bit-bang.
- * Buffer must be in RAM for EasyDMA — static .bss satisfies this.
+ * SPIM3 (0x4002F000) drives CLK+DAT0 via EasyDMA for the 516-byte data write
+ * in CMD25 blocks. The 0xFF byte supplies Nwr idle clocks before the 0xFE
+ * start token, matching the hardware-verified Wakes driver. All other phases
+ * (CMD, response, busy) stay GPIO bit-bang. Buffer is static RAM for EasyDMA.
  * Disconnect value 0xFFFFFFFF = CONNECT bit set (nRF52840 PSEL encoding).
  * ─────────────────────────────────────────────────────────────────────────── */
 
-static uint8_t s_spim_tx[515] __attribute__((aligned(4))); /* [0xFE][data 512][crc_hi][crc_lo] */
+static uint8_t s_spim_tx[516] __attribute__((aligned(4))); /* [0xFF][0xFE][data 512][crc_hi][crc_lo] */
 
 static void spim3_init(void)
 {
@@ -649,13 +646,13 @@ bool emmc_read_blocks(uint32_t block_addr, uint8_t *buf, uint32_t num_blocks)
 			if (got != crc16(blk, 512)) { crc_ok = false; s_crc_errors++; }
 		}
 		if (aborted) {
-			cmd12_stop();
+			cmd12_stop(false);
 			ret = false;
 			goto out;
 		}
 
 		for (int i = 0; i < 16; i++) clock_pulse();
-		cmd12_stop();
+		cmd12_stop(false);
 		if (crc_ok) goto out;   /* ret is already true */
 	}
 	/* exhausted retries; data is best-effort (ret stays true) */
@@ -760,15 +757,9 @@ bool emmc_write_multi_begin(uint32_t block_addr, uint32_t num_blocks)
 	 * check prevents concurrent CMD17 reads from the audio feed thread. */
 	g_multi_active = true;
 
-	/* CMD23 pre-declares the write count */
-	if (num_blocks > 0) {
-		if (!cmd23_set_block_count(num_blocks)) {
-			g_multi_active = false;
-			k_mutex_unlock(&s_bus_lock);
-			return false;
-		}
-	}
-
+	/* Keep CMD25 open-ended and terminate it with CMD12, matching Wakes'
+	 * hardware-verified write path. num_blocks is still checked above against
+	 * card capacity; the host-side upload state machine bounds the session. */
 	uint8_t resp[6];
 	if (!send_command(25, block_addr, resp, 48, false)) {
 		g_multi_active = false;
@@ -791,20 +782,22 @@ uint32_t emmc_busy_us(void)  { return g_busy_n ? (uint32_t)(g_busy_total / g_bus
 
 static bool write_multi_block_locked(const uint8_t *buf)
 {
-	/* Pack TX buffer: start token + data + CRC16.
-	 * Compute CRC first so it's ready before SPIM3 starts. */
+	/* Nwr idle byte, start token, payload and CRC16. Wakes' measured SP-1
+	 * sequence sends 0xFF before 0xFE; omitting Nwr can make the card interpret
+	 * the first start bit too early after CMD25 or a previous data-response. */
 	uint16_t crc = crc16(buf, 512);
-	s_spim_tx[0]   = 0xFEu;
-	memcpy(s_spim_tx + 1, buf, 512);
-	s_spim_tx[513] = (uint8_t)(crc >> 8);
-	s_spim_tx[514] = (uint8_t)(crc & 0xFFu);
+	s_spim_tx[0]   = 0xFFu;
+	s_spim_tx[1]   = 0xFEu;
+	memcpy(s_spim_tx + 2, buf, 512);
+	s_spim_tx[514] = (uint8_t)(crc >> 8);
+	s_spim_tx[515] = (uint8_t)(crc & 0xFFu);
 
-	/* Blast 515 bytes via SPIM3 at 16 MHz (~257 µs).
+	/* Blast 516 bytes via SPIM3 at 16 MHz (~258 µs).
 	 * CLK idles low (mode 0), MOSI drives DAT0 MSB-first — correct for native eMMC. */
 	NRF_SPIM3->PSEL.SCK   = PIN_CLK;   /* P0.06 = port 0, pin 6 */
 	NRF_SPIM3->PSEL.MOSI  = PIN_DAT0;  /* P0.07 = port 0, pin 7 */
 	NRF_SPIM3->TXD.PTR    = (uint32_t)s_spim_tx;
-	NRF_SPIM3->TXD.MAXCNT = 515u;
+	NRF_SPIM3->TXD.MAXCNT = 516u;
 	NRF_SPIM3->RXD.MAXCNT = 0u;
 	NRF_SPIM3->EVENTS_END  = 0u;
 	NRF_SPIM3->ENABLE      = 7u;
@@ -824,6 +817,13 @@ static bool write_multi_block_locked(const uint8_t *buf)
 	NRF_SPIM3->PSEL.SCK   = 0xFFFFFFFFu;
 	NRF_SPIM3->PSEL.MOSI  = 0xFFFFFFFFu;
 	if (!spim_done) return false;
+
+	/* The DMA ends on the final CRC bit. Native eMMC still needs the data
+	 * end bit clocked explicitly while the host drives DAT0 high. Wakes does
+	 * this by hand after its DMA burst; do not switch DAT0 to input first. */
+	NRF_P0->OUTSET = DAT0_MASK;
+	NRF_P0->PIN_CNF[PIN_DAT0] = CNF_OUTPUT_HD;
+	fast_clock_pulse();
 
 	/* Read data response token on DAT0.
 	 * Scan with slow clocks (pull-up settle + eMMC clock) reading on every edge.
@@ -894,11 +894,10 @@ static bool write_multi_block_locked(const uint8_t *buf)
 	g_busy_total += k_cyc_to_us_floor32(k_cycle_get_32() - bt0);
 	g_busy_n++;
 
-	/* DAT0 back to output + 2 Nwr idle clocks */
+	/* Return DAT0 high between blocks. The next SPIM transfer begins with
+	 * the full 0xFF Nwr preamble before its 0xFE start token. */
 	NRF_P0->OUTSET = DAT0_MASK;
 	NRF_P0->PIN_CNF[PIN_DAT0] = CNF_OUTPUT_HD;
-	NRF_P0->OUTSET = CLK_MASK; fast_clk_delay(); NRF_P0->OUTCLR = CLK_MASK; fast_clk_delay();
-	NRF_P0->OUTSET = CLK_MASK; fast_clk_delay(); NRF_P0->OUTCLR = CLK_MASK; fast_clk_delay();
 
 	if (!done) g_mb_fail = 2;   /* busy never cleared */
 	else       g_mb_count++;
@@ -922,21 +921,16 @@ bool emmc_write_multi_end(void)
 {
 	if (!g_multi_active) return false;
 
-	/* Ensure DAT0 is output (handles error-path where block left it as input) */
-	NRF_P0->OUTSET = DAT0_MASK;
-	NRF_P0->PIN_CNF[PIN_DAT0] = CNF_OUTPUT_HD;
-
-	/* Stop tran token (0xFD) — sent in place of the next 0xFC */
-	write_byte_dat0(0xFDu);
-
-	/* Switch to input; give card time to assert busy */
+	/* CMD25 is open-ended in the native eMMC path. Stop it with CMD12
+	 * (not the 0xFD stop token used by SPI-mode cards). Wakes uses CMD12
+	 * followed by the R1b busy wait; keep DAT0 released so the card can drive it. */
 	NRF_P0->PIN_CNF[PIN_DAT0] = CNF_INPUT_PULLUP;
-	for (int i = 0; i < 16; i++) fast_clock_pulse();
+	bool stopped = cmd12_stop(true);
 
-	/* Same ~5 s ceiling as the per-block wait above, and for the same reason:
-	 * the final block's NAND program can be the one that hits a GC pause. */
+	/* CMD12 returns R1b: wait for DAT0 to release after the card completes
+	 * the final programming operation. Bound the wait and service Guardian. */
 	bool done = false;
-	for (uint32_t t = 0; t < 20000000u; t++) {
+	for (uint32_t t = 0; stopped && t < 20000000u; t++) {
 		NRF_P0->OUTSET = CLK_MASK;
 		fast_clk_delay();
 		if ((NRF_P0->IN >> PIN_DAT0) & 1u) done = true;
@@ -947,13 +941,12 @@ bool emmc_write_multi_end(void)
 	}
 
 	for (int i = 0; i < 16; i++) fast_clock_pulse();
-	cmd12_stop();
 	g_multi_active = false;
 	/* Flush write cache to NAND so data survives a power cycle */
-	if (g_cache_enabled)
-		cmd6_switch(32, 1);
+	if (g_cache_enabled && done)
+		done = cmd6_switch(32, 1);
 	k_mutex_unlock(&s_bus_lock);   /* matches the lock taken in _begin() */
-	return done;
+	return stopped && done;
 }
 
 /* ── CMD24 single-block write ────────────────────────────────────────────────── */
