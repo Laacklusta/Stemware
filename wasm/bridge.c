@@ -133,6 +133,9 @@ int sw_web_te_encoder_test(void) {
  if(fixture.sectors_written!=1u || memcmp(fixture.sector,expected,sizeof(expected))!=0 ||
     fixture.sector[2040]!=1u || fixture.sector[2041]!=0u ||
     fixture.sector[2042]!=0xDCu || fixture.sector[2043]!=0x05u)return 0;
+ int32_t decoded[SW_TE_CHANNEL_COUNT]={0};
+ if(!sw_te_decode_sector_frame(fixture.sector,0u,decoded) ||
+    decoded[0]!=0x123456 || decoded[1]!=0x654321)return 0;
  sw_te_song_info_t song={.title="WASM",.artist="Stemware",.frame_count=1u,.bpm=80.0};
  uint8_t metadata[SW_TE_SECTOR_SIZE];
  sw_te_song_extent_t extent;
