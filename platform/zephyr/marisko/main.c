@@ -501,6 +501,9 @@ static void ui_main(void *a, void *b, void *c)
 	bool play_was_playing = false;
 	bool play_suppressed_until_release = false;
 	bool fn_prev = false;
+	bool fn_tap_candidate = false;
+	int64_t fn_press_ms = 0;
+	bool track_select = false;
 	bool mode_select = false;
 	bool mode_chord_candidate = false;
 	bool mode_chord_handled = false;
@@ -591,7 +594,12 @@ static void ui_main(void *a, void *b, void *c)
 		 * function or that stem's button is released. */
 		bool fn_held_now = !(NRF_P0->IN & (1u << 27));   /* active-low */
 		int64_t gesture_now_ms = k_uptime_get();
-		if (mode_chord_candidate || mode_select) {
+		if (mode_select && !fn_held_now && cur) {
+			for (uint8_t s = 0u; s < 4u; s++)
+				if (cur & (1u << s)) pending_mode = s;
+			trk_held = false;
+			s_solo_mask = 0;
+		} else if (mode_chord_candidate || mode_select) {
 			s_fn_hold_tainted = true;
 			s_gate_gesture = false;
 			audio_set_gate_mask(0);
@@ -632,8 +640,11 @@ static void ui_main(void *a, void *b, void *c)
 					if (!trk_soloed && gesture_now_ms - trk_press_ms > 250) trk_soloed = true;
 					if (trk_soloed) s_solo_mask = cur;
 				} else {
-					for (uint8_t s = 0u; s < 4u; s++)
-						if (cur & (1u << s)) selected_track = s;
+					if (track_select) {
+						for (uint8_t s = 0u; s < 4u; s++)
+							if (cur & (1u << s)) selected_track = s;
+						track_select = false;
+					}
 					trk_held = false;
 					s_solo_mask = 0;
 				}
@@ -644,7 +655,17 @@ static void ui_main(void *a, void *b, void *c)
 				trk_held = false;
 			}
 		}
-		if (fn_prev && !fn_held_now) s_fn_hold_tainted = false;
+		if (!fn_prev && fn_held_now) {
+			fn_press_ms = gesture_now_ms;
+			fn_tap_candidate = true;
+		}
+		if (fn_prev && !fn_held_now) {
+			if (!s_fn_hold_tainted && fn_tap_candidate &&
+			    gesture_now_ms - fn_press_ms < 600 && s_user_mode != 0u &&
+			    !cur && !play_now && !mode_select) track_select = true;
+			s_fn_hold_tainted = false;
+			fn_tap_candidate = false;
+		}
 		fn_prev = fn_held_now;
 
 		/* Play/pause button on the SAME AIN0 ladder as the track buttons above
@@ -659,12 +680,10 @@ static void ui_main(void *a, void *b, void *c)
 				mode_select = true;
 				mode_chord_handled = true;
 				pending_mode = s_user_mode;
+				s_fn_hold_tainted = true;
 			}
-		} else if (!fn_held_now && !play_now) {
-			if (mode_select) s_user_mode = pending_mode;
-			mode_select = false;
+		} else if (mode_chord_candidate && !fn_held_now && !play_now) {
 			mode_chord_candidate = false;
-			mode_chord_handled = false;
 		}
 		if (play_suppressed_until_release) {
 			/* A press begun during upload must not turn into a surprise Play
@@ -738,13 +757,22 @@ static void ui_main(void *a, void *b, void *c)
 			if (next_mode > 3) next_mode = 0;
 			pending_mode = (uint8_t)next_mode;
 			s_fn_hold_tainted = true;
-		} else if (fn_held_now && s_user_mode != 0u && vol_step != 0) {
+		} else if (fn_held_now && s_user_mode != 0u && vol_step != 0 && track_select) {
+			int next_track = (int)selected_track + vol_step;
+			if (next_track < 0) next_track = 0;
+			if (next_track > 3) next_track = 3;
+			selected_track = (uint8_t)next_track;
+			s_fn_hold_tainted = true;
+		} else if (fn_held_now && s_user_mode != 0u && vol_step != 0 && fx_gesture_active) {
 			int next_fx = (int)fx_variation[selected_track] + vol_step;
 			if (next_fx < 0) next_fx = 0;
 			if (next_fx > 3) next_fx = 3;
 			fx_variation[selected_track] = (uint8_t)next_fx;
 			audio_set_effect(selected_track, fx_type[selected_track],
 			                 fx_variation[selected_track], fx_enabled[selected_track]);
+			s_fn_hold_tainted = true;
+		} else if (fn_held_now && s_user_mode != 0u && vol_step != 0) {
+			audio_loop_change_divider(vol_step);
 			s_fn_hold_tainted = true;
 		} else if (looping_now) {
 			if (vol_step != 0) audio_loop_change_divider(vol_step);
@@ -844,6 +872,11 @@ static void ui_main(void *a, void *b, void *c)
 			if (mode_select) {
 				for (int s = 0; s < NUM_TRK_LEDS; s++)
 					pwm0_set_duty(s, s == pending_mode ? PWM_TOP : 0);
+			} else if (track_select) {
+				static uint8_t select_blink;
+				select_blink++;
+				for (int s = 0; s < NUM_TRK_LEDS; s++)
+					pwm0_set_duty(s, ((select_blink / 12u) & 1u) ? 0u : (s == selected_track ? PWM_TOP : 0u));
 			} else if (s_user_mode != 0u && !playing) {
 				for (int s = 0; s < NUM_TRK_LEDS; s++)
 					pwm0_set_duty(s, s == selected_track ? PWM_TOP : 0);
