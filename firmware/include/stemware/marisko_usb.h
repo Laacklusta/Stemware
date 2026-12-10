@@ -16,6 +16,9 @@ extern "C" {
 #define SW_MARISKO_USB_CMD_DISK_INFO  0x02u
 #define SW_MARISKO_USB_CMD_CATALOG_READ 0x08u
 #define SW_MARISKO_USB_CMD_READ_BLOCK 0x0Cu
+/* Private, read-only identity query; ignored by older ROMe clients. */
+#define SW_STEMWARE_USB_CMD_FIRMWARE_INFO 0xF0u
+#define SW_STEMWARE_FIRMWARE_INFO_SIZE 11u
 #define SW_MARISKO_USB_CATALOG_BYTES  (8u * SW_MARISKO_BLOCK_SIZE)
 #define SW_MARISKO_USB_HEADER_SIZE 5u
 
