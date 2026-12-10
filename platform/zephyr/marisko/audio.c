@@ -278,8 +278,8 @@ static void decode_block(const uint8_t *blk, int32_t *buf)
 			uint32_t or_ = (uint32_t)stem * 128u + 64u + i / 2u;
 			uint8_t bl  = blk[ol];
 			uint8_t br  = blk[or_];
-			uint8_t nl  = (i & 1u) ? (bl >> 4) : (bl & 0xFu);
-			uint8_t nr  = (i & 1u) ? (br >> 4) : (br & 0xFu);
+			uint8_t nl  = sw_ima_adpcm_unpack_nibble(bl, (uint8_t)(i & 1u));
+			uint8_t nr  = sw_ima_adpcm_unpack_nibble(br, (uint8_t)(i & 1u));
 			/* Decode every stem (advances its ADPCM predictor even when
 			 * silenced, so a muted fader never desyncs the decoder), then
 			 * scale by the live fader gain (0..256, 256 = unity). */
