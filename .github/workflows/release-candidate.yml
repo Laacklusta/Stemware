@@ -67,9 +67,9 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          west build -p always -b stem_player -d build-release stemware/platform/zephyr -- \\
-            "-DBOARD_ROOT=$GITHUB_WORKSPACE/wakes-sp1" \\
-            "-DOVERLAY_CONFIG=$GITHUB_WORKSPACE/stemware/platform/zephyr/prj_hardware_release.conf" \\
+          west build -p always -b stem_player -d build-release stemware/platform/zephyr -- \
+            "-DBOARD_ROOT=$GITHUB_WORKSPACE/wakes-sp1" \
+            "-DOVERLAY_CONFIG=$GITHUB_WORKSPACE/stemware/platform/zephyr/prj_hardware_release.conf" \
             "-DDTC_OVERLAY_FILE=$GITHUB_WORKSPACE/stemware/platform/zephyr/sp1-marisko-safe-partition.overlay"
 
       - name: Verify application slot, formatter absence and BIN size
