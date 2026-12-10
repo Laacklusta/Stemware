@@ -224,6 +224,37 @@ int main(void)
     assert(failed_commit.finish_calls==1u&&failed_commit.finish_committed==0u);
     assert(sw_marisko_upload_state(&server.upload) != SW_MARISKO_UPLOAD_ACTIVE);
 
+    /* Safe mode preserves diagnostic reads while rejecting every song-write phase. */
+    fixture_t readonly={.next_block=9u,.expected_audio=2u};
+    storage.context=&readonly;io.context=&readonly;
+    assert(sw_marisko_usb_server_init(&server,&io,&storage));
+    sw_marisko_usb_server_set_read_only(&server,true);
+    memset(readonly.disk[0],0xA5,512u);
+    memset(readonly.disk[1],0x44,512u);
+    uint8_t ro_address[4]={1u,0u,0u,0u};
+    command(&readonly,SW_MARISKO_USB_CMD_DISK_INFO,NULL,0u);
+    command(&readonly,SW_MARISKO_USB_CMD_CATALOG_READ,NULL,0u);
+    command(&readonly,SW_MARISKO_USB_CMD_READ_BLOCK,ro_address,sizeof(ro_address));
+    command(&readonly,SW_MARISKO_CMD_SONG_BEGIN,begin,sizeof(begin));
+    uint8_t ro_block[512]={0x77};
+    command(&readonly,SW_MARISKO_CMD_SONG_BLOCK,ro_block,sizeof(ro_block));
+    command(&readonly,SW_MARISKO_CMD_SONG_COMMIT,NULL,0u);
+    multi_header[0]=2u; multi_header[1]=0u;
+    command(&readonly,SW_MARISKO_CMD_SONG_MULTIBLOCK,multi_header,2u);
+    assert(sw_marisko_usb_handle_one(&server)); /* disk info */
+    assert(sw_marisko_usb_handle_one(&server)); /* catalog */
+    assert(sw_marisko_usb_handle_one(&server)); /* read block */
+    assert(sw_marisko_usb_handle_one(&server)); /* begin rejected */
+    assert(sw_marisko_usb_handle_one(&server)); /* block rejected */
+    assert(sw_marisko_usb_handle_one(&server)); /* commit rejected */
+    assert(!sw_marisko_usb_handle_one(&server)); /* multiblock rejected + disconnect */
+    assert(readonly.output[0]==SW_MARISKO_USB_STATUS_OK);
+    assert(readonly.output[517]==SW_MARISKO_USB_STATUS_OK);
+    assert(readonly.output[4623]==SW_MARISKO_USB_STATUS_ERR);
+    assert(readonly.pause_calls==0u && readonly.written==0u &&
+           readonly.committed==0u && readonly.aborts==0u);
+    assert(readonly.output_length==5u+512u+5u+4096u+5u+512u+5u+5u+5u+5u+5u);
+
     /* Rome's read-only inspection commands return the raw 512-byte header and
      * all eight catalog blocks (4096 bytes) without touching storage. */
     fixture_t inspect={0};
