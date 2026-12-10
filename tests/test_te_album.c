@@ -107,7 +107,7 @@ int main(void)
     assert(get_u32_le(&metadata[86]) == 2u);
     assert(strcmp((const char *)&metadata[90], "Artist") == 0);
     assert(strcmp((const char *)&metadata[154], "First") == 0);
-    assert(strcmp((const char *)&metadata[82 + 136 + 71], "Second") == 0);
+    assert(strcmp((const char *)&metadata[82 + 136 + 72], "Second") == 0);
     assert(album_sectors == 5u);
 
     uint8_t end_sector[SW_TE_SECTOR_SIZE];
