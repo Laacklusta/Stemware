@@ -758,9 +758,9 @@ bool emmc_write_multi_begin(uint32_t block_addr, uint32_t num_blocks)
 	 * check prevents concurrent CMD17 reads from the audio feed thread. */
 	g_multi_active = true;
 
-	/* Keep CMD25 open-ended and terminate it with CMD12, matching Wakes'
-	 * hardware-verified write path. num_blocks is still checked above against
-	 * card capacity; the host-side upload state machine bounds the session. */
+	/* Keep CMD25 open-ended on the wire and terminate it with CMD12, matching
+	 * Wakes' hardware-verified write path. The driver independently enforces
+	 * num_blocks as a hard software limit for this session. */
 	uint8_t resp[6];
 	if (!send_command(25, block_addr, resp, 48, false)) {
 		g_multi_active = false;
