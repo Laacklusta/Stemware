@@ -16,6 +16,7 @@ _Static_assert(sizeof(disk_header_t) == 512, "disk_header_t must be 512 bytes");
  * emmc_bus_lock). It is recursive, so the emmc_* calls below nest for free. */
 
 static uint8_t s_cat_buf[512];
+static disk_header_t s_read_hdr_buf; /* protected by the eMMC bus lock */
 
 bool disk_read_header(disk_header_t *hdr)
 {
@@ -54,8 +55,10 @@ bool disk_read_song(uint16_t idx, disk_song_entry_t *entry)
     if (!entry || idx >= DISK_MAX_SONGS) return false;
 
     emmc_bus_lock();
-    disk_header_t hdr;
-    bool ok = disk_read_header(&hdr) && idx < hdr.song_count;
+    /* Header scratch is static because this path runs on the 4 KiB main
+     * stack and the catalog read itself is serialized by the same bus lock. */
+    bool ok = disk_read_header(&s_read_hdr_buf) &&
+              idx < s_read_hdr_buf.song_count;
     if (ok) ok = emmc_read_block(cat_block(idx), s_cat_buf);
     if (ok) {
         memcpy(entry, s_cat_buf + cat_offset(idx), sizeof(disk_song_entry_t));
