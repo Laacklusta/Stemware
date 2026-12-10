@@ -82,11 +82,9 @@ jobs:
           cd build-release/zephyr
           sha256sum stemware.bin > stemware.bin.sha256
           cat > FLASH-OFFSET.txt <<'EOF'
-          Application image start: 0x00020000
-          Application slot end (exclusive): 0x000DF000
           EXPERIMENTAL ONLY — NOT APPROVED FOR FLASHING.
           Application image start: 0x00020000
-          Application slot end (exclusive): 0x000DF000
+          Stemware conservative application slot end (exclusive): 0x000DF000
           Factory Solderless host utility documents app slot end 0x000FF000.
           The installed bootloader erase scope and image acceptance are unverified.
           Do not flash until a separate hardware recovery plan and explicit approval.
