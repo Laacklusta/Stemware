@@ -123,9 +123,12 @@ The driver has two Stemware safety changes:
   CONTROLS must report progress before the bootloader watchdog is fed. Startup
   feeding is capped at 12 seconds and the runtime service deadline is 2 seconds.
 - The upload adapter reports each successfully written block to Guardian and
-  publishes atomic progress to the Marisko UI. Audio playback/loop controls are
-  interlocked during uploads, and the I²S feed thread must stop before the
-  codec/eMMC rails are powered down.
+  publishes atomic progress to the Marisko UI. The eMMC driver separately
+  reports progress from its bounded busy/ready polling loops, allowing normal
+  NAND garbage-collection delays without treating a live storage operation as
+  a hung application. Audio playback/loop controls are interlocked during
+  uploads, and the I²S feed thread must stop before the codec/eMMC rails are
+  powered down.
 
 The default Zephyr build keeps the hardware option disabled. The opt-in
 runtime is compile-tested separately and now binds Marisko's driver feed hook
