@@ -46,6 +46,7 @@ static uint32_t g_mb_count;   /* blocks written in current CMD25 session */
 static uint8_t  g_mb_fail;    /* 0=none 1=resp-reject 2=busy-timeout */
 static uint64_t g_busy_total; /* accumulated busy-wait µs over the session */
 static uint32_t g_busy_n;     /* blocks counted for the busy average */
+#define EMMC_WRITE_BUSY_TIMEOUT_US 5000000u /* bound NAND GC/program stalls by elapsed time */
 static volatile uint32_t s_crc_errors;   /* read-CRC16 mismatches */
 
 /* One bit-banged bus, two callers: the audio feed thread (prefetch reads, and
@@ -886,7 +887,10 @@ static bool write_multi_block_locked(const uint8_t *buf)
 		if (low) break;   /* busy asserted */
 	}
 	bool done = false;
-	for (uint32_t t = 0; t < 20000000u; t++) {
+	const uint32_t busy_start = k_cycle_get_32();
+	for (uint32_t t = 0;
+	     k_cyc_to_us_floor32(k_cycle_get_32() - busy_start) < EMMC_WRITE_BUSY_TIMEOUT_US;
+	     ++t) {
 		NRF_P0->OUTSET = CLK_MASK;
 		fast_clk_delay();
 		NRF_P0->OUTCLR = CLK_MASK;
@@ -934,7 +938,11 @@ bool emmc_write_multi_end(void)
 	/* CMD12 returns R1b: wait for DAT0 to release after the card completes
 	 * the final programming operation. Bound the wait and service Guardian. */
 	bool done = false;
-	for (uint32_t t = 0; stopped && t < 20000000u; t++) {
+	const uint32_t stop_busy_start = k_cycle_get_32();
+	for (uint32_t t = 0;
+	     stopped &&
+	     k_cyc_to_us_floor32(k_cycle_get_32() - stop_busy_start) < EMMC_WRITE_BUSY_TIMEOUT_US;
+	     ++t) {
 		NRF_P0->OUTSET = CLK_MASK;
 		fast_clk_delay();
 		NRF_P0->OUTCLR = CLK_MASK;
