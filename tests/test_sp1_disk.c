@@ -98,6 +98,8 @@ int main(void)
     sw_marisko_upload_ops_t ops=sw_sp1_disk_upload_ops(&d);
     sw_marisko_upload_t up;uint8_t name[24]="disk song";
     uint8_t block[512];memset(block,0x5A,sizeof(block));
+    assert(!sw_marisko_upload_begin(&up,&ops,name,2u,0u));
+    assert(!sw_marisko_upload_begin(&up,&ops,name,2u,2u));
     assert(sw_marisko_upload_begin(&up,&ops,name,2u,1u));
     assert(up.song_index==0u&&up.start_block==9u&&up.total_blocks==3u);
 
