@@ -43,6 +43,7 @@ static bool     g_rel_write_off;
 static uint8_t  g_fail_step;
 static bool     g_multi_active;
 static uint32_t g_mb_count;   /* blocks written in current CMD25 session */
+static uint32_t g_mb_expected; /* hard upper bound supplied to CMD25 begin */
 static uint8_t  g_mb_fail;    /* 0=none 1=resp-reject 2=busy-timeout */
 static uint64_t g_busy_total; /* accumulated busy-wait µs over the session */
 static uint32_t g_busy_n;     /* blocks counted for the busy average */
@@ -742,10 +743,9 @@ void emmc_power_down(void)
 
 bool emmc_write_multi_begin(uint32_t block_addr, uint32_t num_blocks)
 {
-	if (!g_initialized || g_multi_active) return false;
-	if (block_addr >= g_capacity_blocks) return false;
-	if (num_blocks > 0 &&
-	    (uint64_t)block_addr + num_blocks > (uint64_t)g_capacity_blocks)
+\tif (!g_initialized || g_multi_active || num_blocks == 0u) return false;
+\tif (block_addr >= g_capacity_blocks) return false;
+\tif ((uint64_t)block_addr + num_blocks > (uint64_t)g_capacity_blocks)
 		return false;
 
 	/* Hold the bus for the WHOLE CMD25 session — released in
@@ -771,6 +771,7 @@ bool emmc_write_multi_begin(uint32_t block_addr, uint32_t num_blocks)
 	NRF_P0->OUTSET = DAT0_MASK;
 	NRF_P0->PIN_CNF[PIN_DAT0] = CNF_OUTPUT_HD;
 	g_mb_count = 0;
+	g_mb_expected = num_blocks;
 	g_mb_fail  = 0;
 	g_busy_total = 0;
 	g_busy_n = 0;
@@ -783,6 +784,13 @@ uint32_t emmc_busy_us(void)  { return g_busy_n ? (uint32_t)(g_busy_total / g_bus
 
 static bool write_multi_block_locked(const uint8_t *buf)
 {
+	/* Never let a caller overrun the block range reserved by begin(). This is
+	 * a driver-level boundary, independent of the upload state machine. */
+	if (g_mb_count >= g_mb_expected) {
+		g_mb_fail = 4u; /* session block limit exceeded */
+		return false;
+	}
+
 	/* Nwr idle byte, start token, payload and CRC16. Wakes' measured SP-1
 	 * sequence sends 0xFF before 0xFE; omitting Nwr can make the card interpret
 	 * the first start bit too early after CMD25 or a previous data-response. */
@@ -955,6 +963,7 @@ bool emmc_write_multi_end(void)
 
 	for (int i = 0; i < 16; i++) fast_clock_pulse();
 	g_multi_active = false;
+	g_mb_expected = 0u;
 	/* Flush write cache to NAND so data survives a power cycle */
 	if (g_cache_enabled && done)
 		done = cmd6_switch(32, 1);
