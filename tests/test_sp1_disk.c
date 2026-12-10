@@ -96,6 +96,16 @@ int main(void)
     assert(sw_marisko_upload_multiblock(&up,block,2u));
     assert(sw_sp1_disk_read_song(&d,0u,&hidden));
     assert(hidden.name[0]==0); /* still hidden until commit */
+
+    /* Simulate a reset after the data blocks were accepted but before commit.
+     * Reopening the same media must still show the old header and no song. */
+    sw_sp1_disk_t after_data_reset;
+    assert(sw_sp1_disk_init(&after_data_reset,&d.io));
+    assert(sw_sp1_disk_read_header(&after_data_reset,&h));
+    assert(h.song_count==0u&&h.next_free_block==9u);
+    assert(sw_sp1_disk_read_song(&after_data_reset,0u,&hidden));
+    assert(hidden.name[0]==0);
+
     assert(sw_marisko_upload_commit(&up));
     assert(f.flushes==3u&&f.lock_depth==0u);
     assert(sw_sp1_disk_read_header(&d,&h));
