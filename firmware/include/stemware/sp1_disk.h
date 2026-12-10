@@ -21,7 +21,6 @@ extern "C" {
 #define SW_SP1_DISK_SETTINGS_MAGIC 0xA5u
 #define SW_SP1_DISK_LEVEL_DECIM    16u
 #define SW_SP1_DISK_LEVEL_STEMS    4u
-#define SW_SP1_DISK_LEVEL_MAX_BYTES 24576u
 
 
 typedef struct {
