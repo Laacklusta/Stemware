@@ -12,7 +12,7 @@ Independent SP-01 firmware project combining the Marisko-proven device runtime a
 - Rome-compatible CDC protocol: PING, DISK_INFO, CATALOG_READ, read-only READ_BLOCK, SONG_BEGIN, SONG_BLOCK, SONG_MULTIBLOCK and SONG_COMMIT.
 - CMD25 multi-block upload with Marisko's recovery strategy: close the failed session, read back the rejected block, and retry at the exact address only when the data did not persist.
 - RAM-only upload reservations; catalog entries are published only after audio data and allocator metadata are flushed. Power-loss and catalog-conflict cases have fake-eMMC regression tests. Separately, the portable transfer-staging module provides per-chunk and whole-payload CRC-32; it is not part of the legacy Rome wire format.
-- Guardian integration in the opt-in runtime: AUDIO, STORAGE, APP and CONTROLS heartbeats authorize watchdog reloads. Upload blocks report progress; stalled services stop watchdog feeding.
+- Guardian integration in the opt-in runtime: AUDIO, STORAGE, APP and CONTROLS heartbeats authorize watchdog reloads. Upload blocks and bounded eMMC busy-poll loops report progress; stalled services stop watchdog feeding.
 - Bounded I²S shutdown before codec/eMMC power-down.
 - Atomic upload status and playback interlocks prevent UI controls from restarting audio during eMMC transfers.
 - Host-portable four-stem mixer, player policy, Bluetooth output policy and checksummed transfer staging remain separately tested components.
