@@ -233,9 +233,9 @@ static sw_web_te_fake_emmc_t sw_web_te_fake;
 static uint8_t sw_web_te_metadata[SW_TE_SECTOR_SIZE];
 static uint8_t sw_web_te_end_sector[SW_TE_SECTOR_SIZE];
 
-static bool sw_web_te_validate_target(void *ctx,uint32_t sectors) {
+static bool sw_web_te_validate_target(void *ctx,uint32_t sectors,sw_te_upload_target_mode_t mode) {
  sw_web_te_fake_emmc_t *f=(sw_web_te_fake_emmc_t *)ctx;
- return f!=NULL && sectors==3u && ((sectors-1u)*SW_TE_UPLOAD_BLOCKS_PER_SECTOR)<=48u;
+ return f!=NULL && mode==SW_TE_UPLOAD_TARGET_STOCK_TE && sectors==3u && ((sectors-1u)*SW_TE_UPLOAD_BLOCKS_PER_SECTOR)<=48u;
 }
 static bool sw_web_te_multi_begin(void *ctx,uint32_t first,uint32_t count) {
  sw_web_te_fake_emmc_t *f=(sw_web_te_fake_emmc_t *)ctx;
