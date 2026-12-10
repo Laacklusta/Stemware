@@ -6,6 +6,7 @@
 #include "stemware/te_wav.h"
 #include "stemware/te_player.h"
 #include "stemware/te_render.h"
+#include "stemware/te_library.h"
 #include "stemware/te_upload.h"
 #include "stemware/transfer.h"
 #include <stdint.h>
@@ -329,4 +330,23 @@ int sw_web_te_render_test(void){
  if(!sw_te_player_init(&te,NULL,sw_web_te_render_read,&song,1u))return 0;
  uint16_t gains[4]={32767u,0u,32767u,0u};int16_t out[2]={0};
  return sw_te_render_frames(&te,gains,out,1u)==1u&&out[0]==-15625&&out[1]==-15625?1:0;
+}
+
+static uint8_t sw_web_te_library_media[3][SW_TE_SECTOR_SIZE];
+static bool sw_web_te_library_read(void*ctx,uint32_t sector,uint8_t out[SW_TE_SECTOR_SIZE]){
+ (void)ctx;if(sector>=3u)return false;memcpy(out,sw_web_te_library_media[sector],SW_TE_SECTOR_SIZE);return true;
+}
+int sw_web_te_library_test(void){
+ memset(sw_web_te_library_media,0,sizeof(sw_web_te_library_media));
+ sw_te_song_info_t info={.title="Test",.artist="Stemware",.frame_count=1u,.bpm=80.0};
+ sw_te_song_extent_t extent;uint32_t total;
+ if(!sw_te_build_metadata("Bench",&info,1u,sw_web_te_library_media[0],&extent,&total)||total!=3u)return 0;
+ sw_te_build_end_sector(sw_web_te_library_media[2]);
+ uint8_t*p=sw_web_te_library_media[1];const int32_t l=1000000,r=-2000000;
+ p[0]=(uint8_t)((uint32_t)l>>8);p[1]=(uint8_t)((uint32_t)l>>16);p[3]=(uint8_t)l;
+ p[2]=(uint8_t)((uint32_t)r>>16);p[5]=(uint8_t)((uint32_t)r>>8);p[4]=(uint8_t)r;
+ sw_te_library_t lib;if(!sw_te_library_mount(&lib,NULL,sw_web_te_library_read,3u))return 0;
+ sw_te_player_t player;if(!sw_te_library_song_player(&lib,0u,&player))return 0;
+ uint16_t gains[4]={32767u,0u,0u,0u};int16_t out[2]={0};
+ return sw_te_render_frames(&player,gains,out,1u)==1u&&out[0]==3906&&out[1]==-7812?1:0;
 }
