@@ -448,6 +448,12 @@ static volatile bool s_fn_hold_tainted;
  * rendering doesn't fight it for the same PWM channels every 8 ms tick. */
 static volatile bool s_gesture_active;
 
+/* Stemware's physical UI modes and active advanced stem. The default remains
+ * Basic so an existing Marisko-compatible control flow is preserved on first
+ * boot; mode selection is volatile until a settings format is agreed. */
+static volatile uint8_t s_user_mode = 0u; /* 0 Basic, 1 Advanced, 2 PO, 3 MIDI */
+
+
 K_THREAD_STACK_DEFINE(s_ui_stack, 1024);
 static struct k_thread s_ui_thread;
 
@@ -494,6 +500,18 @@ static void ui_main(void *a, void *b, void *c)
 	bool loop_hold_fired = false;
 	bool play_was_playing = false;
 	bool play_suppressed_until_release = false;
+	bool fn_prev = false;
+	bool mode_select = false;
+	bool mode_chord_candidate = false;
+	bool mode_chord_handled = false;
+	int64_t mode_chord_started_ms = 0;
+	uint8_t pending_mode = 0;
+	uint8_t selected_track = 0;
+	bool fx_gesture_active = false;
+	uint8_t fx_gesture_mask = 0;
+	uint8_t fx_type[4] = {0, 0, 0, 0};
+	uint8_t fx_variation[4] = {0, 0, 0, 0};
+	bool fx_enabled[4] = {false, false, false, false};
 	int vu_disp = 0;
 	int trk_disp[4] = {0, 0, 0, 0};
 	/* Smooth real-time playback position for the meters. The feed thread's
@@ -572,29 +590,77 @@ static void ui_main(void *a, void *b, void *c)
 		 * toggle for this gesture -- and each gate stops the instant either
 		 * function or that stem's button is released. */
 		bool fn_held_now = !(NRF_P0->IN & (1u << 27));   /* active-low */
-		if (fn_held_now && cur) {
-			audio_set_gate_mask(cur);
-			s_gate_gesture = true;   /* tell main()'s power-off hold to sit this one out */
-			s_fn_hold_tainted = true;   /* ...and keep sitting out until fn fully releases */
-			trk_held = false;   /* don't let this also register as a solo/mute hold */
+		int64_t gesture_now_ms = k_uptime_get();
+		bool mode_chord_now = fn_held_now && play_now && !audio_is_playing() && !uploading_now;
+		if (mode_chord_now) {
+			if (!mode_chord_candidate) mode_chord_started_ms = gesture_now_ms;
+			mode_chord_candidate = true;
+			if (gesture_now_ms - mode_chord_started_ms >= 1800) {
+				mode_select = true;
+				mode_chord_handled = true;
+				pending_mode = s_user_mode;
+			}
+		} else if (!fn_held_now && !play_now) {
+			if (mode_select) s_user_mode = pending_mode;
+			mode_select = false;
+			mode_chord_candidate = false;
+			mode_chord_handled = false;
+		}
+		if (mode_chord_candidate || mode_select) {
+			s_fn_hold_tainted = true;
+			s_gate_gesture = false;
+			audio_set_gate_mask(0);
+			trk_held = false;
+			s_solo_mask = 0;
+		} else if (fn_held_now && cur) {
+			s_fn_hold_tainted = true;
+			s_gate_gesture = true;
+			trk_held = false;
+			if (s_user_mode == 0u) {
+				audio_set_gate_mask(cur);
+			} else {
+				audio_set_gate_mask(0);
+				uint8_t fx_key = 0u;
+				while (fx_key < 4u && (cur & (1u << fx_key)) == 0u) fx_key++;
+				if (fx_key < 4u && !fx_gesture_active) {
+					uint8_t type = (uint8_t)(fx_key + 1u);
+					if (fx_enabled[selected_track] && fx_type[selected_track] == type)
+						fx_enabled[selected_track] = false;
+					else {
+						fx_type[selected_track] = type;
+						fx_enabled[selected_track] = true;
+					}
+					audio_set_effect(selected_track, fx_type[selected_track],
+					                 fx_variation[selected_track], fx_enabled[selected_track]);
+					fx_gesture_active = true;
+					fx_gesture_mask = cur;
+				}
+			}
 		} else {
 			audio_set_gate_mask(0);
 			s_gate_gesture = false;
+			fx_gesture_active = false;
 			if (cur) {
-				if (!trk_held) { trk_press_ms = k_uptime_get(); trk_soloed = false; trk_held = true; }
-				trk_last = cur;
-				if (!trk_soloed && k_uptime_get() - trk_press_ms > 250) trk_soloed = true;
-				if (trk_soloed) s_solo_mask = cur;          /* live solo of the held set */
-			} else if (trk_held) {                              /* all released */
-				if (trk_soloed) {
-					s_solo_mask = 0;
+				if (s_user_mode == 0u) {
+					if (!trk_held) { trk_press_ms = gesture_now_ms; trk_soloed = false; trk_held = true; }
+					trk_last = cur;
+					if (!trk_soloed && gesture_now_ms - trk_press_ms > 250) trk_soloed = true;
+					if (trk_soloed) s_solo_mask = cur;
 				} else {
-					for (int s = 0; s < 4; s++)
-						if (trk_last & (1u << s)) s_stem_muted[s] ^= 1u;
+					for (uint8_t s = 0u; s < 4u; s++)
+						if (cur & (1u << s)) selected_track = s;
+					trk_held = false;
+					s_solo_mask = 0;
 				}
+			} else if (trk_held) {
+				if (trk_soloed) s_solo_mask = 0;
+				else for (int s = 0; s < 4; s++)
+					if (trk_last & (1u << s)) s_stem_muted[s] ^= 1u;
 				trk_held = false;
 			}
 		}
+		if (fn_prev && !fn_held_now) s_fn_hold_tainted = false;
+		fn_prev = fn_held_now;
 
 		/* Play/pause button on the SAME AIN0 ladder as the track buttons above
 		 * -- reuse that read rather than sampling AIN0 twice. Window per the
@@ -610,22 +676,25 @@ static void ui_main(void *a, void *b, void *c)
 				play_prev = true;
 			}
 		} else if (!uploading_now) {
-			if (play_now && !play_prev) {
-				play_press_ms = k_uptime_get();
-				play_was_playing = audio_is_playing();
-				/* Arm the momentary loop at the press boundary. */
-				audio_play();
-				audio_loop_start();
-				loop_hold_fired = true;
-			}
-			if (!play_now && play_prev) {
-				audio_loop_stop();
-				if (k_uptime_get() - play_press_ms < LOOP_HOLD_MS) {
-					if (play_was_playing) audio_pause();
-					else                 audio_play();
+			if (mode_chord_candidate || mode_select || mode_chord_handled) {
+				if (!play_now) play_prev = false;
+			} else {
+				if (play_now && !play_prev) {
+					play_press_ms = k_uptime_get();
+					play_was_playing = audio_is_playing();
+					audio_play();
+					audio_loop_start();
+					loop_hold_fired = true;
 				}
+				if (!play_now && play_prev) {
+					audio_loop_stop();
+					if (k_uptime_get() - play_press_ms < LOOP_HOLD_MS) {
+						if (play_was_playing) audio_pause();
+						else                 audio_play();
+					}
+				}
+				play_prev = play_now;
 			}
-			play_prev = play_now;
 		}
 		bool looping_now = !uploading_now && !play_suppressed_until_release &&
 		                   play_now && loop_hold_fired;
