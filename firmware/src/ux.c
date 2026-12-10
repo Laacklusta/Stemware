@@ -51,6 +51,7 @@ void sw_ux_tick(sw_ux_t *u, uint32_t now) {
        (uint32_t)(now-u->pressed_at[SW_UX_BTN_FUNCTION])>=SW_UX_MODE_HOLD_MS &&
        (uint32_t)(now-u->pressed_at[SW_UX_BTN_PLAY])>=SW_UX_MODE_HOLD_MS) {
         u->mode_select=true; u->mode_select_confirm_armed=false;
+        u->basic_slow_chord=false;
         u->pending_mode=u->mode; stop_momentary(u);
     }
 }
