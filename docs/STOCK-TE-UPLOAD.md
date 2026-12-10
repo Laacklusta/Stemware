@@ -40,6 +40,16 @@ The native host test covers signed sample packing, all four physical block posit
 
 This is a portable reader primitive, not yet the live audio task. `firmware/src/te_mix.c` now supplies the next layer: a Q15 four-stem stereo mixer for TE channel order (drums, bass, vocals, other), applying each stem's gain and saturating to PCM16. Native tests cover stem isolation, full-scale mixing and clipping. The opt-in Zephyr runtime still starts Marisko's SP1F v3 IMA-ADPCM player and its disk validator; a full stock-TE runtime must select a verified stock media mode, feed this reader+mixer into the I2S path, and not invoke the Marisko catalog path on stock media.
 
+## Read-only library mount and Zephyr USB/eMMC adapters
+
+`firmware/src/te_library.c` now mounts a stock TE album by reading metadata sector 0 and the terminal marker sector, then validates the complete album extents and exposes the parsed song list. It never formats or repairs media. Song selection initializes the streaming player; exact frame count is not stored in the metadata layout currently parsed, so the primitive uses the full sector extent (340 frames per sector) rather than guessing a final partial sector. The final-sector padding behavior still needs confirmation against factory playback.
+
+`platform/zephyr/src/te_emmc_zephyr.c` maps stock TE 8192-byte sectors to 16 native eMMC 512-byte blocks and exposes transactional upload callbacks. The target validation callback performs a read-only storage classification and accepts only a valid stock TE library; it rejects SP1F v3, blank, unknown, and corrupt media.
+
+`platform/zephyr/src/te_usb_zephyr.c` adds a separate CDC ACM ring-buffer protocol adapter for the portable stock TE USB server. Startup validates a stock TE album read-only before it enables the protocol. Its 10-second exact-read timeout and RX-overflow handling abort incomplete transactions safely. This adapter must not run concurrently with the Marisko/Rome USB server on the same CDC endpoint.
+
+These are hardware-facing compile/preflight components only: no stock TE mode is selected in the current opt-in runtime, and no device upload or flash has been performed. They still need a mode-selection path, Guardian progress reporting and bench validation.
+
 ## Transactional fast-upload core
 
 Stemware now has a portable raw-eMMC transaction core in `firmware/src/te_upload.c`. It is intentionally not connected to USB or the Zephyr hardware runtime yet.
