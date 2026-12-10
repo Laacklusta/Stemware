@@ -92,7 +92,6 @@ assert "__noinit volatile sw_crash_journal_retained_t" in MARISKO_MAIN
 assert "SW_CRASH_RETAINED_MAGIC" in MARISKO_MAIN
 assert "NRF_POWER->GPREGRET" not in MARISKO_MAIN
 assert "NRF_POWER->GPREGRET2" not in MARISKO_MAIN
-assert "NRF_POWER->GPREGRET2" in MARISKO_MAIN
 assert "audio_set_safe_mode(s_safe_mode)" in MARISKO_MAIN
 assert "audio_set_safe_mode" in AUDIO
 assert "s_safe_mode" in AUDIO
