@@ -78,7 +78,7 @@ te_album_pack_stems --stems <output.tealbum> <album-title> <track-title> <artist
 
 Combined-WAV mode requires classic integer PCM, signed 24-bit, 48 kHz, with 1–8 interleaved channels; missing channels are silent. Four-stem mode requires each input to be classic PCM 16-bit stereo at 48 kHz, pads shorter stems with silence, and converts samples to signed 24-bit. Neither mode resamples or accepts compressed/non-PCM sources; convert them first when they don't meet these strict formats.
 
-For folder-oriented use, `tools/te_album_pack_folder.py` discovers track subfolders in case-insensitive alphabetical order and invokes the file-backed stems packer. Each track subfolder must contain `drums.wav`, `bass.wav`, `vocals.wav`, and `other.wav`. The album title defaults to the folder name; `--artist` and `--bpm` supply defaults, while optional `artist.txt` and `bpm.txt` inside a track folder override them. Example:
+For folder-oriented use, `tools/te_album_pack_folder.py` discovers track subfolders in case-insensitive alphabetical order and invokes the file-backed stems packer. Each track subfolder must contain `drums.wav`, `bass.wav`, `vocals.wav`, and `other.wav`. The album title defaults to the folder name; `--artist` and `--bpm` supply defaults, while optional `artist.txt` and `bpm.txt` inside a track folder override them. This standalone Python wrapper requires strict PCM16 stereo 48 kHz sources. ROMe's one-step folder command instead runs its existing audio decoder/resampler first, so it accepts source formats supported by ROMe and normalizes them to 48 kHz PCM16. Example:
 
 ```powershell
 python tools/te_album_pack_folder.py build/te_album_pack_stems "Album Folder" album.tealbum --artist "Artist Name" --bpm 80
