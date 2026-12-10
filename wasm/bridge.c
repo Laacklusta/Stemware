@@ -5,6 +5,7 @@
 #include "stemware/te_album.h"
 #include "stemware/te_wav.h"
 #include "stemware/te_player.h"
+#include "stemware/te_render.h"
 #include "stemware/te_upload.h"
 #include "stemware/transfer.h"
 #include <stdint.h>
@@ -310,4 +311,22 @@ int sw_web_te_upload_test(void) {
         memcmp(sw_web_te_fake.blocks[0],sw_web_te_metadata,SW_TE_UPLOAD_BLOCK_SIZE)==0 &&
         memcmp(sw_web_te_fake.blocks[15],sw_web_te_metadata+15u*SW_TE_UPLOAD_BLOCK_SIZE,
                SW_TE_UPLOAD_BLOCK_SIZE)==0 ? 1 : 0;
+}
+
+static uint8_t sw_web_te_render_sector[SW_TE_SECTOR_SIZE];
+static bool sw_web_te_render_read(void *ctx,uint32_t sector,uint8_t out[SW_TE_SECTOR_SIZE]){
+ (void)ctx;(void)sector;memcpy(out,sw_web_te_render_sector,SW_TE_SECTOR_SIZE);return true;
+}
+int sw_web_te_render_test(void){
+ memset(sw_web_te_render_sector,0,sizeof(sw_web_te_render_sector));
+ const int32_t l0=1000000,r0=2000000,l2=-5000000,r2=-6000000;
+ uint8_t *p=&sw_web_te_render_sector[0];
+ p[0]=(uint8_t)((uint32_t)l0>>8);p[1]=(uint8_t)((uint32_t)l0>>16);p[3]=(uint8_t)l0;
+ p[2]=(uint8_t)((uint32_t)r0>>16);p[5]=(uint8_t)((uint32_t)r0>>8);p[4]=(uint8_t)r0;
+ p+=12u;p[0]=(uint8_t)((uint32_t)l2>>8);p[1]=(uint8_t)((uint32_t)l2>>16);p[3]=(uint8_t)l2;
+ p[2]=(uint8_t)((uint32_t)r2>>16);p[5]=(uint8_t)((uint32_t)r2>>8);p[4]=(uint8_t)r2;
+ sw_te_album_song_t song={.offset_sector=1u,.length_sectors=1u};sw_te_player_t te;
+ if(!sw_te_player_init(&te,NULL,sw_web_te_render_read,&song,1u))return 0;
+ uint16_t gains[4]={32767u,0u,32767u,0u};int16_t out[2]={0};
+ return sw_te_render_frames(&te,gains,out,1u)==1u&&out[0]==-15625&&out[1]==-15625?1:0;
 }
