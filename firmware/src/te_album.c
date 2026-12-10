@@ -171,7 +171,7 @@ bool sw_te_encode_song(uint32_t frame_count, double bpm,
         return false;
 
     const uint32_t sectors = sw_te_song_sector_count(frame_count);
-    if (sectors == 0u) return false;
+    if (sectors == 0u || sectors > SW_TE_MAX_ALBUM_SECTORS - 2u) return false;
 
     if (!(bpm == bpm)) bpm = 80.0; /* NaN */
     if (bpm < 20.0) bpm = 20.0;
