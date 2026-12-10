@@ -59,10 +59,10 @@ int main(void){
  memcpy(io.input+io.in_len,data,sizeof(data));io.in_len+=sizeof(data);
  assert(sw_te_usb_handle_one(&server));assert(sw_te_usb_upload_active(&server));
  assert(sw_te_usb_handle_one(&server));assert(!sw_te_usb_upload_active(&server));
- assert(io.output[20]==SW_TE_USB_STATUS_ERR&&io.disconnects==0u);
+ assert(io.output[25]==SW_TE_USB_STATUS_ERR&&io.disconnects==0u);
  add_header(&io,SW_TE_USB_CMD_ALBUM_BEGIN,4u);p32(io.input+io.in_len,3u);io.in_len+=4u;
  assert(sw_te_usb_handle_one(&server));assert(sw_te_usb_upload_active(&server));
- assert(io.output[25]==SW_TE_USB_STATUS_OK);
+ assert(io.output[30]==SW_TE_USB_STATUS_OK);
  sw_te_usb_server_set_read_only(&server,true);
  assert(!sw_te_usb_upload_active(&server));
  return 0;
