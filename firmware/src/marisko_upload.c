@@ -55,9 +55,9 @@ bool sw_marisko_upload_begin(sw_marisko_upload_t *u,
         return fail(u, SW_MARISKO_UPLOAD_ERROR_BEGIN);
     }
 
-    /* begin_song has now reserved a provisional catalog entry. Mark ownership
-     * immediately so every later validation failure removes that reservation.
-     * In particular, a wrapped extent must not strand a visible catalog slot. */
+    /* begin_song has reserved a pending song slot in the storage adapter. Mark
+     * ownership immediately so every later validation failure releases it.
+     * The SP1F adapter keeps this reservation in RAM until durable commit. */
     u->provisional_active = true;
     if (u->song_index == UINT16_MAX ||
         u->start_block > UINT32_MAX - u->total_blocks) {
