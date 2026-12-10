@@ -250,6 +250,7 @@ int main(void)
     assert(!sw_marisko_usb_handle_one(&server)); /* multiblock rejected + disconnect */
     assert(readonly.output[0]==SW_MARISKO_USB_STATUS_OK);
     assert(readonly.output[517]==SW_MARISKO_USB_STATUS_OK);
+    assert(readonly.output[4618]==SW_MARISKO_USB_STATUS_OK); /* READ_BLOCK */
     assert(readonly.output[5135]==SW_MARISKO_USB_STATUS_ERR);
     assert(readonly.output[5140]==SW_MARISKO_USB_STATUS_ERR);
     assert(readonly.output[5145]==SW_MARISKO_USB_STATUS_ERR);
