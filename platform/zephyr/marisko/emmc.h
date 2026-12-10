@@ -27,8 +27,10 @@ bool emmc_read_block(uint32_t block_addr, uint8_t *buf);
 bool emmc_write_block(uint32_t block_addr, const uint8_t *buf);
 
 /*
- * Streaming CMD25 multi-block write — amortises NAND page program overhead.
- * begin → write × N → end.  Must not interleave with other eMMC calls.
+ * Streaming open-ended CMD25 multi-block write — amortises NAND page program
+ * overhead. begin → write × N → end; end terminates the native eMMC transfer
+ * with CMD12 (not the SPI-mode 0xFD stop token). Must not interleave with other
+ * eMMC calls. The caller bounds N and must check every operation's result.
  */
 bool emmc_write_multi_begin(uint32_t block_addr, uint32_t num_blocks);
 bool emmc_write_multi_block(const uint8_t *buf);  /* 512 bytes */
