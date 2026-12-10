@@ -32,6 +32,14 @@ int main(void){
  n=wav_make(bytes,2,24,44100,pcm,sizeof(pcm));assert(!sw_te_wav_open(&w,bytes,n)&&sw_te_wav_error(&w)==SW_TE_WAV_ERROR_RATE);
  n=wav_make(bytes,2,16,48000,pcm,8);assert(!sw_te_wav_open(&w,bytes,n)&&sw_te_wav_error(&w)==SW_TE_WAV_ERROR_DEPTH);
  uint8_t nine[27]={0};n=wav_make(bytes,9,24,48000,nine,sizeof(nine));assert(!sw_te_wav_open(&w,bytes,n)&&sw_te_wav_error(&w)==SW_TE_WAV_ERROR_CHANNELS);
+ /* All eight interleaved channel positions are exposed unchanged. */
+ uint8_t pcm8[24]; int32_t expected[8];
+ for(uint8_t ch=0;ch<8;ch++){
+  uint32_t raw=0x010203u+(uint32_t)ch*0x010000u;expected[ch]=(int32_t)raw;
+  pcm8[ch*3u]=(uint8_t)raw;pcm8[ch*3u+1u]=(uint8_t)(raw>>8);pcm8[ch*3u+2u]=(uint8_t)(raw>>16);
+ }
+ n=wav_make(bytes,8,24,48000,pcm8,sizeof(pcm8));assert(sw_te_wav_open(&w,bytes,n)&&w.frame_count==1u);
+ for(uint8_t ch=0;ch<8;ch++)assert(sw_te_wav_read_sample(&w,0,ch,&s)&&s==expected[ch]);
  assert(!sw_te_wav_open(&w,bytes,8));
  return 0;
 }
