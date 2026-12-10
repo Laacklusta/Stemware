@@ -98,7 +98,7 @@ int main(void)
 
     sw_marisko_upload_ops_t ops=sw_sp1_disk_upload_ops(&d);
     sw_marisko_upload_t up;uint8_t name[24]="disk song";
-    uint8_t block[512];memset(block,0x5A,sizeof(block));
+    uint8_t block[3][512];memset(block,0x5A,sizeof(block));
     assert(!sw_marisko_upload_begin(&up,&ops,name,2u,0u));
     assert(!sw_marisko_upload_begin(&up,&ops,name,2u,2u));
     assert(sw_marisko_upload_begin(&up,&ops,name,2u,1u));
@@ -118,8 +118,8 @@ int main(void)
     assert(sw_sp1_disk_read_song(&rebooted,0u,&hidden));
     assert(hidden.name[0]==0);
 
-    assert(sw_marisko_upload_multiblock(&up,block,1u));
-    assert(sw_marisko_upload_multiblock(&up,block,2u));
+    assert(sw_marisko_upload_multiblock(&up,&block[0][0],1u));
+    assert(sw_marisko_upload_multiblock(&up,&block[0][0],2u));
     assert(sw_sp1_disk_read_song(&d,0u,&hidden));
     assert(hidden.name[0]==0); /* still hidden until commit */
 
