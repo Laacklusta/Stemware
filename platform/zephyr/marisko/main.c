@@ -5,6 +5,7 @@
 #include "marisko_emmc.h"
 #include "marisko_usb_zephyr.h"
 #include "stemware/guardian.h"
+#include "stemware/crash_journal.h"
 #include "leds.h"
 #include "saadc.h"
 #include "pwm.h"
@@ -51,6 +52,47 @@ static volatile uint32_t s_guardian_fault_service;
 static volatile uint32_t s_guardian_fault_code;
 static volatile uint32_t s_guardian_fault_time;
 static int64_t s_startup_feed_deadline_ms;
+static bool s_safe_mode;
+static int64_t s_crash_clear_deadline_ms;
+
+#define SW_NRF_RESETREAS_DOG    (1u << 1)
+#define SW_NRF_RESETREAS_LOCKUP (1u << 3)
+
+static void crash_journal_store_fault(uint8_t reason)
+{
+    uint8_t marker = 0u, detail = 0u;
+    sw_crash_journal_record_fault((uint8_t)NRF_POWER->GPREGRET,
+                                  (uint8_t)NRF_POWER->GPREGRET2,
+                                  reason, &marker, &detail);
+    NRF_POWER->GPREGRET = marker;
+    NRF_POWER->GPREGRET2 = detail;
+    __DSB();
+}
+
+static void crash_journal_startup(uint32_t reset_reason)
+{
+    sw_crash_journal_state_t state;
+    uint8_t marker = 0u, detail = 0u;
+    sw_crash_journal_boot((uint8_t)NRF_POWER->GPREGRET,
+                          (uint8_t)NRF_POWER->GPREGRET2,
+                          (reset_reason & SW_NRF_RESETREAS_DOG) != 0u,
+                          (reset_reason & SW_NRF_RESETREAS_LOCKUP) != 0u,
+                          &state, &marker, &detail);
+    NRF_POWER->GPREGRET = marker;
+    NRF_POWER->GPREGRET2 = detail;
+    __DSB();
+    s_safe_mode = state.safe_mode;
+    audio_set_safe_mode(s_safe_mode);
+}
+
+static void crash_journal_clear_after_stable_boot(void)
+{
+    uint8_t marker = 0u, detail = 0u;
+    sw_crash_journal_clear(&marker, &detail);
+    NRF_POWER->GPREGRET = marker;
+    NRF_POWER->GPREGRET2 = detail;
+    __DSB();
+}
 
 static void guardian_hw_feed(void *context)
 {
@@ -138,7 +180,8 @@ static bool guardian_start(void)
  * resets the device instead of letting a crashed thread live forever. */
 void k_sys_fatal_error_handler(unsigned int reason, const struct arch_esf *esf)
 {
-	(void)reason; (void)esf;
+	(void)esf;
+	crash_journal_store_fault((uint8_t)(reason & 0x0Fu));
 	for (int i = 0; i < NUM_PB_LEDS; i++) set_pb_on(i);
 	/* Track LEDs are driven by PWM0, which owns those pins via PSEL — the GPIO
 	 * OUTSET in set_trk_on() is overridden and they stayed dark, so a crash
@@ -693,6 +736,12 @@ static void ui_main(void *a, void *b, void *c)
 
 int main(void)
 {
+    const uint32_t reset_reason = NRF_POWER->RESETREAS;
+    const bool off_wake = (reset_reason & POWER_RESETREAS_OFF_Msk) != 0u;
+    crash_journal_startup(reset_reason);
+    NRF_POWER->RESETREAS = reset_reason;
+    s_crash_clear_deadline_ms = k_uptime_get() + 30000;
+
 	s_startup_feed_deadline_ms = k_uptime_get() + 12000;
 	sw_marisko_emmc_set_watchdog_feed_hook(startup_watchdog_service);
 
@@ -707,7 +756,6 @@ int main(void)
 	 * cold boot (fresh flash, battery just connected) never sets this, so the
 	 * hold-to-power-on gate below only applies to the real "device was off,
 	 * function was pressed" case -- it can't lock out a first-ever boot. */
-	bool off_wake = (NRF_POWER->RESETREAS & POWER_RESETREAS_OFF_Msk) != 0;
 
 	/* Clear RESETREAS on boot as well as before SYSTEMOFF: the bootloader reads
 	 * it to decide how it was entered, and stale bits left by a watchdog reset
@@ -934,6 +982,11 @@ int main(void)
 	bool    fn_raw_prev = false;  /* physical P0.27 state, for detecting a full release */
 
 	while (1) {
+        if (s_crash_clear_deadline_ms != 0 &&
+            k_uptime_get() >= s_crash_clear_deadline_ms) {
+            crash_journal_clear_after_stable_boot();
+            s_crash_clear_deadline_ms = 0;
+        }
 		if (s_guardian_reboot_requested)
 			enter_system_off();
 
