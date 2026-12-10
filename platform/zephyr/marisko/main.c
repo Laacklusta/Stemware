@@ -662,7 +662,7 @@ static void ui_main(void *a, void *b, void *c)
 		if (fn_prev && !fn_held_now) {
 			if (!s_fn_hold_tainted && fn_tap_candidate &&
 			    gesture_now_ms - fn_press_ms < 600 && s_user_mode != 0u &&
-			    !cur && !play_now && !mode_select) track_select = true;
+			    !cur && !(ain0 >= 1650 && ain0 <= 1980) && !mode_select) track_select = true;
 			s_fn_hold_tainted = false;
 			fn_tap_candidate = false;
 		}
