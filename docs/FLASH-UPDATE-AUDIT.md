@@ -10,6 +10,8 @@ The archived Solderless firmware utility source (`dot-Justin/SP-1-knowledgebase-
 - Firmware writes start at `0x00020000`; the Solderless utility defines exclusive `FLASH_END=0x000FF000`, page size 4096, first page `0x20`, and last page `0xFE`. Page `0xFF` is reserved.
 - The host sends `0x46` (`F`, erase/format app slot), then `0x45` firmware chunks with absolute addresses, followed by two `0x48` (`H`) commit/finalize commands.
 
+The bootloader is documented as write-only: the host cannot read the installed application back. Preserve the exact known-good Marisko BIN separately before any update; if that image is unavailable, rollback is not established. The bootloader reference also describes GPREGRET-based parser-mode selection, so Stemware deliberately keeps its crash journal out of GPREGRET/GPREGRET2 and uses a validated `.noinit` SRAM record instead.
+
 These are host-tool constants and protocol behavior, not an independent dump or disassembly of the bootloader itself.
 
 ## What the checked-in Rome flasher does
