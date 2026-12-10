@@ -24,6 +24,28 @@ static bool read_header_unlocked(sw_sp1_disk_t *d, sw_sp1_disk_header_t *h)
            h->next_free_block >= SW_SP1_DISK_DATA_START;
 }
 
+bool sw_sp1_disk_v3_extent_valid(uint32_t block_start, uint32_t audio_blocks,
+                                 uint32_t next_free_block, uint32_t capacity_blocks)
+{
+    if (audio_blocks == 0u ||
+        next_free_block < SW_SP1_DISK_DATA_START ||
+        next_free_block > capacity_blocks ||
+        block_start < SW_SP1_DISK_DATA_START ||
+        block_start > next_free_block)
+        return false;
+
+    const uint64_t level_bytes_raw =
+        (((uint64_t)audio_blocks + SW_SP1_DISK_LEVEL_DECIM - 1u) /
+         SW_SP1_DISK_LEVEL_DECIM) * SW_SP1_DISK_LEVEL_STEMS;
+    const uint64_t level_bytes = level_bytes_raw > SW_SP1_DISK_LEVEL_MAX_BYTES
+                               ? SW_SP1_DISK_LEVEL_MAX_BYTES : level_bytes_raw;
+    const uint64_t level_blocks = (level_bytes + 511u) / 512u;
+    const uint64_t allocation_end = (uint64_t)block_start +
+                                   (uint64_t)audio_blocks + level_blocks;
+    return allocation_end <= next_free_block &&
+           allocation_end <= capacity_blocks;
+}
+
 static bool write_header_unlocked(sw_sp1_disk_t *d, const sw_sp1_disk_header_t *h)
 {
     return d->io.write_block(d->io.context, SW_SP1_DISK_HEADER_BLOCK,
@@ -125,14 +147,9 @@ bool sw_sp1_disk_read_song(sw_sp1_disk_t *d, uint16_t index,
               read_song_unlocked(d, index, song);
     if (ok && song->name[0] != 0u) {
         const uint32_t capacity = d->io.capacity_blocks(d->io.context);
-        /* Catalog metadata is untrusted until its extent is bounded by both
-         * the committed allocator and the physical eMMC capacity. Reject
-         * malformed entries before the audio thread can issue a data read. */
-        ok = header.next_free_block <= capacity &&
-             song->block_count > 0u &&
-             song->block_start >= SW_SP1_DISK_DATA_START &&
-             song->block_start <= header.next_free_block &&
-             song->block_count <= header.next_free_block - song->block_start;
+        /* Validate audio plus its v3 baked-level tail before any consumer reads. */
+        ok = sw_sp1_disk_v3_extent_valid(song->block_start, song->block_count,
+                                         header.next_free_block, capacity);
     }
     unlock_disk(d);
     return ok;
