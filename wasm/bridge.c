@@ -193,11 +193,15 @@ static bool sw_web_te_player_sample(void *ctx,uint32_t frame,uint8_t ch,int32_t 
 }
 static bool sw_web_te_player_write(void *ctx,uint32_t index,const uint8_t sector[SW_TE_SECTOR_SIZE]){
  sw_web_te_player_fixture_t*f=(sw_web_te_player_fixture_t*)ctx;
- if(!f||index>=2u)return false;memcpy(f->sectors[index],sector,SW_TE_SECTOR_SIZE);return true;
+ if(!f||index>=2u) return false;
+ memcpy(f->sectors[index],sector,SW_TE_SECTOR_SIZE);
+ return true;
 }
 static bool sw_web_te_player_read(void *ctx,uint32_t sector,uint8_t out[SW_TE_SECTOR_SIZE]){
  sw_web_te_player_fixture_t*f=(sw_web_te_player_fixture_t*)ctx;
- if(!f||sector<1u||sector>2u)return false;memcpy(out,f->sectors[sector-1u],SW_TE_SECTOR_SIZE);return true;
+ if(!f||sector<1u||sector>2u) return false;
+ memcpy(out,f->sectors[sector-1u],SW_TE_SECTOR_SIZE);
+ return true;
 }
 int sw_web_te_player_test(void){
  static sw_web_te_player_fixture_t fixture;
