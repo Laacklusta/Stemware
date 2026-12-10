@@ -68,7 +68,7 @@ bool disk_read_song(uint16_t idx, disk_song_entry_t *entry)
              * audio blocks AND the v3 baked-level tail before playback reads. */
             ok = sw_sp1_disk_v3_extent_valid(entry->block_start,
                                              entry->block_count,
-                                             hdr.next_free_block,
+                                             s_read_hdr_buf.next_free_block,
                                              emmc_capacity_blocks());
         }
     }
