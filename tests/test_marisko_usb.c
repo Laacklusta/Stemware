@@ -24,6 +24,8 @@ typedef struct {
     uint32_t song_commit_calls;
     uint32_t storage_progress_calls;
     uint32_t expected_audio;
+    bool fail_catalog_read;
+    uint8_t fail_catalog_index;
 } fixture_t;
 
 static bool read_exact(void *ctx, uint8_t *data, uint32_t length)
@@ -101,6 +103,7 @@ static bool read_disk_info(void *ctx,uint8_t data[512])
 static bool read_catalog_block(void *ctx,uint8_t index,uint8_t data[512])
 {
     fixture_t *f=ctx;if(index>=8u)return false;
+    if(f->fail_catalog_read&&index==f->fail_catalog_index)return false;
     memcpy(data,f->disk[1u+index],512);f->catalog_reads++;return true;
 }
 static void append(fixture_t *f,const uint8_t *p,uint32_t n)
@@ -228,6 +231,16 @@ int main(void)
     assert(optional.output[15]==0x5Cu);
     assert(optional.output[527]==SW_MARISKO_USB_STATUS_OK);
     assert(optional.catalog_reads==8u&&optional.written==0u);
+
+    /* A failed catalog block read must produce ERR, never a zero-filled
+     * response that looks like a valid empty library. */
+    fixture_t broken_catalog={.fail_catalog_read=true,.fail_catalog_index=3u};
+    storage.context=&broken_catalog;io.context=&broken_catalog;
+    assert(sw_marisko_usb_server_init(&server,&io,&storage));
+    command(&broken_catalog,SW_MARISKO_USB_CMD_CATALOG_READ,NULL,0u);
+    assert(sw_marisko_usb_handle_one(&server));
+    assert(broken_catalog.output_length==5u);
+    assert(broken_catalog.output[0]==SW_MARISKO_USB_STATUS_ERR);
 
     /* Match Rome's production batch size exactly: 96 blocks in one coalesced
      * USB command, one batch ACK, then a separate commit ACK. */
