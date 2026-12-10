@@ -174,6 +174,9 @@ assert "sw_sp1_disk_header_t header;" not in USB_ADAPTER
 assert "static sw_sp1_disk_header_t s_callback_header;" in USB_ADAPTER
 assert "sw_sp1_disk_header_t disk_header;" not in USB_ADAPTER
 assert "level_blocks != sw_sp1_disk_v3_level_blocks(audio_blocks)" in (ROOT / "firmware/src/sp1_disk.c").read_text(encoding="utf-8"), "v3 upload must reserve the exact baked-level tail"
+AUDIO_SOURCE = (ROOT / "platform/zephyr/marisko/audio.c").read_text(encoding="utf-8")
+assert "#define LVL_DECIM 16" in AUDIO_SOURCE
+assert "#define LVL_STEMS 4" in AUDIO_SOURCE
 DISK_CORE = (ROOT / "firmware/src/sp1_disk.c").read_text(encoding="utf-8")
 DISK_HEADER = (ROOT / "firmware/include/stemware/sp1_disk.h").read_text(encoding="utf-8")
 assert "sw_sp1_disk_header_t header_scratch[2];" in DISK_HEADER
