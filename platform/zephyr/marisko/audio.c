@@ -226,7 +226,7 @@ void audio_set_stem_gains(const uint16_t g[4])
 #define LVL_STEMS     4u        /* bytes per sample (one peak per stem) */
 /* (LVL_MAX_BYTES is defined above with the loop cache; s_lvl_ram shares it.) */
 
-static bool              s_lvl_enabled;   /* disk reports v2 → levels present */
+static bool              s_lvl_enabled;   /* disk reports v3 → levels present */
 static bool              s_lvl_present;   /* current song has a level region */
 static uint32_t          s_lvl_start;     /* first level block of current song */
 static uint32_t          s_lvl_blocks;    /* level blocks to read (capped) */
