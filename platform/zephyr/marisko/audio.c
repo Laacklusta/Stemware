@@ -94,7 +94,6 @@ static const uint8_t s_loop_divisors[LOOP_DIV_COUNT] = { 1u, 2u, 4u, 8u, 16u };
 static volatile bool s_loop_active;
 static volatile bool s_loop_start_req;
 static volatile uint8_t s_loop_div_idx = 2u;
-static volatile int8_t s_loop_move_req;
 static volatile uint8_t s_playback_speed = 2u; /* unity */
 static uint8_t s_speed_skip_accum;
 static uint32_t s_loop_start, s_loop_end;
@@ -448,7 +447,6 @@ static void fill_block(int32_t *buf)
 	    && !emmc_write_multi_active()) {
 		/* Consume loop start on the feed thread so the saved ADPCM state and
 		 * block position are an atomic, decoder-owned boundary. */
-		if (s_loop_move_req != 0) loop_apply_move();
 		if (s_loop_start_req) {
 			s_loop_start_req = false;
 			s_loop_start = s_cur_block < s_song_block_count ? s_cur_block : 0;
@@ -843,11 +841,12 @@ void audio_loop_change_divider(int direction)
 
 void audio_loop_move(int direction)
 {
-	if (s_safe_mode || atomic_get(&s_storage_busy) != 0) return;
-	if (s_loop_active) {
-		s_loop_move_req = (direction < 0) ? -1 : 1;
-		if (atomic_get(&s_storage_busy) != 0) s_loop_move_req = 0;
-	}
+	if (s_safe_mode || atomic_get(&s_storage_busy) != 0 || !s_loop_active) return;
+	/* Do not seek ADPCM by changing a block pointer: predictor state carries
+	 * across blocks. Until the seek/replay path is implemented, this gesture
+	 * safely re-anchors at the next feed-thread boundary. */
+	(void)direction;
+	audio_loop_start();
 }
 
 bool audio_loop_active(void) { return s_loop_active; }
