@@ -222,7 +222,7 @@ int main(void)
     /* If catalog publication is not durable, cleanup clears it before
      * rolling the allocator back. */
     assert(sw_marisko_upload_begin(&up,&ops,name,1u,1u));
-    assert(sw_marisko_upload_multiblock(&up,block,1u));
+    assert(sw_marisko_upload_multiblock(&up,&block[0][0],1u));
     f.fail_flush_at=f.flushes+3u; /* audio + allocator flush pass; catalog flush fails */
     assert(!sw_marisko_upload_commit(&up));
     assert(sw_sp1_disk_read_header(&d,&h));
