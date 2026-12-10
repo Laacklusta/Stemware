@@ -65,11 +65,11 @@ static bool begin_song(void *ctx,const uint8_t name[24],uint32_t audio,
 }
 static bool write_single(void *ctx,uint32_t b,const uint8_t d[512])
 {
-    fixture_t *f=ctx;if(b>=16u)return false;memcpy(f->disk[b],d,512);f->written++;return true;
+    fixture_t *f=ctx;if(b>=128u)return false;memcpy(f->disk[b],d,512);f->written++;return true;
 }
 static bool multi_begin(void *ctx,uint32_t b,uint32_t n)
 {
-    fixture_t *f=ctx;if(f->session||b>=16u||n>16u-b)return false;
+    fixture_t *f=ctx;if(f->session||b>=128u||n>128u-b)return false;
     f->session=true;f->session_next=b;f->session_left=n;return true;
 }
 static bool multi_write(void *ctx,const uint8_t d[512])
@@ -83,7 +83,7 @@ static bool multi_end(void *ctx)
 }
 static bool read_block(void *ctx,uint32_t b,uint8_t d[512])
 {
-    fixture_t *f=ctx;if(b>=16u)return false;memcpy(d,f->disk[b],512);return true;
+    fixture_t *f=ctx;if(b>=128u)return false;memcpy(d,f->disk[b],512);return true;
 }
 static bool commit_song(void *ctx,uint16_t idx,uint32_t start,uint32_t audio,uint32_t total)
 {
