@@ -27,6 +27,8 @@ Reviewed `Laacklusta/rome/src/flash.rs`:
 
 The host-side source proves the protocol sequence and the addresses it requests. It does **not** prove what the installed bootloader erases in response to `F`, how it validates the image, whether it checks a signature/CRC/vector table, or what happens after interrupted programming.
 
+**Important distinction:** both the archived Solderless utility and ROMe send command `F` with an empty payload. The host does not send a start/end address or page count with that erase request. `FLASH_END` and the page loop constrain the firmware file length and subsequent write addresses; they do not establish the erase extent of command `F`. The bootloader implementation (or a verified hardware trace plus flash readback) is needed to determine whether `F` clears only the Marisko-sized `0x20000–0xDEFFF` region or the larger factory slot through `0xFEFFF`. Until then, the difference between Marisko's `0xDF000` app end and the Solderless `0xFF000` host limit is a hard unresolved erase-scope risk.
+
 ## Stemware's conservative link boundary
 
 Marisko's SP-1 board DTS declares the app at `0x00020000` with length `0x000BF000`, exclusive end `0x000DF000`. Stemware's overlay and ELF/map checker enforce this smaller boundary. The app candidate must never load below `0x20000` or reach `0xDF000`; the bootloader range `0x00000–0x1FFFF` is excluded from the application image.
