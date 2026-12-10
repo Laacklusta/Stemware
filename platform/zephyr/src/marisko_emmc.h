@@ -10,8 +10,11 @@ typedef struct {
 } sw_marisko_emmc_t;
 
 typedef void (*sw_marisko_watchdog_feed_fn)(void);
+typedef void (*sw_marisko_progress_fn)(void);
 void sw_marisko_emmc_set_watchdog_feed_hook(sw_marisko_watchdog_feed_fn hook);
 void sw_marisko_emmc_watchdog_feed(void);
+void sw_marisko_emmc_set_progress_hook(sw_marisko_progress_fn hook);
+void sw_marisko_emmc_progress(void);
 
 bool sw_marisko_emmc_init(sw_marisko_emmc_t *storage);
 void sw_marisko_emmc_deinit(sw_marisko_emmc_t *storage);
