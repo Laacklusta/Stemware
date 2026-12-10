@@ -72,6 +72,11 @@ void audio_set_stem_gains(const uint16_t g[4]);
  * instant they're all released. */
 void audio_set_gate_mask(uint8_t mask);
 
+/* Per-stem advanced effects. type: 0=off, 1=filter, 2=chorus/delay,
+ * 3=distortion, 4=gate. variation is 0..3. State changes are lock-free
+ * snapshots consumed by the audio feed thread. */
+void audio_set_effect(uint8_t stem, uint8_t type, uint8_t variation, bool enabled);
+
 /* Play / pause / toggle. Safe to call from the main thread at any time. */
 void audio_play(void);
 void audio_pause(void);
