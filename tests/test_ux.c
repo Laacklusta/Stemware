@@ -1,0 +1,46 @@
+#include "stemware/ux.h"
+#include <assert.h>
+#include <stdio.h>
+int main(void) {
+    sw_ux_t u; sw_ux_leds_t leds;
+    assert(sw_ux_init(&u,SW_UX_BASIC));
+    assert(sw_ux_button(&u,SW_UX_BTN_TRACK_0,true,0));
+    assert(sw_ux_button(&u,SW_UX_BTN_TRACK_0,false,100));
+    assert(u.muted_mask==1 && sw_ux_effective_track_mask(&u)==14);
+    assert(sw_ux_button(&u,SW_UX_BTN_TRACK_0,true,200));
+    sw_ux_tick(&u,451);
+    assert(u.solo_mask==1 && sw_ux_effective_track_mask(&u)==1);
+    assert(sw_ux_button(&u,SW_UX_BTN_TRACK_0,false,460));
+    assert(u.solo_mask==0 && u.muted_mask==1 && sw_ux_effective_track_mask(&u)==14);
+    assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,true,1000));
+    assert(sw_ux_button(&u,SW_UX_BTN_PLAY,true,1000));
+    sw_ux_tick(&u,2800);
+    assert(u.mode_select);
+    assert(sw_ux_button(&u,SW_UX_BTN_VOL_UP,true,2801));
+    assert(sw_ux_button(&u,SW_UX_BTN_VOL_UP,false,2802));
+    assert(u.pending_mode==SW_UX_ADVANCED);
+    assert(sw_ux_button(&u,SW_UX_BTN_PLAY,false,2803));
+    assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,false,2804));
+    assert(sw_ux_button(&u,SW_UX_BTN_PLAY,true,3000));
+    assert(sw_ux_button(&u,SW_UX_BTN_PLAY,false,3100));
+    assert(u.mode==SW_UX_ADVANCED && u.transport==SW_UX_TRANSPORT_PLAYING);
+    assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,true,3200));
+    assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,false,3250));
+    assert(u.track_select);
+    sw_ux_led_state(&u,&leds); assert(leds.track_select && leds.top_led_mask==15);
+    assert(sw_ux_button(&u,SW_UX_BTN_TRACK_2,true,3300));
+    assert(u.selected_track==2 && !u.track_select);
+    assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,true,3400));
+    assert(sw_ux_button(&u,SW_UX_BTN_TRACK_2,true,3401));
+    assert(u.effect_active[2]);
+    assert(sw_ux_button(&u,SW_UX_BTN_VOL_UP,true,3410));
+    assert(sw_ux_button(&u,SW_UX_BTN_VOL_UP,false,3411));
+    assert(u.effect_variation[2]==1);
+    assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,false,3420));
+    assert(u.effect_latched_mask&(1u<<2));
+    assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,true,3500));
+    assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,false,3510));
+    assert(!(u.effect_latched_mask&(1u<<2)));
+    puts("manual UX state machine: PASS");
+    return 0;
+}
