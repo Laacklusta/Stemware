@@ -90,7 +90,8 @@ jobs:
           west build -p always -b stem_player -d build-hw-preflight stemware/platform/zephyr -- \
             "-DBOARD_ROOT=$GITHUB_WORKSPACE/wakes-sp1" \
             "-DDTC_OVERLAY_FILE=$GITHUB_WORKSPACE/stemware/platform/zephyr/sp1-marisko-safe-partition.overlay" \
-            "-DOVERLAY_CONFIG=$GITHUB_WORKSPACE/stemware/platform/zephyr/prj_hardware_preflight.conf"
+            "-DOVERLAY_CONFIG=$GITHUB_WORKSPACE/stemware/platform/zephyr/prj_hardware_preflight.conf" \
+            "-DCMAKE_C_FLAGS=-fstack-usage"
 
       - name: Verify SP-1 flash slot and no-format symbols in both ELFs
         shell: bash
@@ -98,6 +99,39 @@ jobs:
           set -euo pipefail
           python3 stemware/platform/zephyr/tests/check_image_layout.py build
           python3 stemware/platform/zephyr/tests/check_image_layout.py build-hw-preflight
+
+      - name: Capture RAM and compiler stack-usage report
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p preflight-report
+          arm-zephyr-eabi-size -A build-hw-preflight/zephyr/stemware.elf > preflight-report/section-sizes.txt
+          cp build-hw-preflight/zephyr/stemware.map preflight-report/
+          find build-hw-preflight -type f -name '*.su' -print0 | sort -z | xargs -0 -r cat > preflight-report/stack-usage.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          rows = []
+          for line in Path("preflight-report/stack-usage.txt").read_text().splitlines():
+              parts = line.rsplit("\\t", 2)
+              if len(parts) == 3:
+                  try:
+                      rows.append((int(parts[1]), parts[0], parts[2]))
+                  except ValueError:
+                      pass
+          rows.sort(reverse=True)
+          with Path("preflight-report/stack-usage-top.txt").open("w") as out:
+              out.write("Largest compiler-reported static stack frames (bytes)\\n")
+              for size, function, kind in rows[:100]:
+                  out.write(f"{size:6d}  {function}  [{kind}]\\n")
+          PY
+          echo "RAM section sizes and per-function compiler stack estimates captured."
+      - name: Upload RAM preflight diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: stemware-ram-preflight
+          path: preflight-report/
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Verify neither build produced a flashable BIN or HEX
         shell: bash
