@@ -68,6 +68,8 @@ int main(void) {
     assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,true,310));
     assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,false,320));
     assert(u.loop_latched && u.loop_active);
+    assert(sw_ux_button(&u,SW_UX_BTN_PLAY,false,330)); /* release the original held Play */
+    assert(u.loop_latched && u.loop_active);
     assert(sw_ux_button(&u,SW_UX_BTN_PLAY,true,400));
     assert(!u.loop_latched && !u.loop_active);
     assert(sw_ux_button(&u,SW_UX_BTN_PLAY,false,410));
