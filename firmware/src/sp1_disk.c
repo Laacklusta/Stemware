@@ -72,7 +72,7 @@ static bool read_song_unlocked(sw_sp1_disk_t *d, uint16_t index,
                                sw_sp1_disk_song_t *song)
 {
     if (index >= SW_SP1_DISK_MAX_SONGS || song == NULL) return false;
-    uint8_t catalog[512];
+    uint8_t *catalog = d->catalog_scratch;
     if (!d->io.read_block(d->io.context, catalog_block(index), catalog))
         return false;
     memcpy(song, catalog + catalog_offset(index), sizeof(*song));
@@ -83,7 +83,7 @@ static bool write_song_unlocked(sw_sp1_disk_t *d, uint16_t index,
                                 const sw_sp1_disk_song_t *song)
 {
     if (index >= SW_SP1_DISK_MAX_SONGS || song == NULL) return false;
-    uint8_t catalog[512];
+    uint8_t *catalog = d->catalog_scratch;
     const uint32_t block = catalog_block(index);
     if (!d->io.read_block(d->io.context, block, catalog)) return false;
     memcpy(catalog + catalog_offset(index), song, sizeof(*song));
@@ -149,14 +149,14 @@ bool sw_sp1_disk_read_song(sw_sp1_disk_t *d, uint16_t index,
     if (d == NULL || song == NULL || index >= SW_SP1_DISK_MAX_SONGS)
         return false;
     lock_disk(d);
-    sw_sp1_disk_header_t header;
-    bool ok = read_header_unlocked(d, &header) &&
+    sw_sp1_disk_header_t *header = &d->header_scratch[0];
+    bool ok = read_header_unlocked(d, header) &&
               read_song_unlocked(d, index, song);
     if (ok && song->name[0] != 0u) {
         const uint32_t capacity = d->io.capacity_blocks(d->io.context);
         /* Validate audio plus its v3 baked-level tail before any consumer reads. */
         ok = sw_sp1_disk_v3_extent_valid(song->block_start, song->block_count,
-                                         header.next_free_block, capacity);
+                                         header->next_free_block, capacity);
     }
     unlock_disk(d);
     return ok;
@@ -186,17 +186,17 @@ static bool disk_begin_song(void *context, const uint8_t name[24],
 
     const uint32_t total = audio_blocks + level_blocks;
     lock_disk(d);
-    sw_sp1_disk_header_t header;
-    bool ok = !d->pending && read_header_unlocked(d, &header);
+    sw_sp1_disk_header_t *header = &d->header_scratch[0];
+    bool ok = !d->pending && read_header_unlocked(d, header);
     const uint32_t capacity = d->io.capacity_blocks(d->io.context);
-    if (!ok || header.next_free_block > capacity ||
-        total > capacity - header.next_free_block) {
+    if (!ok || header->next_free_block > capacity ||
+        total > capacity - header->next_free_block) {
         unlock_disk(d);
         return false;
     }
 
     uint16_t chosen = UINT16_MAX;
-    for (uint16_t i = 0u; i < header.song_count; ++i) {
+    for (uint16_t i = 0u; i < header->song_count; ++i) {
         sw_sp1_disk_song_t current;
         if (!read_song_unlocked(d, i, &current)) {
             ok = false;
@@ -209,8 +209,8 @@ static bool disk_begin_song(void *context, const uint8_t name[24],
     }
 
     const bool appended = chosen == UINT16_MAX;
-    if (ok && appended && header.song_count < SW_SP1_DISK_MAX_SONGS)
-        chosen = header.song_count;
+    if (ok && appended && header->song_count < SW_SP1_DISK_MAX_SONGS)
+        chosen = header->song_count;
     if (!ok || chosen == UINT16_MAX) {
         unlock_disk(d);
         return false;
@@ -221,16 +221,16 @@ static bool disk_begin_song(void *context, const uint8_t name[24],
     memset(&d->pending_song, 0, sizeof(d->pending_song));
     memcpy(d->pending_song.name, name, sizeof(d->pending_song.name));
     d->pending_song.name[23] = '\0';
-    d->pending_song.block_start = header.next_free_block;
+    d->pending_song.block_start = header->next_free_block;
     d->pending_song.block_count = audio_blocks;
     d->pending = true;
     d->pending_appended = appended;
     d->pending_index = chosen;
-    d->pending_start = header.next_free_block;
+    d->pending_start = header->next_free_block;
     d->pending_total_blocks = total;
 
     *song_index = chosen;
-    *start_block = header.next_free_block;
+    *start_block = header->next_free_block;
     unlock_disk(d);
     return true;
 }
@@ -246,22 +246,23 @@ static bool disk_commit_song(void *context, uint16_t index, uint32_t start,
         return false;
 
     lock_disk(d);
-    sw_sp1_disk_header_t old_header;
-    bool ok = read_header_unlocked(d, &old_header);
+    sw_sp1_disk_header_t *old_header = &d->header_scratch[0];
+    sw_sp1_disk_header_t *new_header = &d->header_scratch[1];
+    bool ok = read_header_unlocked(d, old_header);
     const uint32_t capacity = d->io.capacity_blocks(d->io.context);
-    if (!ok || old_header.next_free_block != start ||
+    if (!ok || old_header->next_free_block != start ||
         start > capacity || total_blocks > capacity - start) {
         unlock_disk(d);
         return false;
     }
 
     if (d->pending_appended) {
-        if (index != old_header.song_count ||
-            old_header.song_count >= SW_SP1_DISK_MAX_SONGS)
+        if (index != old_header->song_count ||
+            old_header->song_count >= SW_SP1_DISK_MAX_SONGS)
             ok = false;
     } else {
         sw_sp1_disk_song_t existing;
-        if (index >= old_header.song_count ||
+        if (index >= old_header->song_count ||
             !read_song_unlocked(d, index, &existing) ||
             existing.name[0] != 0)
             ok = false;
@@ -270,14 +271,14 @@ static bool disk_commit_song(void *context, uint16_t index, uint32_t start,
     /* Data must be durable before allocator/catalog metadata can expose it. */
     if (ok) ok = d->io.flush(d->io.context);
 
-    sw_sp1_disk_header_t new_header = old_header;
+    *new_header = *old_header;
     bool header_write_attempted = false;
     bool catalog_write_attempted = false;
     if (ok) {
-        new_header.next_free_block = start + total_blocks;
-        if (d->pending_appended) new_header.song_count++;
+        new_header->next_free_block = start + total_blocks;
+        if (d->pending_appended) new_header->song_count++;
         header_write_attempted = true;
-        ok = write_header_unlocked(d, &new_header);
+        ok = write_header_unlocked(d, new_header);
     }
     if (ok) {
         ok = d->io.flush(d->io.context);
@@ -306,7 +307,7 @@ static bool disk_commit_song(void *context, uint16_t index, uint32_t start,
         /* A failed/ambiguous header write is rolled back only after any
          * possibly published catalog entry has first been cleared. */
         if (safe_to_rollback && header_write_attempted) {
-            (void)write_header_unlocked(d, &old_header);
+            (void)write_header_unlocked(d, old_header);
             (void)d->io.flush(d->io.context);
         }
         d->pending = false;
