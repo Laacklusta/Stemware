@@ -343,5 +343,19 @@ int main(void)
     assert(batch.written==96u&&batch.committed==1u&&batch.next_block==105u);
     assert(memcmp(batch.disk[9],large_payload,512u)==0);
     assert(memcmp(batch.disk[104],large_payload+95u*512u,512u)==0);
+
+    /* Firmware identity is a distinct read-only query; it must not touch disk. */
+    fixture_t identify={0};
+    storage.context=&identify;
+    io.context=&identify;
+    assert(sw_marisko_usb_server_init(&server,&io,&storage));
+    command(&identify,SW_STEMWARE_USB_CMD_FIRMWARE_INFO,NULL,0u);
+    assert(sw_marisko_usb_handle_one(&server));
+    assert(identify.output_length==5u+SW_STEMWARE_FIRMWARE_INFO_SIZE);
+    assert(identify.output[0]==SW_MARISKO_USB_STATUS_OK);
+    assert(identify.output[1]==SW_STEMWARE_FIRMWARE_INFO_SIZE);
+    assert(memcmp(&identify.output[5],"STEMWARE",8u)==0);
+    assert(identify.output[13]==1u && identify.output[14]==0u && identify.output[15]==0u);
+    assert(identify.written==0u && identify.committed==0u && identify.catalog_reads==0u);
     return 0;
 }
