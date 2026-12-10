@@ -48,6 +48,47 @@ uint32_t sw_te_song_sector_count(uint32_t frame_count)
            ((frame_count % SW_TE_FRAMES_PER_SECTOR) != 0u ? 1u : 0u);
 }
 
+uint32_t sw_te_frame_offset_in_sector(uint32_t frame_in_sector)
+{
+    if (frame_in_sector >= SW_TE_FRAMES_PER_SECTOR) return UINT32_MAX;
+    return SW_TE_BLOCK_SIZE * block_for_frame(frame_in_sector) +
+           SW_TE_FRAME_SIZE * (frame_in_sector / 4u);
+}
+
+static int32_t decode_signed_24(uint32_t raw)
+{
+    raw &= 0x00FFFFFFu;
+    if ((raw & 0x00800000u) != 0u)
+        return (int32_t)(raw & 0x007FFFFFu) - 0x00800000;
+    return (int32_t)raw;
+}
+
+bool sw_te_decode_frame(const uint8_t frame[SW_TE_FRAME_SIZE],
+                        int32_t samples[SW_TE_CHANNEL_COUNT])
+{
+    if (frame == NULL || samples == NULL) return false;
+    for (uint8_t stem = 0u; stem < SW_TE_STEM_COUNT; ++stem) {
+        const uint8_t *p = &frame[(uint32_t)stem * 6u];
+        const uint32_t left = ((uint32_t)p[1] << 16) |
+                              ((uint32_t)p[0] << 8) | p[3];
+        const uint32_t right = ((uint32_t)p[2] << 16) |
+                               ((uint32_t)p[5] << 8) | p[4];
+        samples[(uint32_t)stem * 2u] = decode_signed_24(left);
+        samples[(uint32_t)stem * 2u + 1u] = decode_signed_24(right);
+    }
+    return true;
+}
+
+bool sw_te_decode_sector_frame(const uint8_t sector[SW_TE_SECTOR_SIZE],
+                               uint32_t frame_in_sector,
+                               int32_t samples[SW_TE_CHANNEL_COUNT])
+{
+    if (sector == NULL || frame_in_sector >= SW_TE_FRAMES_PER_SECTOR)
+        return false;
+    const uint32_t offset = sw_te_frame_offset_in_sector(frame_in_sector);
+    return sw_te_decode_frame(&sector[offset], samples);
+}
+
 bool sw_te_encode_song(uint32_t frame_count, double bpm,
                        sw_te_sample_read_fn read_sample, void *read_context,
                        sw_te_sector_write_fn write_sector, void *write_context)
