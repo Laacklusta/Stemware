@@ -19,6 +19,10 @@ Replace `COM7` if Device Manager shows a different port. This command reads the 
 - Preserve the bootloader at **0x00000000–0x0001FFFF**. Leave **0x000DF000–0x000FFFFF** untouched; this conservatively preserves the extra region not included in Marisko's app partition as well as Wakes' final reserved page. Never perform a full-chip erase.
 - Keep the device on stable USB power with a well-charged battery. Do not interrupt a write.
 
+## Crash recovery behavior under development
+
+Stemware now records a compact crash/watchdog breadcrumb in the nRF52840 GPREGRET/GPREGRET2 retention registers. Three consecutive fatal/watchdog/lockup events cause a safe-mode boot that leaves USB/storage diagnostics available while blocking playback and song navigation. The breadcrumb is cleared only after 30 seconds of main-loop progress. These registers are reset-retained, not a substitute for a cold-power-persistent flash journal; no unverified internal flash or eMMC area is used for crash logging. Verify retention across watchdog reset, software reset, SYSTEMOFF wake and full power removal on a sacrificial/bench setup before relying on it.
+
 ## First boot (no song upload yet)
 
 1. Confirm that the device returns from the bootloader into Stemware and does not enter a reset loop.
@@ -44,5 +48,7 @@ Replace `COM7` if Device Manager shows a different port. This command reads the 
 ## Known limitations
 
 - No physical SP-1 validation has been completed.
+- The installed bootloader's exact image acceptance and Solderless recovery path are not independently verified; linker/map checks alone do not authorize flashing.
+- The SP1F v2/v3 metadata discrepancy in public Marisko references remains unresolved even though the audio payload decoder/layout matches.
 - Bluetooth A2DP source/headphone support is still outstanding.
 - This candidate is experimental and is not a daily-use release until the above tests pass.
