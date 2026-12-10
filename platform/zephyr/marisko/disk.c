@@ -1,4 +1,5 @@
 #include "disk.h"
+#include "stemware/sp1_disk.h"
 #include "emmc.h"
 #include <string.h>
 
@@ -60,24 +61,12 @@ bool disk_read_song(uint16_t idx, disk_song_entry_t *entry)
         memcpy(entry, s_cat_buf + cat_offset(idx), sizeof(disk_song_entry_t));
 
         if (entry->name[0] != DISK_ENTRY_FREE_MARKER) {
-            /* SP1F v3 stores a decimated four-stem VU region immediately
-             * after the audio. Bound BOTH regions before audio.c can read
-             * either one. Use 64-bit intermediates so corrupt counts cannot
-             * wrap the extent arithmetic. */
-            const uint64_t audio_start = entry->block_start;
-            const uint64_t audio_count = entry->block_count;
-            const uint64_t allocator_end = hdr.next_free_block;
-            const uint64_t capacity = emmc_capacity_blocks();
-            uint64_t level_bytes = ((audio_count + 15u) / 16u) * 4u;
-            if (level_bytes > 24576u) level_bytes = 24576u;
-            const uint64_t level_blocks = (level_bytes + 511u) / 512u;
-            const uint64_t allocation_end = audio_start + audio_count + level_blocks;
-
-            ok = audio_count > 0u &&
-                 audio_start >= DISK_DATA_START_BLOCK &&
-                 audio_start <= allocator_end &&
-                 allocation_end <= allocator_end &&
-                 allocation_end <= capacity;
+            /* Shared with the host-tested portable disk core: validate the
+             * audio blocks AND the v3 baked-level tail before playback reads. */
+            ok = sw_sp1_disk_v3_extent_valid(entry->block_start,
+                                             entry->block_count,
+                                             hdr.next_free_block,
+                                             emmc_capacity_blocks());
         }
     }
     emmc_bus_unlock();
