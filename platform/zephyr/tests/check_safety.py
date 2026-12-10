@@ -91,11 +91,15 @@ assert "SW_USB_UPLOAD_IDLE_TIMEOUT_MS" in USB_ADAPTER, "raw libusb disconnects n
 
 # Keep the native eMMC CMD25 data framing aligned with Wakes' hardware-verified
 # sequence: Nwr idle byte, start token, payload/CRC, explicit end bit, CMD12.
-assert "s_spim_tx[0]   = 0xFFu;" in EMMC_UTIL or "s_spim_tx[0]   = 0xFFu;" in (ROOT / "platform/zephyr/marisko/emmc.c").read_text(encoding="utf-8")
-assert "s_spim_tx[1]   = 0xFEu;" in (ROOT / "platform/zephyr/marisko/emmc.c").read_text(encoding="utf-8")
-assert "fast_clock_pulse();" in (ROOT / "platform/zephyr/marisko/emmc.c").read_text(encoding="utf-8")
-assert "bool stopped = cmd12_stop();" in (ROOT / "platform/zephyr/marisko/emmc.c").read_text(encoding="utf-8")
-assert "write_byte_dat0(0xFDu)" not in (ROOT / "platform/zephyr/marisko/emmc.c").read_text(encoding="utf-8")
+EMMC_SRC = (ROOT / "platform/zephyr/marisko/emmc.c").read_text(encoding="utf-8")
+assert "s_spim_tx[0]   = 0xFFu;" in EMMC_SRC
+assert "s_spim_tx[1]   = 0xFEu;" in EMMC_SRC
+assert "fast_clock_pulse();" in EMMC_SRC
+assert "static bool cmd12_stop(bool after_write)" in EMMC_SRC
+assert "send_command(12, 0x00000000u, resp, 48, after_write);" in EMMC_SRC
+assert "bool stopped = cmd12_stop(true);" in EMMC_SRC
+assert "cmd12_stop(false);" in EMMC_SRC
+assert "write_byte_dat0(0xFDu)" not in EMMC_SRC
 
 for forbidden in ("gpio_pin_configure", "i2c_write", "i2s_configure", "wdt_install_timeout"):
     assert forbidden not in ADAPTER, f"unverified hardware access found: {forbidden}"
