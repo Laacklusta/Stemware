@@ -13,8 +13,8 @@
 #define SW_TE_BLOCK_SIZE 2048u
 #define SW_TE_STEM_COUNT 4u
 #define SW_TE_CHANNEL_COUNT 8u
-#define SW_TE_MAX_SONGS 60u
-#define SW_TE_MAX_ALBUM_SECTORS 0x7FFFFu
+#define SW_TE_MAX_SONGS 59u /* 60 x 136-byte entries do not fit after byte 82 in 8192 bytes. */
+#define SW_TE_MAX_ALBUM_SECTORS 0x76000u /* Solderless encoder's documented eMMC sector capacity. */
 #define SW_TE_MAGIC "ALBUM_PRESENT"
 #define SW_TE_MAGIC_SIZE 13u
 #define SW_TE_METADATA_SONG_OFFSET 82u
