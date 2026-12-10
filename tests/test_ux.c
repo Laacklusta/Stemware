@@ -59,6 +59,44 @@ int main(void) {
     assert(sw_ux_button(&u,SW_UX_BTN_TRACK_2,false,40));
     assert(u.gate_mask==0 && u.gate_consumed_mask==0 && u.muted_mask==0);
     assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,false,50));
+
+    /* Advanced loop latch: Function latches a held loop, Play aborts it. */
+    assert(sw_ux_init(&u,SW_UX_ADVANCED));
+    assert(sw_ux_button(&u,SW_UX_BTN_PLAY,true,0));
+    sw_ux_tick(&u,300);
+    assert(u.loop_active);
+    assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,true,310));
+    assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,false,320));
+    assert(u.loop_latched && u.loop_active);
+    assert(sw_ux_button(&u,SW_UX_BTN_PLAY,true,400));
+    assert(!u.loop_latched && !u.loop_active);
+    assert(sw_ux_button(&u,SW_UX_BTN_PLAY,false,410));
+
+    /* Advanced FF/REW speed is clamped and releasing the rocker unlatches it. */
+    assert(sw_ux_button(&u,SW_UX_BTN_NEXT,true,500));
+    assert(u.ff_active);
+    for (int i=0;i<12;i++) {
+        assert(sw_ux_button(&u,SW_UX_BTN_VOL_UP,true,510+i*2));
+        assert(sw_ux_button(&u,SW_UX_BTN_VOL_UP,false,511+i*2));
+    }
+    assert(u.playback_speed==7);
+    assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,true,540));
+    assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,false,541));
+    assert(u.ff_latched);
+    assert(sw_ux_button(&u,SW_UX_BTN_NEXT,true,550));
+    assert(!u.ff_latched && !u.ff_active);
+    assert(sw_ux_button(&u,SW_UX_BTN_NEXT,false,560));
+
+    /* Mode selection must not start while playback is running. */
+    assert(sw_ux_init(&u,SW_UX_BASIC));
+    assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,true,100));
+    assert(sw_ux_button(&u,SW_UX_BTN_PLAY,true,100));
+    sw_ux_set_transport(&u,SW_UX_TRANSPORT_PLAYING);
+    sw_ux_tick(&u,2500);
+    assert(!u.mode_select);
+    assert(sw_ux_button(&u,SW_UX_BTN_PLAY,false,2600));
+    assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,false,2610));
+
     puts("manual UX state machine: PASS");
     return 0;
 }
