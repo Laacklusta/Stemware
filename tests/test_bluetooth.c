@@ -41,5 +41,30 @@ int main(void)
     assert(!sw_bt_on_stream_started(&bt));
     assert(sw_bt_state(&bt) == SW_BT_FAILED);
     assert(!sw_bt_audio_routed(&bt));
+
+    /* Disabling after a failed pairing/stream transition must still issue a
+     * disconnect, rather than merely relabeling FAILED as DISABLED. */
+    f.fail_route = false;
+    assert(sw_bt_enable(&bt, false));
+    assert(sw_bt_state(&bt) == SW_BT_DISABLED);
+    assert(f.disconnect == 2u);
+
+    /* If restoring local output fails, FAILED must retain the fact that the
+     * Bluetooth route is still active. A later disable retries both cleanup
+     * operations before reporting DISABLED. */
+    assert(sw_bt_enable(&bt, true));
+    assert(sw_bt_connect_last_peer(&bt));
+    assert(sw_bt_on_connected(&bt));
+    assert(sw_bt_on_stream_started(&bt));
+    assert(sw_bt_audio_routed(&bt));
+    f.fail_route = true;
+    sw_bt_on_error(&bt);
+    assert(sw_bt_state(&bt) == SW_BT_FAILED);
+    assert(sw_bt_audio_routed(&bt));
+    f.fail_route = false;
+    assert(sw_bt_enable(&bt, false));
+    assert(sw_bt_state(&bt) == SW_BT_DISABLED);
+    assert(!sw_bt_audio_routed(&bt));
+    assert(f.disconnect == 3u);
     return 0;
 }
