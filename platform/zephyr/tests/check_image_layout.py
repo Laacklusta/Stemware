@@ -64,7 +64,7 @@ def check_elf(zd):
     elf_path = zd / f"{NAME}.elf"
     if not elf_path.exists():
         check(False, "linked Stemware ELF exists", str(elf_path))
-        return 0
+        return 0, None
     with elf_path.open("rb") as stream:
         elf = ELFFile(stream)
         symtab = elf.get_section_by_name(".symtab")
@@ -80,7 +80,7 @@ def check_elf(zd):
         ]
         if not loads:
             check(False, "ELF has loadable flash segments", "no PT_LOAD segments")
-            return 0
+            return 0, None
         low = min(address for address, _ in loads)
         high = max(address + size for address, size in loads)
         check(low >= APP_START, "no load segment below protected app origin",
