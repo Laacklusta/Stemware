@@ -30,10 +30,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - uses: mymindstorm/setup-emsdk@v14
-      - name: Compile actual C player and Guardian to WASM
+      - name: Compile actual C player, PCM audio engine, ADPCM decoder and Guardian
         run: |
           mkdir -p web/wasm
-          emcc firmware/src/player.c firmware/src/audio.c guardian/src/guardian.c wasm/bridge.c -Ifirmware/include -Iguardian/include -std=c11 -O2 -Wall -Wextra -Werror -s WASM=1 -s MODULARIZE=1 -s EXPORT_ES6=1 -s ENVIRONMENT=web -s ALLOW_MEMORY_GROWTH=1 -s EXPORTED_FUNCTIONS='["_sw_web_init","_sw_web_command","_sw_web_tick","_sw_web_set_stem","_sw_web_set_master","_sw_web_stem_gain","_sw_web_output_gain","_sw_web_transport","_sw_web_report","_sw_web_guardian_poll","_sw_web_feeds","_sw_web_faults","_sw_web_reboots","_sw_web_fault_service","_sw_web_upload_stem","_sw_web_upload_begin","_sw_web_upload_chunk","_sw_web_upload_finish","_sw_web_upload_abort","_sw_web_stem_frames","_sw_web_render","_sw_web_alloc","_sw_web_free"]' -s EXPORTED_RUNTIME_METHODS='["ccall","cwrap","HEAP16"]' -o web/wasm/stemware-core.js
+          emcc firmware/src/player.c firmware/src/audio.c firmware/src/ima_adpcm.c guardian/src/guardian.c wasm/bridge.c \
+            -Ifirmware/include -Iguardian/include \
+            -std=c11 -O2 -Wall -Wextra -Werror \
+            -s WASM=1 -s MODULARIZE=1 -s EXPORT_ES6=1 \
+            -s ENVIRONMENT=web -s ALLOW_MEMORY_GROWTH=1 \
+            -s EXPORTED_FUNCTIONS='["_sw_web_init","_sw_web_command","_sw_web_tick","_sw_web_set_stem","_sw_web_set_master","_sw_web_stem_gain","_sw_web_output_gain","_sw_web_transport","_sw_web_report","_sw_web_guardian_poll","_sw_web_feeds","_sw_web_faults","_sw_web_reboots","_sw_web_fault_service","_sw_web_upload_stem","_sw_web_upload_begin","_sw_web_upload_chunk","_sw_web_upload_finish","_sw_web_upload_abort","_sw_web_stem_frames","_sw_web_render","_sw_web_alloc","_sw_web_free","_sw_web_adpcm_reset","_sw_web_adpcm_decode","_sw_web_adpcm_predictor","_sw_web_adpcm_index"]' \
+            -s EXPORTED_RUNTIME_METHODS='["ccall","cwrap","HEAP16"]' \
+            -o web/wasm/stemware-core.js
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload static site
