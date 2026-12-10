@@ -24,6 +24,7 @@ RING_BUF_DECLARE(s_rx_ring, SW_USB_RX_RING_SIZE);
 static const struct device *s_cdc;
 static sw_marisko_emmc_t s_storage;
 static sw_marisko_usb_server_t s_server;
+static sw_sp1_disk_header_t s_committed_header; /* main-thread-only callback scratch */
 static bool s_started;
 static bool s_dtr_was_set;
 static int64_t s_last_command_ms;
@@ -153,11 +154,10 @@ static void cdc_song_committed(void *context, uint16_t song_index,
     sw_marisko_emmc_t *storage = context;
     if (storage == NULL || !storage->initialized) return;
 
-    sw_sp1_disk_header_t header;
-    if (!sw_sp1_disk_read_header(&storage->disk, &header)) return;
+    if (!sw_sp1_disk_read_header(&storage->disk, &s_committed_header)) return;
     audio_set_source(AUDIO_SRC_ADPCM);
-    audio_set_playlist(header.song_count, song_index);
-    audio_set_levels_enabled(header.version >= 2u);
+    audio_set_playlist(s_committed_header.song_count, song_index);
+    audio_set_levels_enabled(s_committed_header.version >= 2u);
     audio_load_song(start_block, audio_blocks);
 }
 
