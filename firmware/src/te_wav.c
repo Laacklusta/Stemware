@@ -4,7 +4,9 @@ static uint16_t u16(const uint8_t *p){return (uint16_t)((uint16_t)p[0]|((uint16_
 static uint32_t u32(const uint8_t *p){return (uint32_t)p[0]|((uint32_t)p[1]<<8)|((uint32_t)p[2]<<16)|((uint32_t)p[3]<<24);}
 static bool fail(sw_te_wav_t *w,sw_te_wav_error_t e){if(w)w->error=e;return false;}
 bool sw_te_wav_open(sw_te_wav_t *w,const uint8_t *b,size_t n){
- if(!w)return false; memset(w,0,sizeof(*w));w->error=SW_TE_WAV_ERROR_ARGUMENT;
+ if(!w) return false;
+ memset(w,0,sizeof(*w));
+ w->error=SW_TE_WAV_ERROR_ARGUMENT;
  if(!b||n<12u)return false;
  if(memcmp(b,"RIFF",4u)||memcmp(b+8,"WAVE",4u))return fail(w,SW_TE_WAV_ERROR_RIFF);
  uint32_t rs=u32(b+4);if(rs<4u||(uint64_t)rs+8u>n)return fail(w,SW_TE_WAV_ERROR_RIFF);
@@ -18,7 +20,8 @@ bool sw_te_wav_open(sw_te_wav_t *w,const uint8_t *b,size_t n){
    tag=u16(b+payload);ch=u16(b+payload+2u);rate=u32(b+payload+4u);
    byte_rate=u32(b+payload+8u);align=u16(b+payload+12u);bits=u16(b+payload+14u);fmt=true;
   }else if(!memcmp(ck,"data",4u)){
-   if(data)return fail(w,SW_TE_WAV_ERROR_CHUNK);data_off=payload;data_size=sz;data=true;
+   if(data) return fail(w,SW_TE_WAV_ERROR_CHUNK);
+   data_off=payload; data_size=sz; data=true;
   }
   uint64_t next=(uint64_t)payload+sz+(sz&1u);
   if(next>end){if((uint64_t)payload+sz==end)off=end;else return fail(w,SW_TE_WAV_ERROR_CHUNK);}
