@@ -75,7 +75,7 @@ bool sw_ux_button(sw_ux_t *u, sw_ux_button_t b, bool down, uint32_t now) {
         }
         if(tr>=0) {
             if(u->mode==SW_UX_BASIC) {
-                if(fn(u)) u->gate_mask|=(uint8_t)(1u<<tr);
+                if(fn(u)) { u->gate_mask|=(uint8_t)(1u<<tr); u->gate_consumed_mask|=(uint8_t)(1u<<tr); }
                 else u->track_solo_fired[tr]=false;
             } else if(u->track_select) {
                 u->selected_track=(uint8_t)tr; u->track_select=false;
@@ -120,7 +120,8 @@ bool sw_ux_button(sw_ux_t *u, sw_ux_button_t b, bool down, uint32_t now) {
     if(tr>=0) {
         uint8_t bit=(uint8_t)(1u<<tr);
         if(u->mode==SW_UX_BASIC) {
-            if(u->gate_mask&bit) u->gate_mask&=(uint8_t)~bit;
+            if(u->gate_consumed_mask&bit) { u->gate_consumed_mask&=(uint8_t)~bit; u->gate_mask&=(uint8_t)~bit; }
+            else if(u->gate_mask&bit) u->gate_mask&=(uint8_t)~bit;
             else if(u->track_solo_fired[tr]) u->solo_mask&=(uint8_t)~bit;
             else u->muted_mask^=bit;
         } else if(u->effect_active[u->selected_track] &&
@@ -142,6 +143,10 @@ bool sw_ux_button(sw_ux_t *u, sw_ux_button_t b, bool down, uint32_t now) {
         }
     }
     if(b==SW_UX_BTN_FUNCTION) {
+        /* Gate is momentary: releasing either Function or its Track key stops it.
+         * Keep gate_consumed_mask until the Track key is released so that a
+         * Function-first release cannot fall through into a mute toggle. */
+        if(u->mode==SW_UX_BASIC) u->gate_mask=0;
         if(u->mode!=SW_UX_BASIC && (u->effect_latched_mask&(1u<<u->selected_track))) {
             u->effect_latched_mask&=(uint8_t)~(1u<<u->selected_track);
             u->effect_active[u->selected_track]=false;
