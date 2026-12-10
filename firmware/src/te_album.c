@@ -196,7 +196,9 @@ bool sw_te_build_metadata(const char *album_title,
     put_u32_le(&metadata[13], total_sectors);
     metadata[17] = song_count;
 
-    if (!copy_text_field(&metadata[18], 64u, album_title, SW_TE_MAX_TEXT_BYTES, false))
+    const char *safe_album_title = (album_title == NULL || album_title[0] == '\0') ?
+                                  "untitled" : album_title;
+    if (!copy_text_field(&metadata[18], 64u, safe_album_title, SW_TE_MAX_TEXT_BYTES, false))
         return false;
 
     for (uint8_t i = 0u; i < song_count; ++i) {
@@ -204,9 +206,11 @@ bool sw_te_build_metadata(const char *album_title,
                                    (uint32_t)i * SW_TE_METADATA_SONG_SIZE];
         put_u32_le(&entry[0], extents[i].offset_sector);
         put_u32_le(&entry[4], extents[i].length_sectors);
+        const char *safe_song_title = (songs[i].title == NULL || songs[i].title[0] == '\0') ?
+                                      "untitled" : songs[i].title;
         if (!copy_text_field(&entry[8], 63u, songs[i].artist,
                              SW_TE_MAX_TEXT_BYTES, true) ||
-            !copy_text_field(&entry[71], 65u, songs[i].title,
+            !copy_text_field(&entry[71], 65u, safe_song_title,
                              SW_TE_MAX_TEXT_BYTES, false))
             return false;
     }
