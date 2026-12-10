@@ -8,11 +8,11 @@ The legacy transfer path is intentionally conservative and slow:
 
 - Serial port opened at 115200 baud.
 - Each write command (0x39) carries 136 bytes: a 32-bit chunk counter, a 32-bit absolute eMMC byte offset, and 128 data bytes.
-- The host sends chunks without waiting for an acknowledgement for each chunk.
+- The host sends chunks without waiting for an acknowledgement for each chunk. The browser requests 115200 baud, but this is USB CDC and that setting is not proof of the actual USB data rate; do not calculate real throughput from the baud field alone.
 - It polls the device write counter at sector boundaries (64 chunks = 8192 bytes) and uses the device's album verification command at completion.
 - The official Solderless help reports roughly ten minutes of transfer time per minute of audio.
 
-That is a factory-bootloader path. It is not the same as Stemware's Marisko/Rome 5-byte USB protocol, and the two media formats are not interchangeable.
+That is a factory-bootloader path. The official help's ten-minutes-per-minute figure is the clearest available performance estimate; the archive's separate ~10 KB/s estimate is a baud-rate calculation, not a verified measurement, and is inconsistent with that official estimate. That is a factory-bootloader path. It is not the same as Stemware's Marisko/Rome 5-byte USB protocol, and the two media formats are not interchangeable.
 
 Reference source snapshot:
 - `assets/solderless-2026-05-18/stemloader/js/stemloader.js`
