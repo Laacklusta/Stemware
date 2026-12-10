@@ -33,6 +33,10 @@ bool audio_shutdown(uint32_t timeout_ms);
 void audio_set_heartbeat_hook(void (*hook)(void));
 void audio_set_storage_busy(bool busy);
 
+/* Safe mode keeps USB/storage diagnostics available but blocks playback and
+ * song navigation after repeated crash/watchdog resets. */
+void audio_set_safe_mode(bool enabled);
+
 /* Select what the feed thread emits. */
 void audio_set_source(audio_source_t src);
 
