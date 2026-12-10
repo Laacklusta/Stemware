@@ -84,8 +84,12 @@ jobs:
           cat > FLASH-OFFSET.txt <<'EOF'
           Application image start: 0x00020000
           Application slot end (exclusive): 0x000DF000
-          Flash only to the application slot. Never full-chip erase.
-          This image has not been physically validated on an SP-1.
+          EXPERIMENTAL ONLY — NOT APPROVED FOR FLASHING.
+          Application image start: 0x00020000
+          Application slot end (exclusive): 0x000DF000
+          Factory Solderless host utility documents app slot end 0x000FF000.
+          The installed bootloader erase scope and image acceptance are unverified.
+          Do not flash until a separate hardware recovery plan and explicit approval.
           EOF
           cat stemware.bin.sha256
 
@@ -103,3 +107,4 @@ jobs:
             build-release/zephyr/.config
             build-release/zephyr/FLASH-OFFSET.txt
             stemware/docs/HARDWARE-TEST-PLAN.md
+            stemware/docs/FLASH-UPDATE-AUDIT.md
