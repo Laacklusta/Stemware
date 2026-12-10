@@ -25,7 +25,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - uses: mymindstorm/setup-emsdk@v14
-      - name: Compile actual C player, PCM audio engine, ADPCM and stock TE album codec, and Guardian
+      - name: Compile Marisko SP1F player, PCM audio engine, ADPCM decoder and Guardian
         run: |
           mkdir -p web/wasm
           emcc firmware/src/player.c firmware/src/audio.c firmware/src/ima_adpcm.c firmware/src/transfer.c guardian/src/guardian.c wasm/bridge.c \
