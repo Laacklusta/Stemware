@@ -27,11 +27,12 @@ static bool read_header_unlocked(sw_sp1_disk_t *d, sw_sp1_disk_header_t *h)
 uint32_t sw_sp1_disk_v3_level_blocks(uint32_t audio_blocks)
 {
     if (audio_blocks == 0u) return 0u;
-    const uint64_t raw_bytes =
+    /* Disk allocation stores the complete level array. The audio runtime
+     * may cache only its first 24 KiB, but that RAM limit must never shrink
+     * the on-disk extent or allow the next song to overlap level blocks. */
+    const uint64_t bytes =
         (((uint64_t)audio_blocks + SW_SP1_DISK_LEVEL_DECIM - 1u) /
          SW_SP1_DISK_LEVEL_DECIM) * SW_SP1_DISK_LEVEL_STEMS;
-    const uint64_t bytes = raw_bytes > SW_SP1_DISK_LEVEL_MAX_BYTES
-                         ? SW_SP1_DISK_LEVEL_MAX_BYTES : raw_bytes;
     return (uint32_t)((bytes + 511u) / 512u);
 }
 
