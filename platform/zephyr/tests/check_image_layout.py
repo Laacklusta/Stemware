@@ -8,7 +8,7 @@ from pathlib import Path
 from elftools.elf.elffile import ELFFile
 
 APP_START = 0x20000
-APP_END = 0xFF000
+APP_END = 0xDF000
 NAME = "stemware"
 
 REQUIRED_CONFIG = {
@@ -97,7 +97,7 @@ def check_map(zd):
     content = map_path.read_text(encoding="utf-8", errors="replace")
     match = re.search(r"^FLASH\s+(0x[0-9a-fA-F]+)\s+(0x[0-9a-fA-F]+)", content, re.M)
     if not match:
-        check(False, "FLASH region starts at 0x20000 and ends at 0xFF000",
+        check(False, "FLASH region starts at 0x20000 and ends at 0xDF000",
               "no FLASH region in map")
         return
     origin, length = (int(match.group(1), 16), int(match.group(2), 16))
