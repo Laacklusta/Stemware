@@ -22,6 +22,7 @@ target_sources(app PRIVATE
   ../../firmware/src/app.c
   ../../firmware/src/player.c
   ../../firmware/src/audio.c
+  ../../firmware/src/ima_adpcm.c
   ../../firmware/src/bluetooth.c
   ../../firmware/src/transfer.c
   ../../firmware/src/marisko_upload.c
