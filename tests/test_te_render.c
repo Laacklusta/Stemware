@@ -1,0 +1,20 @@
+#include "stemware/te_render.h"
+#include <assert.h>
+#include <stdint.h>
+#include <string.h>
+static uint8_t sector[SW_TE_SECTOR_SIZE];
+static bool read_sector(void*ctx,uint32_t s,uint8_t out[SW_TE_SECTOR_SIZE]){(void)ctx;(void)s;memcpy(out,sector,sizeof(sector));return true;}
+int main(void){
+ sw_te_album_song_t song={.offset_sector=1,.length_sectors=1};
+ /* Frame 0 and 1 encode eight signed 24-bit channels in the TE interleave. */
+ const int32_t v[8]={1000000,2000000,3000000,4000000,-5000000,-6000000,7000000,8000000};
+ for(uint8_t ch=0;ch<8;ch++){uint32_t o=ch*3u;sector[o]=(uint8_t)v[ch];sector[o+1]=(uint8_t)(v[ch]>>8);sector[o+2]=(uint8_t)(v[ch]>>16);}
+ sw_te_player_t p;assert(sw_te_player_init(&p,NULL,read_sector,&song,2));
+ uint16_t g[4]={32767,0,32767,0};int16_t out[4]={0};
+ assert(sw_te_render_frames(&p,g,out,2)==2);
+ assert(out[0]==-15625&&out[1]==-15625);
+ assert(out[2]==0&&out[3]==0); /* frame 1 is zero-filled in fixture */
+ assert(sw_te_render_frames(&p,g,out,1)==0);
+ assert(sw_te_player_position(&p)==2);
+ return 0;
+}
