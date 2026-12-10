@@ -144,9 +144,21 @@ int main(void)
     assert(!sw_sp1_disk_read_song(&d, 0u, &hidden));
     song = valid_song;
     song.block_start = 63u;
-    song.block_count = 2u; /* also exceeds physical capacity */
+    song.block_count = 2u; /* exceeds the committed allocator */
     memcpy(f.bytes[1], &song, sizeof(song));
     assert(!sw_sp1_disk_read_song(&d, 0u, &hidden));
+
+    /* A corrupt header allocator beyond the physical eMMC capacity must
+     * also fail, even when the catalog extent is inside that claimed range. */
+    sw_sp1_disk_header_t valid_header = h;
+    h.next_free_block = BLOCKS + 1u;
+    memcpy(f.bytes[0], &h, sizeof(h));
+    song = valid_song;
+    song.block_start = BLOCKS - 1u;
+    song.block_count = 1u;
+    memcpy(f.bytes[1], &song, sizeof(song));
+    assert(!sw_sp1_disk_read_song(&d, 0u, &hidden));
+    memcpy(f.bytes[0], &valid_header, sizeof(valid_header));
     memcpy(f.bytes[1], &valid_song, sizeof(valid_song));
     assert(sw_sp1_disk_read_song(&d, 0u, &hidden));
     assert(strcmp(hidden.name, "disk song") == 0);
