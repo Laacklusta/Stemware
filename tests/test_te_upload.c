@@ -223,6 +223,19 @@ int main(void)
     assert(sw_te_upload_state(&upload) == SW_TE_UPLOAD_FAILED);
     assert(invalid_meta.blocks[0][0] == 0u);
 
+    fake_emmc_t mismatched_size = {0};
+    ops = make_ops(&mismatched_size);
+    assert(sw_te_upload_begin(&upload, &ops, 3u));
+    reader = (memory_reader_t){.bytes=data,.offset=0u,.total=sizeof(data)};
+    assert(sw_te_upload_write_stream(&upload, 32u,
+        sw_transfer_crc32(data, sizeof(data)), read_memory, &reader));
+    uint8_t wrong_size_metadata[SW_TE_SECTOR_SIZE];
+    memcpy(wrong_size_metadata, metadata, sizeof(wrong_size_metadata));
+    wrong_size_metadata[13] = 4u; /* metadata claims four sectors; only three were transferred */
+    assert(!sw_te_upload_commit(&upload, wrong_size_metadata));
+    assert(sw_te_upload_error(&upload) == SW_TE_UPLOAD_ERROR_METADATA);
+    assert(mismatched_size.blocks[0][0] == 0u);
+
     assert(!sw_te_upload_begin(&upload, &ops, 2u));
     assert(sw_te_upload_error(&upload) == SW_TE_UPLOAD_ERROR_ARGUMENT);
     return 0;
