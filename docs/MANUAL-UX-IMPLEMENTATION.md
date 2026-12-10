@@ -30,3 +30,11 @@ This branch now connects a first pass of the manual-driven controls to the Maris
 - Zephyr opt-in hardware-runtime compile and ELF/RAM preflight must pass on the latest commit.
 - The CI preflight intentionally produces no BIN or HEX.
 - No flash image from this branch is approved for the user's SP-01. Physical audio, LED, button-ladder, power, codec and recovery testing remains required.
+
+## Additional investigation (Dec 10)
+
+- Confirmed the fitted CYBT-353027-02 / CYW20706 can act as an A2DP source for generic headset/speaker sinks using SBC. Infineon's official `mtb-example-btsdk-audio-watch` includes A2DP Source and supports the CYBT-353027-EVAL BSP; it is a candidate reference project, not drop-in firmware for the SP-1 module. The reference is at https://github.com/Infineon/mtb-example-btsdk-audio-watch and Infineon confirms the source-role support at https://community.infineon.com/t5/Studio-Bluetooth/CYBT-353027-02-be-used-as-an-audio-source/td-p/643096.
+- SP-1-dev hardware overview states the module is UART-configured and receives audio over I2S; the existing nRF audio output is 48 kHz/24-bit. Integration must verify whether the Bluetooth module's I2S input is independent/shared and whether its reference app expects PCM at a different width/rate.
+- Loop rocker currently routes to the loop-move API but the API deliberately re-anchors instead of jumping the ADPCM block pointer. ADPCM predictor history carries across blocks, so raw pointer seeking without replaying predictor state would glitch audio. A proper decoder replay/seek path remains necessary.
+- Speed/tape-stop remains unimplemented. Do not emulate it by repeating or dropping whole 128-frame blocks; that produces obvious stutter and is not a valid musical speed control.
+- PO/MIDI jack pin assignment is not yet verified from the source tree's hardware pinout. Do not drive guessed pins or connect external gear until the exact pinout and safe output circuit are confirmed.
