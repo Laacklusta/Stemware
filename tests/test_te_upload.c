@@ -10,6 +10,7 @@
 typedef struct {
     uint8_t blocks[FAKE_BLOCKS][SW_TE_UPLOAD_BLOCK_SIZE];
     bool active;
+    bool stock_te_mode;
     uint32_t next_block;
     uint32_t session_blocks;
     uint32_t writes;
@@ -24,6 +25,13 @@ typedef struct {
     uint32_t offset;
     uint32_t total;
 } memory_reader_t;
+
+static bool fake_validate_target(void *context, uint32_t total_sectors)
+{
+    fake_emmc_t *fake = (fake_emmc_t *)context;
+    return fake != NULL && fake->stock_te_mode && total_sectors >= 3u &&
+           (total_sectors - 1u) * SW_TE_UPLOAD_BLOCKS_PER_SECTOR <= FAKE_BLOCKS - SW_TE_UPLOAD_BLOCKS_PER_SECTOR;
+}
 
 static bool fake_multi_begin(void *context, uint32_t first, uint32_t count)
 {
@@ -100,6 +108,7 @@ static sw_te_upload_ops_t make_ops(fake_emmc_t *fake)
 {
     sw_te_upload_ops_t ops = {
         .context = fake,
+        .validate_target = fake_validate_target,
         .multi_begin = fake_multi_begin,
         .multi_write = fake_multi_write,
         .multi_end = fake_multi_end,
@@ -157,6 +166,7 @@ static void test_six_sector_batch(void)
     memcpy(data + 6u * SW_TE_SECTOR_SIZE, end_sector, SW_TE_SECTOR_SIZE);
 
     fake_emmc_t fake = {0};
+    fake.stock_te_mode = true;
     sw_te_upload_ops_t ops = make_ops(&fake);
     sw_te_upload_t upload;
     assert(sw_te_upload_begin(&upload, &ops, sectors));
@@ -221,6 +231,7 @@ int main(void)
 
     /* A persisted write rejected by the card is accepted after exact-address readback. */
     fake_emmc_t false_negative = {0};
+    false_negative.stock_te_mode = true;
     false_negative.fail_once = true;
     false_negative.persist_before_nak = true;
     false_negative.fail_block = 20u;
@@ -234,6 +245,7 @@ int main(void)
 
     /* A genuine rejected block is retried in a fresh CMD25 session at that address. */
     fake_emmc_t retry = {0};
+    retry.stock_te_mode = true;
     retry.fail_once = true;
     retry.persist_before_nak = false;
     retry.fail_block = 21u;
@@ -247,6 +259,7 @@ int main(void)
 
     /* CRC mismatch aborts before the metadata root is published. */
     fake_emmc_t bad_crc = {0};
+    bad_crc.stock_te_mode = true;
     ops = make_ops(&bad_crc);
     assert(sw_te_upload_begin(&upload, &ops, 3u));
     reader = (memory_reader_t){.bytes=data,.offset=0u,.total=sizeof(data)};
@@ -257,12 +270,14 @@ int main(void)
 
     /* Incomplete and malformed albums never publish metadata. */
     fake_emmc_t incomplete = {0};
+    incomplete.stock_te_mode = true;
     ops = make_ops(&incomplete);
     assert(sw_te_upload_begin(&upload, &ops, 3u));
     assert(!sw_te_upload_commit(&upload, metadata));
     assert(incomplete.blocks[0][0] == 0u);
 
     fake_emmc_t invalid_meta = {0};
+    invalid_meta.stock_te_mode = true;
     ops = make_ops(&invalid_meta);
     assert(sw_te_upload_begin(&upload, &ops, 3u));
     reader = (memory_reader_t){.bytes=data,.offset=0u,.total=sizeof(data)};
@@ -276,6 +291,7 @@ int main(void)
     assert(invalid_meta.blocks[0][0] == 0u);
 
     fake_emmc_t mismatched_size = {0};
+    mismatched_size.stock_te_mode = true;
     ops = make_ops(&mismatched_size);
     assert(sw_te_upload_begin(&upload, &ops, 3u));
     reader = (memory_reader_t){.bytes=data,.offset=0u,.total=sizeof(data)};
@@ -287,6 +303,12 @@ int main(void)
     assert(!sw_te_upload_commit(&upload, wrong_size_metadata));
     assert(sw_te_upload_error(&upload) == SW_TE_UPLOAD_ERROR_METADATA);
     assert(mismatched_size.blocks[0][0] == 0u);
+
+    fake_emmc_t wrong_mode = {0};
+    ops = make_ops(&wrong_mode);
+    assert(!sw_te_upload_begin(&upload, &ops, 3u));
+    assert(sw_te_upload_error(&upload) == SW_TE_UPLOAD_ERROR_STORAGE_MODE);
+    assert(wrong_mode.writes == 0u && wrong_mode.flushes == 0u);
 
     assert(!sw_te_upload_begin(&upload, &ops, 2u));
     assert(sw_te_upload_error(&upload) == SW_TE_UPLOAD_ERROR_ARGUMENT);
