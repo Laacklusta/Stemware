@@ -61,8 +61,10 @@ int main(void)
     /* Frame four returns to block zero, next 24-byte frame slot. */
     assert(f.sectors[0][24] == 0xFFu);
     assert(f.sectors[0][25] == 0x7Fu);
-    /* The second logical frame is physically in block two. */
-    assert(f.sectors[0][SW_TE_BLOCK_SIZE] == 0u);
+    /* Frames 1, 2 and 3 are physically in blocks 2, 1 and 3. */
+    assert(f.sectors[0][2u * SW_TE_BLOCK_SIZE] == 0x22u);
+    assert(f.sectors[0][SW_TE_BLOCK_SIZE] == 0x33u);
+    assert(f.sectors[0][3u * SW_TE_BLOCK_SIZE] == 0x44u);
 
     /* First sector has first MIDI clock tick and 80 BPM tempo (1500 samples/tick). */
     assert(f.sectors[0][2040] == 1u && f.sectors[0][2041] == 0u);
