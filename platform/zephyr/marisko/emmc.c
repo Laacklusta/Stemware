@@ -937,6 +937,12 @@ bool emmc_write_multi_end(void)
 {
 	if (!g_multi_active) return false;
 
+	/* The driver owns the exact session length as well as its upper bound.
+	 * Always terminate the card command safely, but never report a short
+	 * transfer as a successful session. */
+	const bool count_ok = g_mb_count == g_mb_expected;
+	if (!count_ok && g_mb_fail == 0u) g_mb_fail = 5u;
+
 	/* CMD25 is open-ended in the native eMMC path. Stop it with CMD12
 	 * (not the 0xFD stop token used by SPI-mode cards). Wakes uses CMD12
 	 * followed by the R1b busy wait; keep DAT0 released so the card can drive it. */
@@ -968,7 +974,7 @@ bool emmc_write_multi_end(void)
 	if (g_cache_enabled && done)
 		done = cmd6_switch(32, 1);
 	k_mutex_unlock(&s_bus_lock);   /* matches the lock taken in _begin() */
-	return stopped && done;
+	return stopped && done && count_ok;
 }
 
 /* ── CMD24 single-block write ────────────────────────────────────────────────── */
