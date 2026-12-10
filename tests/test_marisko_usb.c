@@ -250,10 +250,13 @@ int main(void)
     assert(!sw_marisko_usb_handle_one(&server)); /* multiblock rejected + disconnect */
     assert(readonly.output[0]==SW_MARISKO_USB_STATUS_OK);
     assert(readonly.output[517]==SW_MARISKO_USB_STATUS_OK);
-    assert(readonly.output[4623]==SW_MARISKO_USB_STATUS_ERR);
+    assert(readonly.output[5135]==SW_MARISKO_USB_STATUS_ERR);
+    assert(readonly.output[5140]==SW_MARISKO_USB_STATUS_ERR);
+    assert(readonly.output[5145]==SW_MARISKO_USB_STATUS_ERR);
+    assert(readonly.output[5150]==SW_MARISKO_USB_STATUS_ERR);
     assert(readonly.pause_calls==0u && readonly.written==0u &&
            readonly.committed==0u && readonly.aborts==0u);
-    assert(readonly.output_length==5u+512u+5u+4096u+5u+512u+5u+5u+5u+5u+5u);
+    assert(readonly.output_length==5u+512u+5u+4096u+5u+512u+5u+5u+5u+5u);
 
     /* Rome's read-only inspection commands return the raw 512-byte header and
      * all eight catalog blocks (4096 bytes) without touching storage. */
