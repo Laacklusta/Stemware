@@ -9,7 +9,7 @@ from pathlib import Path
 from elftools.elf.elffile import ELFFile
 
 APP_START = 0x20000
-APP_END = 0xDF000
+APP_END = 0xDF000  # Conservative linker boundary inside the 0x20000–0xFF000 app slot
 NAME = "stemware"
 
 REQUIRED_CONFIG = {
@@ -85,7 +85,7 @@ def check_elf(zd):
         high = max(address + size for address, size in loads)
         check(low >= APP_START, "no load segment below protected app origin",
               f"lowest LMA {low:#x}")
-        check(high <= APP_END, "no load segment reaches reserved storage/boot area",
+        check(high <= APP_END, "no load segment exceeds the conservative linker boundary",
               f"highest LMA end {high:#x}")
 
         # Verify the actual Cortex-M vector words at the application origin.
@@ -130,7 +130,7 @@ def check_elf(zd):
             reset_address = reset_vector & ~1
             check((reset_vector & 1) == 1 and
                   APP_START <= reset_address < APP_END,
-                  "reset vector is Thumb code inside the application slot",
+                  "reset vector is Thumb code inside the linked application region",
                   f"{reset_vector:#010x}")
         return high - low, expected_sp
 
@@ -143,12 +143,12 @@ def check_map(zd):
     content = map_path.read_text(encoding="utf-8", errors="replace")
     match = re.search(r"^FLASH\s+(0x[0-9a-fA-F]+)\s+(0x[0-9a-fA-F]+)", content, re.M)
     if not match:
-        check(False, "FLASH region starts at 0x20000 and ends at 0xDF000",
+        check(False, "FLASH region starts at 0x20000 and ends at conservative boundary 0xDF000",
               "no FLASH region in map")
         return
     origin, length = (int(match.group(1), 16), int(match.group(2), 16))
     check(origin == APP_START, "map FLASH origin is 0x20000", f"{origin:#x}")
-    check(origin + length == APP_END, "map FLASH end is 0xDF000",
+    check(origin + length == APP_END, "map FLASH end is conservative boundary 0xDF000",
           f"{origin + length:#x}")
     vector = re.search(r"^\s+(0x[0-9a-fA-F]+)\s+_vector_table\s*$", content, re.M)
     check(vector is not None and int(vector.group(1), 16) == APP_START,
@@ -177,7 +177,7 @@ def check_bin(zd, span, expected_sp):
               f"vector {initial_sp:#010x}, expected {expected_sp:#010x}")
         check((reset_vector & 1) == 1 and
               APP_START <= reset_address < APP_END,
-              "BIN reset vector is Thumb code inside the application slot",
+              "BIN reset vector is Thumb code inside the linked application region",
               f"{reset_vector:#010x}")
     else:
         check(False, "BIN contains Cortex-M vector words", f"only {len(data)} bytes")
