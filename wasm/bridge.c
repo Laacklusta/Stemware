@@ -144,7 +144,7 @@ int sw_web_te_encoder_test(void) {
  uint8_t end_sector[SW_TE_SECTOR_SIZE];
  sw_te_build_end_sector(end_sector);
  sw_te_album_t parsed;
- if(!sw_te_parse_album(metadata,end_sector,SW_TE_MAX_ALBUM_SECTORS,&parsed))return 0;
+ if(!sw_te_parse_album(metadata,&end_sector[SW_TE_SECTOR_SIZE - SW_TE_MAGIC_SIZE],SW_TE_MAX_ALBUM_SECTORS,&parsed))return 0;
  return memcmp(metadata,SW_TE_MAGIC,SW_TE_MAGIC_SIZE)==0 &&
         extent.offset_sector==1u && extent.length_sectors==1u &&
         total==3u && parsed.song_count==1u &&
