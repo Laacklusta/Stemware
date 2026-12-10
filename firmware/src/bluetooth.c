@@ -31,19 +31,32 @@ bool sw_bt_enable(sw_bt_t *bt, bool enabled)
 {
     if (bt == NULL || !bt->initialized) return false;
     if (enabled) {
-        if (bt->state == SW_BT_FAILED) bt->state = SW_BT_IDLE;
+        /* FAILED can mean disconnect or output-route recovery failed. Do not
+         * silently forget that state and start a new connection over it. */
+        if (bt->state == SW_BT_FAILED) {
+            if (!bt->ops.disconnect(bt->ops.context) || !route(bt, false))
+                return false;
+            bt->state = SW_BT_IDLE;
+        }
         bt->enabled = true;
         if (bt->state == SW_BT_DISABLED) bt->state = SW_BT_IDLE;
         return true;
     }
 
     bt->enabled = false;
+    /* A failed transition may still leave the radio connected or the audio
+     * mux routed to Bluetooth. Always issue disconnect from FAILED, and
+     * restore local output before declaring Bluetooth disabled. */
     if (bt->state == SW_BT_PAIRING || bt->state == SW_BT_CONNECTING ||
-        bt->state == SW_BT_CONNECTED || bt->state == SW_BT_STREAMING) {
+        bt->state == SW_BT_CONNECTED || bt->state == SW_BT_STREAMING ||
+        bt->state == SW_BT_FAILED) {
         if (!bt->ops.disconnect(bt->ops.context) || !route(bt, false)) {
             bt->state = SW_BT_FAILED;
             return false;
         }
+    } else if (!route(bt, false)) {
+        bt->state = SW_BT_FAILED;
+        return false;
     }
     bt->state = SW_BT_DISABLED;
     return true;
