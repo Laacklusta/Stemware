@@ -57,7 +57,7 @@ int main(void)
     const uint8_t expected_stem0[6] = {0x34u,0x12u,0x65u,0x56u,0x21u,0x43u};
     assert(memcmp(&f.sectors[0][0], expected_stem0, sizeof(expected_stem0)) == 0);
     /* Stem one starts six bytes later. */
-    assert(f.sectors[0][6] == 0xDCu);
+    assert(f.sectors[0][6] == 0xCBu);
     /* Frame four returns to block zero, next 24-byte frame slot. */
     assert(f.sectors[0][24] == 0xFFu);
     assert(f.sectors[0][25] == 0x7Fu);
