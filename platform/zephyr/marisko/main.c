@@ -992,8 +992,6 @@ int main(void)
 		}
 	}
 	feed_wdt();
-    /* Only start the journal-clear window after hardware init and Guardian startup. */
-    s_crash_clear_deadline_ms = k_uptime_get() + 30000;
 
 	/* Play/pause, vol +/-, and the prev/next rocker are polled in ui_main(),
 	 * not here -- see the big comment there for why. Jack-sense stays in this
@@ -1023,6 +1021,9 @@ int main(void)
 			ui_main, NULL, NULL, NULL,
 			K_PRIO_PREEMPT(1), 0, K_NO_WAIT);
 	k_thread_name_set(&s_ui_thread, "ui");
+
+    /* Start the stable-boot window only after hardware and both runtime threads are up. */
+    s_crash_clear_deadline_ms = k_uptime_get() + 30000;
 
 	int64_t off_hold_start = 0;   /* 0 = not currently holding function */
 	bool    fn_raw_prev = false;  /* physical P0.27 state, for detecting a full release */
