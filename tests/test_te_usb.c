@@ -39,9 +39,10 @@ int main(void){
  add_header(&io,SW_TE_USB_CMD_ALBUM_BATCH,6u);p16(io.input+io.in_len,32u);
  p32(io.input+io.in_len+2u,sw_transfer_crc32(data,sizeof(data)));io.in_len+=6u;memcpy(io.input+io.in_len,data,sizeof(data));io.in_len+=sizeof(data);
  add_header(&io,SW_TE_USB_CMD_ALBUM_COMMIT,SW_TE_SECTOR_SIZE);memcpy(io.input+io.in_len,metadata,sizeof(metadata));io.in_len+=sizeof(metadata);
- assert(sw_te_usb_handle_one(&server));assert(sw_te_usb_upload_active(&server));
- assert(sw_te_usb_handle_one(&server));assert(sw_te_usb_upload_active(&server));
- assert(sw_te_usb_handle_one(&server));assert(!sw_te_usb_upload_active(&server));
+ assert(sw_te_usb_handle_one(&server));assert(!sw_te_usb_upload_active(&server)); /* capabilities */
+ assert(sw_te_usb_handle_one(&server));assert(sw_te_usb_upload_active(&server)); /* begin */
+ assert(sw_te_usb_handle_one(&server));assert(sw_te_usb_upload_active(&server)); /* batch */
+ assert(sw_te_usb_handle_one(&server));assert(!sw_te_usb_upload_active(&server)); /* commit */
  assert(io.in_pos==io.in_len&&io.out_len==28u);
  assert(io.output[0]==SW_TE_USB_STATUS_OK&&g32(io.output+1u)==SW_TE_USB_CAPABILITY_BYTES);
  assert(io.output[5]==SW_TE_USB_PROTOCOL_VERSION&&io.output[6]==SW_TE_UPLOAD_MAX_BATCH&&io.output[7]==0u);
