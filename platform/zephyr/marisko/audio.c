@@ -340,6 +340,42 @@ static void decode_block(const uint8_t *blk, int32_t *buf)
 	 * cycle. */
 	uint8_t gate_mask = s_gate_mask;
 	bool gate_on = (s_cur_block % GATE_CYCLE_BLOCKS) < (GATE_CYCLE_BLOCKS / 2u);
+
+	/* Preserve Marisko's original low-cost decode/mix hot path whenever no
+	 * Stemware-only effect or Basic gate is active. The manual controls are
+	 * an overlay: they must not make ordinary playback pay per-sample DSP
+	 * branching or delay-line work. */
+	bool dsp_active = gate_mask != 0u;
+	for (int stem = 0; stem < 4; stem++)
+		if (s_fx_enabled[stem] && s_fx_type[stem] != FX_NONE) dsp_active = true;
+	if (!dsp_active) {
+		for (uint32_t i = 0; i < FRAMES_PER_BLOCK; i++) {
+			int32_t l = 0, r = 0;
+			for (int stem = 0; stem < 4; stem++) {
+				uint32_t ol = (uint32_t)stem * 128u + i / 2u;
+				uint32_t or_ = (uint32_t)stem * 128u + 64u + i / 2u;
+				uint8_t bl = blk[ol], br = blk[or_];
+				uint8_t nl = sw_ima_adpcm_unpack_nibble(bl, (uint8_t)(i & 1u));
+				uint8_t nr = sw_ima_adpcm_unpack_nibble(br, (uint8_t)(i & 1u));
+				int32_t g = s_stem_gain[stem];
+				l += (adpcm_step(nl, stem * 2) * g) >> 8;
+				r += (adpcm_step(nr, stem * 2 + 1) * g) >> 8;
+			}
+			l >>= 2; r >>= 2;
+			if (l > 32767) l = 32767;
+			if (l < -32768) l = -32768;
+			if (r > 32767) r = 32767;
+			if (r < -32768) r = -32768;
+			int32_t al = l < 0 ? -l : l, ar = r < 0 ? -r : r;
+			if (al > bufpeak) bufpeak = al;
+			if (ar > bufpeak) bufpeak = ar;
+			buf[2 * i] = (int32_t)(l << 8);
+			buf[2 * i + 1] = (int32_t)(r << 8);
+		}
+		if (bufpeak > s_peak) s_peak = bufpeak;
+		return;
+	}
+
 	for (uint32_t i = 0; i < FRAMES_PER_BLOCK; i++) {
 		int32_t l = 0, r = 0;
 		/* Mix all 4 stems: each stem = 128 bytes (64 L + 64 R) */
