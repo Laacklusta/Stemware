@@ -89,6 +89,14 @@ assert "sw_marisko_emmc_watchdog_feed();" in EMMC_UTIL
 assert "if (!connected ||" not in USB_ADAPTER, "raw Rome/libusb clients may not assert DTR"
 assert "SW_USB_UPLOAD_IDLE_TIMEOUT_MS" in USB_ADAPTER, "raw libusb disconnects need a bounded orphan-session timeout"
 
+# Keep the native eMMC CMD25 data framing aligned with Wakes' hardware-verified
+# sequence: Nwr idle byte, start token, payload/CRC, explicit end bit, CMD12.
+assert "s_spim_tx[0]   = 0xFFu;" in EMMC_UTIL or "s_spim_tx[0]   = 0xFFu;" in (ROOT / "platform/zephyr/marisko/emmc.c").read_text(encoding="utf-8")
+assert "s_spim_tx[1]   = 0xFEu;" in (ROOT / "platform/zephyr/marisko/emmc.c").read_text(encoding="utf-8")
+assert "fast_clock_pulse();" in (ROOT / "platform/zephyr/marisko/emmc.c").read_text(encoding="utf-8")
+assert "bool stopped = cmd12_stop();" in (ROOT / "platform/zephyr/marisko/emmc.c").read_text(encoding="utf-8")
+assert "write_byte_dat0(0xFDu)" not in (ROOT / "platform/zephyr/marisko/emmc.c").read_text(encoding="utf-8")
+
 for forbidden in ("gpio_pin_configure", "i2c_write", "i2s_configure", "wdt_install_timeout"):
     assert forbidden not in ADAPTER, f"unverified hardware access found: {forbidden}"
 
