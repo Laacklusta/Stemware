@@ -25,6 +25,7 @@ static const struct device *s_cdc;
 static sw_marisko_emmc_t s_storage;
 static sw_marisko_usb_server_t s_server;
 static sw_sp1_disk_header_t s_committed_header; /* main-thread-only callback scratch */
+static sw_sp1_disk_header_t s_startup_header; /* init-only song scan scratch */
 static bool s_started;
 static bool s_dtr_was_set;
 static int64_t s_last_command_ms;
@@ -184,15 +185,14 @@ bool sw_marisko_usb_zephyr_init(void)
         return false;
     }
 
-    sw_sp1_disk_header_t disk_header;
-    if (sw_sp1_disk_read_header(&s_storage.disk, &disk_header)) {
-        audio_set_levels_enabled(disk_header.version >= 2u);
-        for (uint16_t i = 0u; i < disk_header.song_count; ++i) {
+    if (sw_sp1_disk_read_header(&s_storage.disk, &s_startup_header)) {
+        audio_set_levels_enabled(s_startup_header.version >= 2u);
+        for (uint16_t i = 0u; i < s_startup_header.song_count; ++i) {
             sw_sp1_disk_song_t song;
             if (sw_sp1_disk_read_song(&s_storage.disk, i, &song) &&
                 song.name[0] != '\0' && song.block_count != 0u) {
                 audio_set_source(AUDIO_SRC_ADPCM);
-                audio_set_playlist(disk_header.song_count, i);
+                audio_set_playlist(s_startup_header.song_count, i);
                 audio_load_song(song.block_start, song.block_count);
                 break;
             }
