@@ -48,7 +48,7 @@ Stemware now records a compact crash/watchdog breadcrumb in the nRF52840 GPREGRE
 ## Known limitations
 
 - No physical SP-1 validation has been completed.
-- The installed bootloader's exact image acceptance and Solderless recovery path are not independently verified; linker/map checks alone do not authorize flashing.
+- The installed bootloader's exact image acceptance and Solderless recovery path are not independently verified; linker/map checks alone do not authorize flashing. Rome's current flasher accepts images up to 0xF0000 from app origin 0x20000 and sends an erase command before writing; Stemware is constrained to the smaller Marisko app partition ending at 0xDF000, but the bootloader's actual erase scope and validation rules remain unknown. See docs/FLASH-UPDATE-AUDIT.md.
 - The SP1F v2/v3 metadata discrepancy in public Marisko references remains unresolved even though the audio payload decoder/layout matches.
 - Bluetooth A2DP source/headphone support is still outstanding.
 - This candidate is experimental and is not a daily-use release until the above tests pass.
