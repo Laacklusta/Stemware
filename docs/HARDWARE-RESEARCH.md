@@ -14,6 +14,12 @@ The expanded, machine-checked pin contract lives in `platform/sp01/include/stemw
 
 The public pinout identifies I2S DOUT P1.09, LRCLK P0.11, BCLK P0.12 and oscillator enable P0.13. Wakes' pinctrl explicitly configures nRF SCK and LRCK as inputs: the external 3.072 MHz oscillator drives BCLK and the CS42L42 is LRCLK master. Marisko uses the same SCK/LRCK slave pin configuration. This confirms the shared board clock topology; it does not establish Bluetooth-module clock wiring or prove the CYBT module can accept the current player stream.
 
+### eMMC multi-block command cross-check
+
+The pinned Wakes implementation at commit `4956b79cc4465cc6a5e88346c35d03ea69e3f333` makes an important read/write distinction that matches Stemware's CMD25 correction: Wakes uses CMD23 + CMD18 for closed-ended burst **reads**, but keeps burst **writes** open-ended as CMD25 terminated by CMD12. Its source comments report hardware verification of thousands of CMD25 blocks and explicitly warn against importing the read-side CMD23 sequence into the write path. This independently supports Stemware PR #2's removal of CMD23 before CMD25.
+
+Wakes also documents readback verification after writes because earlier hardware runs observed stale data despite apparently accepted write tokens. Stemware's upload core therefore keeps post-write readback/retry and ambiguous-burst recovery as correctness requirements, not optional speed optimizations. Wakes' SPIM3 path additionally documents nRF52840 anomaly handling and a slow bit-banged retry path; those details must be preserved if the fast DMA path is ever changed.
+
 ### Audio payload cross-check
 
 The Marisko reference `app/src/disk.h` and `app/src/audio.c` directly corroborate the 512-byte audio payload: four stereo stems/eight IMA-ADPCM channels, 128 samples per channel, 64 bytes per channel, low nibble first, and per-channel predictor/index state carried across blocks from an initial zero state. Stemware's shared decoder table and update algorithm were compared against the Marisko implementation and match. See `docs/AUDIO-FORMAT.md` for offsets and the Rome v3 header/catalog/level-block cross-check. The older upstream Marisko disk.h version constant is stale relative to Rome's v3 writer and audio-level comments.
