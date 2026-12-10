@@ -125,6 +125,32 @@ int main(void)
     assert(sw_sp1_disk_read_song(&d,0u,&song));
     assert(strcmp(song.name,"disk song")==0);
     assert(song.block_start==9u&&song.block_count==2u);
+
+    /* Catalog extents are untrusted: reject underflow, zero-length and
+     * allocator/capacity overruns before callers can read song data. */
+    sw_sp1_disk_song_t valid_song = song;
+    song.block_start = 8u;
+    song.block_count = 1u;
+    memcpy(f.bytes[1], &song, sizeof(song));
+    assert(!sw_sp1_disk_read_song(&d, 0u, &hidden));
+    song = valid_song;
+    song.block_count = 0u;
+    memcpy(f.bytes[1], &song, sizeof(song));
+    assert(!sw_sp1_disk_read_song(&d, 0u, &hidden));
+    song = valid_song;
+    song.block_start = 11u;
+    song.block_count = 2u; /* exceeds committed next_free_block (12) */
+    memcpy(f.bytes[1], &song, sizeof(song));
+    assert(!sw_sp1_disk_read_song(&d, 0u, &hidden));
+    song = valid_song;
+    song.block_start = 63u;
+    song.block_count = 2u; /* also exceeds physical capacity */
+    memcpy(f.bytes[1], &song, sizeof(song));
+    assert(!sw_sp1_disk_read_song(&d, 0u, &hidden));
+    memcpy(f.bytes[1], &valid_song, sizeof(valid_song));
+    assert(sw_sp1_disk_read_song(&d, 0u, &hidden));
+    assert(strcmp(hidden.name, "disk song") == 0);
+
     assert(sw_sp1_disk_read_catalog_block(&d,0u,raw_catalog));
     assert(memcmp(raw_catalog,"disk song",9u)==0);
 
