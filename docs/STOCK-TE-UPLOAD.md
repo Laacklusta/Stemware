@@ -74,7 +74,15 @@ te_album_pack_stems --stems <output.tealbum> <album-title> <track-title> <artist
 ```
 ```
 
-Each input WAV must be classic integer PCM, signed 24-bit, 48 kHz, with 1–8 interleaved channels. Missing channels are silent. The combined-WAV mode accepts classic integer PCM, signed 24-bit, 48 kHz, 1–8 interleaved channels; missing channels are silent. The four-stem mode requires classic PCM 16-bit stereo at 48 kHz, pads shorter stems with silence, and converts each sample to signed 24-bit. It does not resample or accept compressed/non-PCM sources; use a converter first when files don't meet these strict formats. The combined-WAV `te_album_pack` currently preloads source WAV buffers, so large albums can require substantial desktop RAM. The four-stem `te_album_pack_stems` is file-backed: it opens at most four source files for the active track, caches one frame, and uses the encoder's one-sector scratch buffer; it writes the generated album image sector-by-sector. Both tools create host-side images only; neither connects to or writes the SP-1.
+Each input WAV must be classic integer PCM, signed 24-bit, 48 kHz, with 1–8 interleaved channels. Missing channels are silent. The combined-WAV mode accepts classic integer PCM, signed 24-bit, 48 kHz, 1–8 interleaved channels; missing channels are silent. The four-stem mode requires classic PCM 16-bit stereo at 48 kHz, pads shorter stems with silence, and converts each sample to signed 24-bit. It does not resample or accept compressed/non-PCM sources; use a converter first when files don't meet these strict formats.
+
+For folder-oriented use, `tools/te_album_pack_folder.py` discovers track subfolders in case-insensitive alphabetical order and invokes the file-backed stems packer. Each track subfolder must contain `drums.wav`, `bass.wav`, `vocals.wav`, and `other.wav`. The album title defaults to the folder name; `--artist` and `--bpm` supply defaults, while optional `artist.txt` and `bpm.txt` inside a track folder override them. Example:
+
+```powershell
+python tools/te_album_pack_folder.py build/te_album_pack_stems "Album Folder" album.tealbum --artist "Artist Name" --bpm 80
+```
+
+The resulting `album.tealbum` is then the input to the ROMe `te-album` transfer command. The combined-WAV `te_album_pack` currently preloads source WAV buffers, so large albums can require substantial desktop RAM. The four-stem `te_album_pack_stems` is file-backed: it opens at most four source files for the active track, caches one frame, and uses the encoder's one-sector scratch buffer; it writes the generated album image sector-by-sector. Both tools create host-side images only; neither connects to or writes the SP-1.
 
 ## Portable USB upload server milestone
 
