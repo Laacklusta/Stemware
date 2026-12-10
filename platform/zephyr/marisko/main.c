@@ -695,8 +695,17 @@ static void ui_main(void *a, void *b, void *c)
 				play_prev = true;
 			}
 		} else if (!uploading_now) {
-			if (mode_chord_candidate || mode_select || mode_chord_handled) {
+			if (mode_chord_candidate) {
 				if (!play_now) play_prev = false;
+			} else if (mode_select) {
+				if (play_now && !play_prev) {
+					s_user_mode = pending_mode;
+					mode_select = false;
+					mode_chord_handled = false;
+					track_select = false;
+					play_suppressed_until_release = true;
+				}
+				play_prev = play_now;
 			} else {
 				if (play_now && !play_prev) {
 					play_press_ms = k_uptime_get();
