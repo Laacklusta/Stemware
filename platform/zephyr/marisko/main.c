@@ -970,9 +970,6 @@ int main(void)
 			feed_wdt();
 		}
 	}
-    /* Crash safe mode retains read-only USB diagnostics but rejects all song writes. */
-    if (s_safe_mode) sw_marisko_usb_zephyr_set_read_only(true);
-
 	/* Restore saved master volume without rewriting any disk metadata. */
 	static disk_header_t s_dh;
 	if (disk_read_header(&s_dh) &&
