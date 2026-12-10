@@ -94,6 +94,11 @@ assert "NRF_WDT->RR" not in EMMC_UTIL, "Marisko driver must not bypass Guardian 
 assert "sw_marisko_emmc_watchdog_feed();" in EMMC_UTIL
 assert "if (!connected ||" not in USB_ADAPTER, "raw Rome/libusb clients may not assert DTR"
 assert "SW_USB_UPLOAD_IDLE_TIMEOUT_MS" in USB_ADAPTER, "raw libusb disconnects need a bounded orphan-session timeout"
+assert "static atomic_t s_rx_overflow;" in USB_ADAPTER
+assert "atomic_set(&s_rx_overflow, 1);" in USB_ADAPTER
+assert "if (atomic_get(&s_rx_overflow) != 0) return false;" in USB_ADAPTER
+assert "sw_marisko_usb_disconnect(&s_server);" in USB_ADAPTER
+assert "atomic_set(&s_rx_overflow, 0);" in USB_ADAPTER
 
 # Keep the native eMMC CMD25 data framing aligned with Wakes' hardware-verified
 # sequence: Nwr idle byte, start token, payload/CRC, explicit end bit, CMD12.
