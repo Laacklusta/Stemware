@@ -129,7 +129,7 @@ bool sw_te_upload_write_stream(sw_te_upload_t *upload, uint16_t count,
                                  upload->blocks_written;
         const uint32_t after_this = upload->data_blocks -
                                     upload->blocks_written - 1u;
-        if (!write_with_recovery(upload, address, after_this, block))
+        if (!write_with_recovery(upload, address, remaining, block))
             return fail(upload, SW_TE_UPLOAD_ERROR_VERIFY);
 
         upload->blocks_written++;
