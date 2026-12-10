@@ -591,21 +591,6 @@ static void ui_main(void *a, void *b, void *c)
 		 * function or that stem's button is released. */
 		bool fn_held_now = !(NRF_P0->IN & (1u << 27));   /* active-low */
 		int64_t gesture_now_ms = k_uptime_get();
-		bool mode_chord_now = fn_held_now && play_now && !audio_is_playing() && !uploading_now;
-		if (mode_chord_now) {
-			if (!mode_chord_candidate) mode_chord_started_ms = gesture_now_ms;
-			mode_chord_candidate = true;
-			if (gesture_now_ms - mode_chord_started_ms >= 1800) {
-				mode_select = true;
-				mode_chord_handled = true;
-				pending_mode = s_user_mode;
-			}
-		} else if (!fn_held_now && !play_now) {
-			if (mode_select) s_user_mode = pending_mode;
-			mode_select = false;
-			mode_chord_candidate = false;
-			mode_chord_handled = false;
-		}
 		if (mode_chord_candidate || mode_select) {
 			s_fn_hold_tainted = true;
 			s_gate_gesture = false;
@@ -666,6 +651,21 @@ static void ui_main(void *a, void *b, void *c)
 		 * -- reuse that read rather than sampling AIN0 twice. Window per the
 		 * original main()-loop code: idle≈0, play≈1808, track1≈210. */
 		bool play_now = debounce(ain0 >= 1650 && ain0 <= 1980, &db_play);
+		bool mode_chord_now = fn_held_now && play_now && !audio_is_playing() && !uploading_now;
+		if (mode_chord_now) {
+			if (!mode_chord_candidate) mode_chord_started_ms = gesture_now_ms;
+			mode_chord_candidate = true;
+			if (gesture_now_ms - mode_chord_started_ms >= 1800) {
+				mode_select = true;
+				mode_chord_handled = true;
+				pending_mode = s_user_mode;
+			}
+		} else if (!fn_held_now && !play_now) {
+			if (mode_select) s_user_mode = pending_mode;
+			mode_select = false;
+			mode_chord_candidate = false;
+			mode_chord_handled = false;
+		}
 		if (play_suppressed_until_release) {
 			/* A press begun during upload must not turn into a surprise Play
 			 * when the transfer finishes. Require a fresh release/press cycle. */
@@ -732,15 +732,30 @@ static void ui_main(void *a, void *b, void *c)
 				vol_step = -1;
 			}
 		}
-		if (looping_now) {
+		if (mode_select && vol_step != 0) {
+			int next_mode = (int)pending_mode + vol_step;
+			if (next_mode < 0) next_mode = 3;
+			if (next_mode > 3) next_mode = 0;
+			pending_mode = (uint8_t)next_mode;
+			s_fn_hold_tainted = true;
+		} else if (fn_held_now && s_user_mode != 0u && vol_step != 0) {
+			int next_fx = (int)fx_variation[selected_track] + vol_step;
+			if (next_fx < 0) next_fx = 0;
+			if (next_fx > 3) next_fx = 3;
+			fx_variation[selected_track] = (uint8_t)next_fx;
+			audio_set_effect(selected_track, fx_type[selected_track],
+			                 fx_variation[selected_track], fx_enabled[selected_track]);
+			s_fn_hold_tainted = true;
+		} else if (looping_now) {
 			if (vol_step != 0) audio_loop_change_divider(vol_step);
 		} else if (vol_step > 0 && s_vol_level < 7) s_vol_level++;
 		else if (vol_step < 0 && s_vol_level > 0) s_vol_level--;
 		else vol_step = 0;
-		if (vol_step != 0 && !looping_now) {
+		if (vol_step != 0 && !looping_now && !mode_select &&
+		    !(fn_held_now && s_user_mode != 0u)) {
 			if (s_hp_out) hp_apply_level(s_vol_level);
 			else          codec_speaker_volume(vol_r46[s_vol_level]);
-			s_meter_ticks = 120;   /* ~1 s of volume bar at this thread's 8 ms tick */
+			s_meter_ticks = 120;
 		}
 		/* Persist volume on RELEASE, not per step: a held vol button auto-repeats
 		 * every ~70 ms, and writing eMMC that often would wear the card for no
@@ -826,7 +841,13 @@ static void ui_main(void *a, void *b, void *c)
 				pwm1_set_duty(NUM_PB_LEDS - 1 - s, (uint16_t)b);
 			}
 
-			if (audio_loop_active()) {
+			if (mode_select) {
+				for (int s = 0; s < NUM_TRK_LEDS; s++)
+					pwm0_set_duty(s, s == pending_mode ? PWM_TOP : 0);
+			} else if (s_user_mode != 0u && !playing) {
+				for (int s = 0; s < NUM_TRK_LEDS; s++)
+					pwm0_set_duty(s, s == selected_track ? PWM_TOP : 0);
+			} else if (audio_loop_active()) {
 				/* While Play is held, the track row shows the selected divider. */
 				int lit = 1 + (audio_loop_div_idx() * (NUM_TRK_LEDS - 1)) /
 				              (audio_loop_div_count() - 1);
