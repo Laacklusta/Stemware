@@ -42,8 +42,8 @@ typedef enum {
  * Storage/catalog adapter. Implementations must bound every wait and feed the
  * bootloader-owned watchdog from long-running loops. multi_begin owns the
  * eMMC bus until multi_end. commit must close/flush the card write cache before
- * reporting success and must update catalog metadata only after all data blocks
- * have been written.
+ * reporting success and must publish catalog metadata only after all data blocks
+ * are durable.
  */
 typedef struct {
     void *context;
@@ -85,8 +85,9 @@ typedef struct {
     void *progress_context;
 } sw_marisko_upload_t;
 
-/* Begin reserves a provisional catalog entry using the Marisko disk adapter.
- * name is exactly 24 bytes; byte 23 is forced to NUL as on the original path. */
+/* Begin reserves a RAM-only pending catalog slot; it is not visible on disk
+ * until commit has flushed the audio/level extent. name is exactly 24 bytes;
+ * byte 23 is forced to NUL as on the original path. */
 bool sw_marisko_upload_begin(sw_marisko_upload_t *upload,
                              const sw_marisko_upload_ops_t *ops,
                              const uint8_t name[SW_MARISKO_NAME_SIZE],
