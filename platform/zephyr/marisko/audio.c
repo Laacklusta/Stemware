@@ -9,6 +9,7 @@
 
 #include <zephyr/device.h>
 #include <zephyr/drivers/i2s.h>
+#include <zephyr/kernel.h>
 
 /* 24-bit SWIDTH, stereo, 48 kHz. Per the nRF52840 PS (I2S → EasyDMA), a memory
  * word at SWIDTH=24Bit holds "one right-aligned 24-bit sample sign extended to
@@ -206,6 +207,8 @@ static volatile int32_t  s_peak;          /* peak-hold since last read (v1 LED V
 static volatile uint32_t s_recoveries;    /* TX underrun recoveries (alloc timeout → DROP/START) */
 static volatile uint32_t s_write_fails;   /* i2s_write() failures */
 static volatile uint32_t s_max_read_us;   /* worst per-block eMMC read time seen (budget 2670) */
+static volatile uint32_t s_max_fill_us;   /* worst complete decode/mix/fill_block duration */
+static volatile uint32_t s_last_fill_us;
 static volatile uint32_t s_blocks_fed;    /* total blocks handed to i2s_write */
 
 /* Per-stem mix gain (0..256, 256 = unity), driven live by the 4 faders from the
@@ -596,7 +599,7 @@ static bool audio_reprime(void)
         void *blk;
         if (k_mem_slab_alloc(&s_tx_slab, &blk, K_MSEC(I2S_TIMEOUT_MS)) != 0)
             break;
-        fill_block((int32_t *)blk);
+        fill_block_timed((int32_t *)blk);
         if (s_shutdown_requested) {
             k_mem_slab_free(&s_tx_slab, blk);
             return false;
@@ -636,7 +639,7 @@ static void feed_main(void *a, void *b, void *c)
 		if (s_shutdown_requested) { audio_feed_stop(); return; }
 		void *blk;
 		if (k_mem_slab_alloc(&s_tx_slab, &blk, K_FOREVER) != 0) break;
-		fill_block((int32_t *)blk);
+		fill_block_timed((int32_t *)blk);
 		if (s_shutdown_requested) { k_mem_slab_free(&s_tx_slab, blk); audio_feed_stop(); return; }
 		if (i2s_write(s_i2s, blk, BLOCK_BYTES) != 0) {
 			s_write_fails++;
@@ -671,7 +674,7 @@ static void feed_main(void *a, void *b, void *c)
 			continue;
 		}
 
-		fill_block((int32_t *)blk);
+		fill_block_timed((int32_t *)blk);
 		if (i2s_write(s_i2s, blk, BLOCK_BYTES) != 0) {
 			s_write_fails++;
 			k_mem_slab_free(&s_tx_slab, blk);
@@ -688,6 +691,18 @@ static void feed_main(void *a, void *b, void *c)
 		}
 	}
 }
+
+/* Time the entire render operation, not just eMMC reads. A high fill time
+ * with a low max_read_us points at decode/DSP/loop work rather than storage. */
+static void fill_block_timed(int32_t *buf)
+{
+	const uint32_t started = k_cycle_get_32();
+	fill_block(buf);
+	const uint32_t elapsed = k_cyc_to_us_floor32(k_cycle_get_32() - started);
+	s_last_fill_us = elapsed;
+	if (elapsed > s_max_fill_us) s_max_fill_us = elapsed;
+}
+
 
 /* ── Public API ─────────────────────────────────────────────────────────────── */
 
@@ -923,6 +938,8 @@ void audio_get_diag(audio_diag_t *d)
 	d->write_fails = s_write_fails;
 	d->max_read_us = s_max_read_us;
 	d->last_read_us = s_last_read_us;
+	d->max_fill_us = s_max_fill_us;
+	d->last_fill_us = s_last_fill_us;
 	d->cur_block   = s_cur_block;
 	d->blocks_fed  = s_blocks_fed;
 	d->crc_errors  = emmc_crc_errors();
