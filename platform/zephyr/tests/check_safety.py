@@ -160,4 +160,10 @@ assert """NRF_P0->OUTCLR = CLK_MASK;
 for forbidden in ("gpio_pin_configure", "i2c_write", "i2s_configure", "wdt_install_timeout"):
     assert forbidden not in ADAPTER, f"unverified hardware access found: {forbidden}"
 
+assert "firmware/src/te_album.c" in BUILD
+assert "firmware/src/te_upload.c" in BUILD
+assert "firmware/src/te_usb.c" in BUILD
+assert "SW_TE_USB_CMD_ALBUM_BATCH" in (ROOT / "firmware/include/stemware/te_usb.h").read_text(encoding="utf-8")
+assert "SW_TE_UPLOAD_MAX_BATCH" in (ROOT / "firmware/include/stemware/te_upload.h").read_text(encoding="utf-8")
+
 print("PASS: default target remains fail-closed; opt-in hardware runtime has a no-flash preflight configuration.")
