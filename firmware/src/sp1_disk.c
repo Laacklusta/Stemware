@@ -120,7 +120,20 @@ bool sw_sp1_disk_read_song(sw_sp1_disk_t *d, uint16_t index,
     if (d == NULL || song == NULL || index >= SW_SP1_DISK_MAX_SONGS)
         return false;
     lock_disk(d);
-    const bool ok = read_song_unlocked(d, index, song);
+    sw_sp1_disk_header_t header;
+    bool ok = read_header_unlocked(d, &header) &&
+              read_song_unlocked(d, index, song);
+    if (ok && song->name[0] != 0u) {
+        const uint32_t capacity = d->io.capacity_blocks(d->io.context);
+        /* Catalog metadata is untrusted until its extent is bounded by both
+         * the committed allocator and the physical eMMC capacity. Reject
+         * malformed entries before the audio thread can issue a data read. */
+        ok = header.next_free_block <= capacity &&
+             song->block_count > 0u &&
+             song->block_start >= SW_SP1_DISK_DATA_START &&
+             song->block_start <= header.next_free_block &&
+             song->block_count <= header.next_free_block - song->block_start;
+    }
     unlock_disk(d);
     return ok;
 }
