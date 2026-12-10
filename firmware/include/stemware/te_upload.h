@@ -24,6 +24,7 @@ typedef enum {
 typedef enum {
     SW_TE_UPLOAD_ERROR_NONE = 0,
     SW_TE_UPLOAD_ERROR_ARGUMENT,
+    SW_TE_UPLOAD_ERROR_STORAGE_MODE,
     SW_TE_UPLOAD_ERROR_RANGE,
     SW_TE_UPLOAD_ERROR_READ,
     SW_TE_UPLOAD_ERROR_SESSION,
@@ -44,6 +45,8 @@ typedef void (*sw_te_upload_progress_fn)(void *context);
  * last, after all data is durable and the terminal marker is verified. */
 typedef struct {
     void *context;
+    /* Must verify explicit stock-TE storage mode and target extent/capacity. */
+    bool (*validate_target)(void *context, uint32_t total_sectors);
     bool (*multi_begin)(void *context, uint32_t first_block, uint32_t block_count);
     bool (*multi_write)(void *context, const uint8_t data[SW_TE_UPLOAD_BLOCK_SIZE]);
     bool (*multi_end)(void *context);
