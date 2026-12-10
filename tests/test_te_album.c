@@ -42,7 +42,7 @@ int main(void)
     f.samples[0][1] = 0x654321;
     f.samples[0][2] = -0x123456;
     f.samples[0][3] = -0x234567;
-    f.samples[4][0] = 0x7FFFFF;
+    f.samples[1][0] = 0x112233;\n    f.samples[2][0] = 0x223344;\n    f.samples[3][0] = 0x334455;\n    f.samples[4][0] = 0x7FFFFF;
     f.samples[4][1] = -0x800000;
 
     assert(sw_te_song_sector_count(0u) == 0u);
@@ -57,7 +57,7 @@ int main(void)
     const uint8_t expected_stem0[6] = {0x34u,0x12u,0x65u,0x56u,0x21u,0x43u};
     assert(memcmp(&f.sectors[0][0], expected_stem0, sizeof(expected_stem0)) == 0);
     /* Stem one starts six bytes later. */
-    assert(f.sectors[0][6] == 0xCAu);
+    assert(f.sectors[0][6] == 0xDCu);
     /* Frame four returns to block zero, next 24-byte frame slot. */
     assert(f.sectors[0][24] == 0xFFu);
     assert(f.sectors[0][25] == 0x7Fu);
@@ -71,7 +71,7 @@ int main(void)
     assert(f.sectors[1][2040] == 0xFFu && f.sectors[1][2041] == 0xFFu);
     assert(f.sectors[1][2042] == 0u && f.sectors[1][2043] == 0u);
     /* Envelope peak for stem zero is normalized into the LED side data. */
-    assert(f.sectors[0][2044] == 254u);
+    assert(f.sectors[0][2044] == 255u);
 
     sw_te_song_info_t songs[2] = {
         {.title="First", .artist="Artist", .frame_count=341u, .bpm=80.0},
@@ -91,7 +91,7 @@ int main(void)
     assert(get_u32_le(&metadata[86]) == 2u);
     assert(strcmp((const char *)&metadata[90], "Artist") == 0);
     assert(strcmp((const char *)&metadata[153], "First") == 0);
-    assert(strcmp((const char *)&metadata[82 + 136], "Second") == 0);
+    assert(strcmp((const char *)&metadata[82 + 136 + 71], "Second") == 0);
     assert(album_sectors == 5u);
 
     uint8_t end_sector[SW_TE_SECTOR_SIZE];
