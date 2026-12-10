@@ -24,6 +24,17 @@ static bool read_header_unlocked(sw_sp1_disk_t *d, sw_sp1_disk_header_t *h)
            h->next_free_block >= SW_SP1_DISK_DATA_START;
 }
 
+uint32_t sw_sp1_disk_v3_level_blocks(uint32_t audio_blocks)
+{
+    if (audio_blocks == 0u) return 0u;
+    const uint64_t raw_bytes =
+        (((uint64_t)audio_blocks + SW_SP1_DISK_LEVEL_DECIM - 1u) /
+         SW_SP1_DISK_LEVEL_DECIM) * SW_SP1_DISK_LEVEL_STEMS;
+    const uint64_t bytes = raw_bytes > SW_SP1_DISK_LEVEL_MAX_BYTES
+                         ? SW_SP1_DISK_LEVEL_MAX_BYTES : raw_bytes;
+    return (uint32_t)((bytes + 511u) / 512u);
+}
+
 bool sw_sp1_disk_v3_extent_valid(uint32_t block_start, uint32_t audio_blocks,
                                  uint32_t next_free_block, uint32_t capacity_blocks)
 {
@@ -34,12 +45,7 @@ bool sw_sp1_disk_v3_extent_valid(uint32_t block_start, uint32_t audio_blocks,
         block_start > next_free_block)
         return false;
 
-    const uint64_t level_bytes_raw =
-        (((uint64_t)audio_blocks + SW_SP1_DISK_LEVEL_DECIM - 1u) /
-         SW_SP1_DISK_LEVEL_DECIM) * SW_SP1_DISK_LEVEL_STEMS;
-    const uint64_t level_bytes = level_bytes_raw > SW_SP1_DISK_LEVEL_MAX_BYTES
-                               ? SW_SP1_DISK_LEVEL_MAX_BYTES : level_bytes_raw;
-    const uint64_t level_blocks = (level_bytes + 511u) / 512u;
+    const uint64_t level_blocks = sw_sp1_disk_v3_level_blocks(audio_blocks);
     const uint64_t allocation_end = (uint64_t)block_start +
                                    (uint64_t)audio_blocks + level_blocks;
     return allocation_end <= next_free_block &&
@@ -172,7 +178,9 @@ static bool disk_begin_song(void *context, const uint8_t name[24],
 {
     sw_sp1_disk_t *d = (sw_sp1_disk_t *)context;
     if (d == NULL || name == NULL || song_index == NULL || start_block == NULL ||
-        audio_blocks == 0u || level_blocks > UINT32_MAX - audio_blocks)
+        audio_blocks == 0u ||
+        level_blocks != sw_sp1_disk_v3_level_blocks(audio_blocks) ||
+        level_blocks > UINT32_MAX - audio_blocks)
         return false;
 
     const uint32_t total = audio_blocks + level_blocks;
