@@ -13,7 +13,7 @@ typedef struct{uint8_t input[INPUT_CAP],output[64];uint32_t in_len,in_pos,out_le
 static void p16(uint8_t*p,uint16_t v){p[0]=(uint8_t)v;p[1]=(uint8_t)(v>>8);}
 static void p32(uint8_t*p,uint32_t v){p[0]=(uint8_t)v;p[1]=(uint8_t)(v>>8);p[2]=(uint8_t)(v>>16);p[3]=(uint8_t)(v>>24);}
 static uint32_t g32(const uint8_t*p){return (uint32_t)p[0]|((uint32_t)p[1]<<8)|((uint32_t)p[2]<<16)|((uint32_t)p[3]<<24);}
-static bool validate_target(void*ctx,uint32_t sectors){fake_t*f=ctx;return f&&sectors==3u&&((sectors-1u)*SW_TE_UPLOAD_BLOCKS_PER_SECTOR)<=EMMC_BLOCKS-SW_TE_UPLOAD_BLOCKS_PER_SECTOR;}
+static bool validate_target(void*ctx,uint32_t sectors,sw_te_upload_target_mode_t mode){fake_t*f=ctx;return f&&mode==SW_TE_UPLOAD_TARGET_STOCK_TE&&sectors==3u&&((sectors-1u)*SW_TE_UPLOAD_BLOCKS_PER_SECTOR)<=EMMC_BLOCKS-SW_TE_UPLOAD_BLOCKS_PER_SECTOR;}
 static bool begin(void*ctx,uint32_t first,uint32_t count){fake_t*f=ctx;if(!f||f->active||!count||first>=EMMC_BLOCKS||count>EMMC_BLOCKS-first)return false;f->active=true;f->next=first;f->remaining=count;return true;}
 static bool write_block(void*ctx,const uint8_t data[SW_TE_UPLOAD_BLOCK_SIZE]){fake_t*f=ctx;if(!f||!f->active||!f->remaining)return false;memcpy(f->blocks[f->next],data,SW_TE_UPLOAD_BLOCK_SIZE);f->next++;f->remaining--;return true;}
 static bool end(void*ctx){fake_t*f=ctx;if(!f||!f->active)return false;f->active=false;return true;}
