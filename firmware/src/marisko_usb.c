@@ -116,6 +116,16 @@ bool sw_marisko_usb_handle_one(sw_marisko_usb_server_t *s)
     if (command == SW_MARISKO_USB_CMD_PING && payload_length == 0u)
         return send_ok(s, NULL, 0u);
 
+    /* Read-only product identity, deliberately separate from Marisko's
+     * empty PING response so a host can identify Stemware without touching
+     * the disk or changing the legacy Rome wire contract. */
+    if (command == SW_STEMWARE_USB_CMD_FIRMWARE_INFO && payload_length == 0u) {
+        static const uint8_t firmware_info[SW_STEMWARE_FIRMWARE_INFO_SIZE] = {
+            'S', 'T', 'E', 'M', 'W', 'A', 'R', 'E', 1u, 0u, 0u
+        };
+        return send_ok(s, firmware_info, sizeof(firmware_info));
+    }
+
     if (command == SW_MARISKO_USB_CMD_DISK_INFO && payload_length == 0u) {
         uint8_t info[SW_MARISKO_BLOCK_SIZE];
         if (s->storage.read_disk_info == NULL ||
