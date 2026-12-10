@@ -45,6 +45,9 @@ void sw_ux_tick(sw_ux_t *u, uint32_t now) {
         }
         if(play(u) && (uint32_t)(now-u->pressed_at[SW_UX_BTN_PLAY])>=SW_UX_HOLD_MS)
             u->loop_active=true;
+    } else if(u->mode!=SW_UX_BASIC && play(u) &&
+              (uint32_t)(now-u->pressed_at[SW_UX_BTN_PLAY])>=SW_UX_HOLD_MS) {
+        u->loop_active=true;
     }
     if(!u->mode_select && u->transport==SW_UX_TRANSPORT_PAUSED &&
        fn(u) && play(u) &&
@@ -85,10 +88,10 @@ bool sw_ux_button(sw_ux_t *u, sw_ux_button_t b, bool down, uint32_t now) {
         }
         if(b==SW_UX_BTN_PLAY) {
             if(u->mode==SW_UX_BASIC && fn(u)) u->basic_slow_chord=true;
-            if(u->mode!=SW_UX_BASIC) {
-                if(u->loop_latched) { u->loop_latched=false; u->loop_active=false; return true; }
-                u->loop_active=true; u->loop_moved=false;
+            if(u->mode!=SW_UX_BASIC && u->loop_latched) {
+                u->loop_latched=false; u->loop_active=false; return true;
             }
+            u->loop_moved=false;
             return true;
         }
         if(b==SW_UX_BTN_PREV || b==SW_UX_BTN_NEXT) {
@@ -131,7 +134,12 @@ bool sw_ux_button(sw_ux_t *u, sw_ux_button_t b, bool down, uint32_t now) {
             else if(held<SW_UX_HOLD_MS)
                 u->transport=(u->transport==SW_UX_TRANSPORT_PLAYING)?SW_UX_TRANSPORT_PAUSED:SW_UX_TRANSPORT_PLAYING;
             u->loop_active=false; u->basic_slow_chord=false;
-        } else if(!u->loop_latched) u->loop_active=false;
+        } else if(!u->loop_latched) {
+            uint32_t held=(uint32_t)(now-u->pressed_at[b]);
+            if(u->loop_active) u->loop_active=false;
+            else if(held<SW_UX_HOLD_MS)
+                u->transport=(u->transport==SW_UX_TRANSPORT_PLAYING)?SW_UX_TRANSPORT_PAUSED:SW_UX_TRANSPORT_PLAYING;
+        }
     }
     if(b==SW_UX_BTN_FUNCTION) {
         if(u->mode!=SW_UX_BASIC && (u->effect_latched_mask&(1u<<u->selected_track))) {
