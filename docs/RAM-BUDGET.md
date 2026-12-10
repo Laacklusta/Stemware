@@ -9,7 +9,7 @@ The latest Marisko-only opt-in Zephyr candidate/preflight (source `8cb8333f7745c
 - Remaining linker-reported RAM: 31,484 bytes (12.01%)
 - Experimental BIN: 79,036 bytes; link span and BIN length match
 
-This is a link-time allocation figure, not a runtime peak measurement. It does not establish stack high-water marks or prove sufficient margin under worst-case USB, audio, and storage concurrency.
+This is a link-time allocation figure, not a runtime peak measurement. It does not establish stack high-water marks or prove sufficient margin under worst-case USB, audio, and storage concurrency. The baked-level RAM cap is 24 KiB; at 4 bytes per 16 audio blocks and 128 frames/block at 48 kHz, the cached VU timeline covers about 262 seconds (4 min 22 s). Longer songs retain valid on-disk level extents, but the current playback meter clamps to the cached range.
 
 ## Largest intentional allocations
 
