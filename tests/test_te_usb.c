@@ -28,6 +28,7 @@ int main(void){
  sw_te_upload_ops_t storage={.context=&fake,.validate_target=validate_target,.multi_begin=begin,.multi_write=write_block,.multi_end=end,.read_block=read_block,.flush=flush};
  sw_te_usb_io_t transport={.context=&io,.read_exact=read_exact,.write_all=write_all,.disconnect=disconnect};
  sw_te_usb_server_t server;assert(sw_te_usb_server_init(&server,&transport,&storage));
+ add_header(&io,SW_TE_USB_CMD_CAPABILITIES,0u);
  sw_te_song_info_t song={.title="Test",.artist="Stemware",.frame_count=1u,.bpm=80.0};
  uint8_t metadata[SW_TE_SECTOR_SIZE];sw_te_song_extent_t extent;uint32_t total=0;
  assert(sw_te_build_metadata("USB Test",&song,1u,metadata,&extent,&total)&&total==3u);
@@ -41,8 +42,11 @@ int main(void){
  assert(sw_te_usb_handle_one(&server));assert(sw_te_usb_upload_active(&server));
  assert(sw_te_usb_handle_one(&server));assert(sw_te_usb_upload_active(&server));
  assert(sw_te_usb_handle_one(&server));assert(!sw_te_usb_upload_active(&server));
- assert(io.in_pos==io.in_len&&io.out_len==15u);
- for(uint32_t n=0;n<15u;n+=5u)assert(io.output[n]==SW_TE_USB_STATUS_OK&&g32(io.output+n+1u)==0u);
+ assert(io.in_pos==io.in_len&&io.out_len==28u);
+ assert(io.output[0]==SW_TE_USB_STATUS_OK&&g32(io.output+1u)==SW_TE_USB_CAPABILITY_BYTES);
+ assert(io.output[5]==SW_TE_USB_PROTOCOL_VERSION&&io.output[6]==SW_TE_UPLOAD_MAX_BATCH&&io.output[7]==0u);
+ assert(io.output[8]==0u&&io.output[9]==2u&&io.output[10]==0u&&io.output[11]==32u&&io.output[12]==0x03u);
+ for(uint32_t n=13u;n<28u;n+=5u)assert(io.output[n]==SW_TE_USB_STATUS_OK&&g32(io.output+n+1u)==0u);
  assert(fake.flushes==2u&&!fake.active);
  assert(memcmp(fake.blocks[16],data,SW_TE_UPLOAD_BLOCK_SIZE)==0);
  assert(memcmp(fake.blocks[47],data+31u*SW_TE_UPLOAD_BLOCK_SIZE,SW_TE_UPLOAD_BLOCK_SIZE)==0);
@@ -50,7 +54,7 @@ int main(void){
  /* Safe-mode read-only rejects a new album before storage begins. */
  sw_te_usb_server_set_read_only(&server,true);
  add_header(&io,SW_TE_USB_CMD_ALBUM_BEGIN,4u);p32(io.input+io.in_len,3u);io.in_len+=4u;
- assert(sw_te_usb_handle_one(&server));assert(io.output[15]==SW_TE_USB_STATUS_ERR);
+ assert(sw_te_usb_handle_one(&server));assert(io.output[28]==SW_TE_USB_STATUS_ERR);
  assert(fake.flushes==2u);
  /* CRC rejection consumes the whole batch, aborts publication, and preserves
   * framing so a fresh begin command can be handled on the same connection. */
@@ -60,10 +64,10 @@ int main(void){
  memcpy(io.input+io.in_len,data,sizeof(data));io.in_len+=sizeof(data);
  assert(sw_te_usb_handle_one(&server));assert(sw_te_usb_upload_active(&server));
  assert(sw_te_usb_handle_one(&server));assert(!sw_te_usb_upload_active(&server));
- assert(io.output[25]==SW_TE_USB_STATUS_ERR&&io.disconnects==0u);
+ assert(io.output[38]==SW_TE_USB_STATUS_ERR&&io.disconnects==0u);
  add_header(&io,SW_TE_USB_CMD_ALBUM_BEGIN,4u);p32(io.input+io.in_len,3u);io.in_len+=4u;
  assert(sw_te_usb_handle_one(&server));assert(sw_te_usb_upload_active(&server));
- assert(io.output[30]==SW_TE_USB_STATUS_OK);
+ assert(io.output[43]==SW_TE_USB_STATUS_OK);
  sw_te_usb_server_set_read_only(&server,true);
  assert(!sw_te_usb_upload_active(&server));
  return 0;
