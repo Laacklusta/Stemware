@@ -316,10 +316,13 @@ static bool cmd13_send_status(uint32_t *status)
 	return true;
 }
 
-static bool cmd12_stop(void)
+static bool cmd12_stop(bool after_write)
 {
 	uint8_t resp[6];
-	return send_command(12, 0x00000000u, resp, 48, false);
+	/* For R1b after a write, do not clock an extra idle tail after the
+	 * response: Wakes enters its DAT0 busy wait immediately. Those extra
+	 * clocks could consume an early busy interval before our poll begins. */
+	return send_command(12, 0x00000000u, resp, 48, after_write);
 }
 
 /* CMD6: SWITCH — modify one EXT_CSD byte. access: 1=set bits, 2=clear bits,
@@ -643,13 +646,13 @@ bool emmc_read_blocks(uint32_t block_addr, uint8_t *buf, uint32_t num_blocks)
 			if (got != crc16(blk, 512)) { crc_ok = false; s_crc_errors++; }
 		}
 		if (aborted) {
-			cmd12_stop();
+			cmd12_stop(false);
 			ret = false;
 			goto out;
 		}
 
 		for (int i = 0; i < 16; i++) clock_pulse();
-		cmd12_stop();
+		cmd12_stop(false);
 		if (crc_ok) goto out;   /* ret is already true */
 	}
 	/* exhausted retries; data is best-effort (ret stays true) */
@@ -922,7 +925,7 @@ bool emmc_write_multi_end(void)
 	 * (not the 0xFD stop token used by SPI-mode cards). Wakes uses CMD12
 	 * followed by the R1b busy wait; keep DAT0 released so the card can drive it. */
 	NRF_P0->PIN_CNF[PIN_DAT0] = CNF_INPUT_PULLUP;
-	bool stopped = cmd12_stop();
+	bool stopped = cmd12_stop(true);
 
 	/* CMD12 returns R1b: wait for DAT0 to release after the card completes
 	 * the final programming operation. Bound the wait and service Guardian. */
