@@ -1,16 +1,32 @@
 # Manual UX implementation status
 
-This branch adds a portable, host-testable physical-control state machine for the documented TE Stem Player interaction model. It is firmware logic, not a desktop companion application.
+This branch now connects a first pass of the manual-driven controls to the Marisko-derived SP-1 hardware runtime. It remains an experimental, compile-tested firmware change; no physical SP-01 has been tested with it.
 
-Implemented in the portable state layer:
-- Four selectable modes (Basic, Advanced, Advanced + PO sync, Advanced + MIDI clock) and the Function+Play hold-to-select flow while paused.
-- Basic track tap-to-mute and >250 ms hold-to-solo. Solo temporarily overrides a pre-existing mute and does not alter fader state.
-- Basic Function+Play slow-playback toggle state.
-- Advanced active-track selection, effect hold/latch/unlatch state, four effect variations, loop hold/latch/unlatch, loop divider, FFWD/REW latch, and speed selection.
-- LED presentation state for mode selection, track selection, loop divider, and speed.
+## Connected to the runtime
 
-Important integration boundary:
-- This layer models controls and emits state; it does not itself drive the SP-1 audio DSP, loop buffer, pitch/time-stretch engine, LED PWM, Bluetooth radio, PO sync electrical output, or MIDI clock pin.
-- The current Zephyr board runtime still delegates to the Marisko hardware runtime and the current UI loop does not yet route every state in this API into those hardware functions.
-- Bluetooth pairing/A2DP, PO sync and MIDI clock must remain unavailable in user-facing release behavior until their physical interfaces and timing are implemented and tested.
-- No build produced by this branch is approved to flash. The device remains untouched.
+- Basic-mode track tap toggles mute; a hold temporarily solos, including a muted stem, and release restores the original mute/fader state.
+- Basic Function+Track continues to drive the existing rhythmic Gate DSP.
+- Advanced mode selection uses Function+Play while paused, then +/- or one of the four track buttons to choose a mode, and Play to confirm.
+- Advanced short Function click enters active-track selection; a track button selects the stem, and Function+volume changes the active stem while selecting.
+- Advanced Function+Track selects Filter, Chorus/Delay, Distortion or Gate on the active stem. Volume +/- while holding the FX gesture changes its variation. Repeating the same FX gesture toggles that effect off.
+- Advanced Function+volume adjusts the loop divider when not selecting a track or changing an active FX variation.
+- Play-hold loop operation is connected to the existing RAM-cached loop engine; Function click while Play is held latches it, and a later Play press aborts the latch.
+- The new DSP implements per-stem one-pole Filter, short chorus/doubling delay, soft-clipped Distortion and rhythmic Gate. Chorus delay storage is 4 KiB total and bounded to 256 samples per channel/stem.
+- Mode-selection and track-selection LED feedback is connected to the existing PWM track LEDs.
+
+## Still not implemented or not safe to expose as finished
+
+- Basic Function+Play slow playback is not yet connected to a pitch/time-stretch engine.
+- Advanced rocker fast-forward/rewind and its speed levels are not connected to a decoder-safe seek/rate engine. The current ordinary rocker behavior remains song skip; do not mistake it for FF/REW.
+- Loop rocker movement still needs a direction-aware, decoder-state-safe implementation; the current audio adapter only re-anchors.
+- Modes 3 and 4 are selectable in the menu but their Pocket Operator sync and MIDI clock electrical outputs are not implemented. Do not use those modes as working sync outputs.
+- Bluetooth scan/reconnect/A2DP is not implemented in the radio module. The portable policy layer is not a radio driver. The CYW20706 module needs a separate BTSDK source-role firmware, a verified programming/recovery route, confirmed board I2S wiring and a 16-bit/24-bit audio bridge.
+- Automatic idle shutdown and battery/charging indications still require a full manual-to-runtime audit.
+- Settings persistence for selected mode and FX state is not yet defined.
+
+## Validation
+
+- Host regression tests pass.
+- Zephyr opt-in hardware-runtime compile and ELF/RAM preflight must pass on the latest commit.
+- The CI preflight intentionally produces no BIN or HEX.
+- No flash image from this branch is approved for the user's SP-01. Physical audio, LED, button-ladder, power, codec and recovery testing remains required.
