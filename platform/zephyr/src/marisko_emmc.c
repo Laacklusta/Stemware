@@ -1,5 +1,6 @@
 #include "marisko_emmc.h"
 #include "emmc.h"
+#include "stemware/storage_mode.h"
 #include <string.h>
 
 static sw_marisko_watchdog_feed_fn g_watchdog_feed_hook;
@@ -35,11 +36,31 @@ static uint32_t io_capacity(void *ctx){(void)ctx;return emmc_capacity_blocks();}
 static void io_lock(void *ctx){(void)ctx;emmc_bus_lock();}
 static void io_unlock(void *ctx){(void)ctx;emmc_bus_unlock();}
 
+/* Classify the live media before exposing it to the SP1F catalog code.
+ * This is strictly read-only. Stock TE, blank, corrupt and unknown media
+ * are rejected here; none may be initialized, formatted or "repaired" by
+ * the Marisko-compatible runtime. */
+static sw_storage_mode_t classify_live_media(uint32_t *te_sectors)
+{
+    return sw_storage_classify(io_read, NULL, emmc_capacity_blocks(), te_sectors);
+}
+
 bool sw_marisko_emmc_init(sw_marisko_emmc_t *s)
 {
     if(!s)return false;
     memset(s,0,sizeof(*s));
     if(!emmc_init()){emmc_power_down();return false;}
+
+    uint32_t te_sectors = 0u;
+    const sw_storage_mode_t mode = classify_live_media(&te_sectors);
+    (void)te_sectors;
+    if(mode != SW_STORAGE_MODE_SP1F_V3){
+        /* Preserve stock TE/unknown/blank/corrupt libraries for a future
+         * explicit mode-specific runtime. Never fall through to SP1F. */
+        emmc_power_down();
+        return false;
+    }
+
     const sw_sp1_block_io_t io={.context=s,.read_block=io_read,.write_block=io_write,
       .multi_begin=io_mb,.multi_write=io_mw,.multi_end=io_me,.flush=io_flush,
       .capacity_blocks=io_capacity,.lock=io_lock,.unlock=io_unlock};
