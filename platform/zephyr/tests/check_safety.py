@@ -172,6 +172,12 @@ assert "sw_sp1_disk_header_t header_scratch[2];" in DISK_HEADER
 assert "uint8_t catalog_scratch[512];" in DISK_HEADER
 assert "uint8_t catalog[512]" not in DISK_CORE, "catalog block buffers must not consume the caller stack"
 assert "sw_sp1_disk_header_t old_header;" not in DISK_CORE, "commit headers must not consume the caller stack"
+UPLOAD_HEADER = (ROOT / "firmware/include/stemware/marisko_upload.h").read_text(encoding="utf-8")
+UPLOAD_CORE = (ROOT / "firmware/src/marisko_upload.c").read_text(encoding="utf-8")
+assert "uint8_t block_scratch[SW_MARISKO_BLOCK_SIZE];" in UPLOAD_HEADER
+assert "uint8_t verify_scratch[SW_MARISKO_BLOCK_SIZE];" in UPLOAD_HEADER
+assert "uint8_t block[SW_MARISKO_BLOCK_SIZE];" not in UPLOAD_CORE
+assert "uint8_t verify[SW_MARISKO_BLOCK_SIZE];" not in UPLOAD_CORE
 assert "#define EMMC_WRITE_BUSY_TIMEOUT_US 5000000u" in EMMC_SRC
 assert EMMC_SRC.count("k_cyc_to_us_floor32(k_cycle_get_32() - busy_start) < EMMC_WRITE_BUSY_TIMEOUT_US") == 1
 assert "k_cyc_to_us_floor32(k_cycle_get_32() - stop_busy_start) < EMMC_WRITE_BUSY_TIMEOUT_US" in EMMC_SRC
