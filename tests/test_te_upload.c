@@ -26,7 +26,8 @@ typedef struct {
     uint32_t total;
 } memory_reader_t;
 
-static bool fake_validate_target(void *context, uint32_t total_sectors)
+static bool fake_validate_target(void *context, uint32_t total_sectors,
+                                  sw_te_upload_target_mode_t target_mode)
 {
     fake_emmc_t *fake = (fake_emmc_t *)context;
     return fake != NULL && fake->stock_te_mode && total_sectors >= 3u &&
