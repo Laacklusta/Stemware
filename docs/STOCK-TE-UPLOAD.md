@@ -12,7 +12,7 @@ The legacy transfer path is intentionally conservative and slow:
 - It polls the device write counter at sector boundaries (64 chunks = 8192 bytes) and uses the device's album verification command at completion.
 - The official Solderless help reports roughly ten minutes of transfer time per minute of audio.
 
-That is a factory-bootloader path. The official help's ten-minutes-per-minute figure is the clearest available performance estimate; the archive's separate ~10 KB/s estimate is a baud-rate calculation, not a verified measurement, and is inconsistent with that official estimate. That is a factory-bootloader path. It is not the same as Stemware's Marisko/Rome 5-byte USB protocol, and the two media formats are not interchangeable.
+The official help's ten-minutes-per-minute figure is the clearest available performance estimate. The archive's separate ~10 KB/s estimate is only a baud-rate calculation, not a verified measurement, and is inconsistent with that official estimate. This factory-bootloader path is not the same as Stemware's Marisko/Rome 5-byte USB protocol, and the two media formats are not interchangeable.
 
 Reference source snapshot:
 - `assets/solderless-2026-05-18/stemloader/js/stemloader.js`
