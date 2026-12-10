@@ -1,6 +1,13 @@
 name: Experimental SP-1 candidate BIN (manual, no flashing)
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "platform/zephyr/**"
+      - "firmware/**"
+      - "guardian/**"
+      - ".github/workflows/experimental-candidate.yml"
   workflow_dispatch:
 
 permissions:
