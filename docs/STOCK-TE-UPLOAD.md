@@ -84,7 +84,7 @@ For folder-oriented use, `tools/te_album_pack_folder.py` discovers track subfold
 python tools/te_album_pack_folder.py build/te_album_pack_stems "Album Folder" album.tealbum --artist "Artist Name" --bpm 80
 ```
 
-The resulting `album.tealbum` is then the input to the ROMe `te-album` transfer command. The combined-WAV `te_album_pack` currently preloads source WAV buffers, so large albums can require substantial desktop RAM. The four-stem `te_album_pack_stems` is file-backed: it opens at most four source files for the active track, caches one frame, and uses the encoder's one-sector scratch buffer; it writes the generated album image sector-by-sector. Both tools create host-side images only; neither connects to or writes the SP-1.
+For the lower-level prebuilt-image path, the resulting `album.tealbum` is input to ROMe `te-album`. The current ROMe portable-build workflow is also being updated to bundle the packer beside `Rome.exe`, enabling the one-step `rome te-album-folder <folder> --artist ... --bpm ...` command; this remains experimental until its Windows package build and device-side runtime integration are verified. The combined-WAV `te_album_pack` currently preloads source WAV buffers, so large albums can require substantial desktop RAM. The four-stem `te_album_pack_stems` is file-backed: it opens at most four source files for the active track, caches one frame, and uses the encoder's one-sector scratch buffer; it writes the generated album image sector-by-sector. Both tools create host-side images only; neither connects to or writes the SP-1.
 
 ## Portable USB upload server milestone
 
