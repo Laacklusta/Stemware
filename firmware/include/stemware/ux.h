@@ -19,7 +19,7 @@ typedef struct {
     uint8_t selected_track, loop_divider, playback_speed;
     uint8_t muted_mask, solo_mask, effect_latched_mask, gate_mask;
     int8_t loop_offset;
-    bool mode_select_confirm_armed, mode_confirm_release;
+    bool mode_select_confirm_armed, mode_confirm_release, basic_slow_chord;
     uint8_t effect_variation[SW_UX_TRACKS];
     sw_ux_fx_t effect_type[SW_UX_TRACKS];
     bool pressed[SW_UX_BUTTON_COUNT];
