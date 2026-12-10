@@ -57,6 +57,10 @@ bool sw_marisko_usb_server_init(sw_marisko_usb_server_t *server,
 bool sw_marisko_usb_handle_one(sw_marisko_usb_server_t *server);
 void sw_marisko_usb_disconnect(sw_marisko_usb_server_t *server);
 
+/* Read-only upload progress for the device UI/Guardian. */
+bool sw_marisko_usb_upload_active(const sw_marisko_usb_server_t *server);
+uint32_t sw_marisko_usb_upload_progress_permille(const sw_marisko_usb_server_t *server);
+
 #ifdef __cplusplus
 }
 #endif

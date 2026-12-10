@@ -6,16 +6,43 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   host-tests:
+    name: Portable core build and tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Configure
+      - name: Configure with strict warnings
         run: cmake -S . -B build -DBUILD_TESTING=ON -DCMAKE_C_FLAGS="-Wall -Wextra -Werror"
-      - name: Build
-        run: cmake --build build --parallel
-      - name: Test
+      - name: Build all portable core and test targets
+        run: cmake --build build --parallel 2
+      - name: Run regression suite
         run: ctest --test-dir build --output-on-failure
       - name: Check Zephyr scaffold safety lock
         run: python3 platform/zephyr/tests/check_safety.py
+      - name: Ensure test workflow never emits firmware flash artifacts
+        run: |
+          images=$(find build -type f \( -name 'stemware.bin' -o -name 'stemware.hex' -o -name 'stemware.uf2' \) -print)
+          if [ -n "$images" ]; then
+            echo 'Unexpected Stemware flash image in host-test build directory:' >&2
+            echo "$images" >&2
+            exit 1
+          fi
+
+  host-sanitizers:
+    name: Host tests with AddressSanitizer and UndefinedBehaviorSanitizer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure sanitized build
+        run: cmake -S . -B build-sanitize -DBUILD_TESTING=ON -DCMAKE_C_FLAGS="-Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+      - name: Build
+        run: cmake --build build-sanitize --parallel 2
+      - name: Run sanitized regression suite
+        env:
+          ASAN_OPTIONS: detect_leaks=1:strict_string_checks=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: ctest --test-dir build-sanitize --output-on-failure

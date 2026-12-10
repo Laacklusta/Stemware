@@ -21,6 +21,7 @@ target_sources(app PRIVATE
   marisko/battery.c
   ../../firmware/src/app.c
   ../../firmware/src/player.c
+  ../../firmware/src/ux.c
   ../../firmware/src/audio.c
   ../../firmware/src/ima_adpcm.c
   ../../firmware/src/crash_journal.c

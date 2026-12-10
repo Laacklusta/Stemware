@@ -72,6 +72,11 @@ void audio_set_stem_gains(const uint16_t g[4]);
  * instant they're all released. */
 void audio_set_gate_mask(uint8_t mask);
 
+/* Per-stem advanced effects. type: 0=off, 1=filter, 2=chorus/delay,
+ * 3=distortion, 4=gate. variation is 0..3. State changes are lock-free
+ * snapshots consumed by the audio feed thread. */
+void audio_set_effect(uint8_t stem, uint8_t type, uint8_t variation, bool enabled);
+
 /* Play / pause / toggle. Safe to call from the main thread at any time. */
 void audio_play(void);
 void audio_pause(void);
@@ -87,7 +92,8 @@ void audio_skip(int dir);
 void audio_loop_start(void);
 void audio_loop_stop(void);
 void audio_loop_change_divider(int direction);
-void audio_loop_move(int direction);
+void audio_loop_move(int direction); /* Shift loop window by one quarter of its length. */
+void audio_set_playback_speed(uint8_t speed_index); /* 0..4, unity=2; experimental coarse block-rate. */
 bool audio_loop_active(void);
 uint8_t audio_loop_div_idx(void);
 uint8_t audio_loop_div_count(void);
@@ -117,6 +123,8 @@ typedef struct {
 	uint32_t write_fails;
 	uint32_t max_read_us;
 	uint32_t last_read_us;
+	uint32_t max_fill_us;  /* worst complete decode/mix/fill_block duration */
+	uint32_t last_fill_us;
 	uint32_t cur_block;
 	uint32_t blocks_fed;
 	uint32_t crc_errors;   /* corrupt eMMC reads caught by CRC16 (mirror of emmc_crc_errors) */

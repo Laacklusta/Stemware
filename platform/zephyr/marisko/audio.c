@@ -9,6 +9,7 @@
 
 #include <zephyr/device.h>
 #include <zephyr/drivers/i2s.h>
+#include <zephyr/kernel.h>
 
 /* 24-bit SWIDTH, stereo, 48 kHz. Per the nRF52840 PS (I2S → EasyDMA), a memory
  * word at SWIDTH=24Bit holds "one right-aligned 24-bit sample sign extended to
@@ -94,6 +95,7 @@ static const uint8_t s_loop_divisors[LOOP_DIV_COUNT] = { 1u, 2u, 4u, 8u, 16u };
 static volatile bool s_loop_active;
 static volatile bool s_loop_start_req;
 static volatile uint8_t s_loop_div_idx = 2u;
+static volatile uint8_t s_playback_speed = 2u; /* unity */
 static uint32_t s_loop_start, s_loop_end;
 static int16_t s_loop_pred[8];
 static int8_t s_loop_sidx[8];
@@ -205,6 +207,8 @@ static volatile int32_t  s_peak;          /* peak-hold since last read (v1 LED V
 static volatile uint32_t s_recoveries;    /* TX underrun recoveries (alloc timeout → DROP/START) */
 static volatile uint32_t s_write_fails;   /* i2s_write() failures */
 static volatile uint32_t s_max_read_us;   /* worst per-block eMMC read time seen (budget 2670) */
+static volatile uint32_t s_max_fill_us;   /* worst complete decode/mix/fill_block duration */
+static volatile uint32_t s_last_fill_us;
 static volatile uint32_t s_blocks_fed;    /* total blocks handed to i2s_write */
 
 /* Per-stem mix gain (0..256, 256 = unity), driven live by the 4 faders from the
@@ -256,7 +260,76 @@ static int16_t adpcm_step(uint8_t nibble, int ch)
  * shared across every gated stem so they chop in sync with each other. */
 static volatile uint8_t s_gate_mask;
 #define GATE_CYCLE_BLOCKS 47u   /* ~125 ms full cycle -- a typical gate/stutter rate */
+
 void audio_set_gate_mask(uint8_t mask) { s_gate_mask = mask & 0x0Fu; }
+
+/* Advanced per-stem DSP. The short chorus/delay line is deliberately bounded
+ * to 256 samples/channel/stem (4 KiB total) to fit the nRF52840 RAM budget.
+ * It creates a short modulated doubling/comb effect, not a long echo. */
+#define FX_NONE 0u
+#define FX_FILTER 1u
+#define FX_CHORUS_DELAY 2u
+#define FX_DISTORTION 3u
+#define FX_GATE 4u
+#define FX_DELAY_MASK 255u
+static volatile uint8_t s_fx_type[4];
+static volatile uint8_t s_fx_variation[4];
+static volatile uint8_t s_fx_enabled[4];
+static int32_t s_fx_filter[4][2];
+static int16_t s_fx_delay[4][2][256];
+static uint16_t s_fx_delay_pos[4];
+static const uint16_t s_filter_coeff[4] = {24u, 48u, 88u, 144u};
+static const uint16_t s_delay_samples[4] = {24u, 48u, 72u, 96u};
+static const uint8_t s_dist_drive[4] = {2u, 3u, 4u, 6u};
+
+void audio_set_effect(uint8_t stem, uint8_t type, uint8_t variation, bool enabled)
+{
+    if (stem >= 4u || type > FX_GATE || variation > 3u) return;
+    uint8_t old_type = s_fx_type[stem];
+    s_fx_type[stem] = type;
+    s_fx_variation[stem] = variation;
+    s_fx_enabled[stem] = enabled ? 1u : 0u;
+    if (!enabled || type == FX_NONE || old_type != type) {
+        s_fx_filter[stem][0] = 0;
+        s_fx_filter[stem][1] = 0;
+        s_fx_delay_pos[stem] = 0u;
+        for (uint16_t i = 0u; i < 256u; i++) {
+            s_fx_delay[stem][0][i] = 0;
+            s_fx_delay[stem][1][i] = 0;
+        }
+    }
+}
+static int32_t fx_sample(uint8_t stem, uint8_t channel, int32_t sample,
+                         uint8_t type, uint8_t variation, uint16_t delay_pos)
+{
+    if (type == FX_FILTER) {
+        int32_t *state = &s_fx_filter[stem][channel];
+        *state += ((sample - *state) * (int32_t)s_filter_coeff[variation]) >> 8;
+        return *state;
+    }
+    if (type == FX_DISTORTION) {
+        int32_t driven = sample * (int32_t)s_dist_drive[variation];
+        const int32_t ceiling = 24576;
+        if (driven > ceiling) driven = ceiling;
+        if (driven < -ceiling) driven = -ceiling;
+        /* A soft knee avoids the hard digital edge of a simple clamp. */
+        if (driven > 16384) driven = 16384 + ((driven - 16384) >> 1);
+        if (driven < -16384) driven = -16384 + ((driven + 16384) >> 1);
+        return driven;
+    }
+    if (type == FX_CHORUS_DELAY) {
+        uint16_t delay = s_delay_samples[variation];
+        uint16_t read_pos = (uint16_t)((delay_pos - delay) & FX_DELAY_MASK);
+        int32_t delayed = s_fx_delay[stem][channel][read_pos];
+        int32_t write = sample + (delayed >> 3);
+        if (write > 32767) write = 32767;
+        if (write < -32768) write = -32768;
+        s_fx_delay[stem][channel][delay_pos] = (int16_t)write;
+        return (sample * 3 + delayed) >> 2;
+    }
+    return sample;
+}
+
 
 /* ── Buffer fill ────────────────────────────────────────────────────────────── */
 
@@ -270,6 +343,42 @@ static void decode_block(const uint8_t *blk, int32_t *buf)
 	 * cycle. */
 	uint8_t gate_mask = s_gate_mask;
 	bool gate_on = (s_cur_block % GATE_CYCLE_BLOCKS) < (GATE_CYCLE_BLOCKS / 2u);
+
+	/* Preserve Marisko's original low-cost decode/mix hot path whenever no
+	 * Stemware-only effect or Basic gate is active. The manual controls are
+	 * an overlay: they must not make ordinary playback pay per-sample DSP
+	 * branching or delay-line work. */
+	bool dsp_active = gate_mask != 0u;
+	for (int stem = 0; stem < 4; stem++)
+		if (s_fx_enabled[stem] && s_fx_type[stem] != FX_NONE) dsp_active = true;
+	if (!dsp_active) {
+		for (uint32_t i = 0; i < FRAMES_PER_BLOCK; i++) {
+			int32_t l = 0, r = 0;
+			for (int stem = 0; stem < 4; stem++) {
+				uint32_t ol = (uint32_t)stem * 128u + i / 2u;
+				uint32_t or_ = (uint32_t)stem * 128u + 64u + i / 2u;
+				uint8_t bl = blk[ol], br = blk[or_];
+				uint8_t nl = sw_ima_adpcm_unpack_nibble(bl, (uint8_t)(i & 1u));
+				uint8_t nr = sw_ima_adpcm_unpack_nibble(br, (uint8_t)(i & 1u));
+				int32_t g = s_stem_gain[stem];
+				l += (adpcm_step(nl, stem * 2) * g) >> 8;
+				r += (adpcm_step(nr, stem * 2 + 1) * g) >> 8;
+			}
+			l >>= 2; r >>= 2;
+			if (l > 32767) l = 32767;
+			if (l < -32768) l = -32768;
+			if (r > 32767) r = 32767;
+			if (r < -32768) r = -32768;
+			int32_t al = l < 0 ? -l : l, ar = r < 0 ? -r : r;
+			if (al > bufpeak) bufpeak = al;
+			if (ar > bufpeak) bufpeak = ar;
+			buf[2 * i] = (int32_t)(l << 8);
+			buf[2 * i + 1] = (int32_t)(r << 8);
+		}
+		if (bufpeak > s_peak) s_peak = bufpeak;
+		return;
+	}
+
 	for (uint32_t i = 0; i < FRAMES_PER_BLOCK; i++) {
 		int32_t l = 0, r = 0;
 		/* Mix all 4 stems: each stem = 128 bytes (64 L + 64 R) */
@@ -284,9 +393,25 @@ static void decode_block(const uint8_t *blk, int32_t *buf)
 			 * silenced, so a muted fader never desyncs the decoder), then
 			 * scale by the live fader gain (0..256, 256 = unity). */
 			int32_t g = s_stem_gain[stem];
+			int32_t sl = adpcm_step(nl, stem * 2);
+			int32_t sr = adpcm_step(nr, stem * 2 + 1);
+			uint8_t fx_enabled = s_fx_enabled[stem];
+			uint8_t fx_type = fx_enabled ? s_fx_type[stem] : FX_NONE;
+			uint8_t fx_var = s_fx_variation[stem];
+			if (fx_type == FX_GATE) {
+				uint32_t period = 12u + (uint32_t)fx_var * 12u;
+				if ((s_cur_block * FRAMES_PER_BLOCK + i) % period >= period / 2u) {
+					sl = 0; sr = 0;
+				}
+			} else {
+				sl = fx_sample((uint8_t)stem, 0u, sl, fx_type, fx_var, s_fx_delay_pos[stem]);
+				sr = fx_sample((uint8_t)stem, 1u, sr, fx_type, fx_var, s_fx_delay_pos[stem]);
+			}
 			if ((gate_mask & (1u << stem)) && !gate_on) g = 0;
-			l += (adpcm_step(nl, stem * 2)     * g) >> 8;
-			r += (adpcm_step(nr, stem * 2 + 1) * g) >> 8;
+			l += (sl * g) >> 8;
+			r += (sr * g) >> 8;
+			if (fx_type == FX_CHORUS_DELAY)
+				s_fx_delay_pos[stem] = (uint16_t)((s_fx_delay_pos[stem] + 1u) & FX_DELAY_MASK);
 		}
 		/* Average 4 stems (>>2): sum of four ±32767 values is ±131068,
 		 * so >>2 → ±32767 max and NEVER clips. The old >>1 clipped hard
@@ -312,6 +437,9 @@ static void decode_block(const uint8_t *blk, int32_t *buf)
 	 * while the feed thread is busy in a multi-block eMMC read. */
 	if (bufpeak > s_peak) s_peak = bufpeak;
 }
+
+static void fill_block(int32_t *buf);
+static void fill_block_timed(int32_t *buf);
 
 static void fill_block(int32_t *buf)
 {
@@ -474,7 +602,7 @@ static bool audio_reprime(void)
         void *blk;
         if (k_mem_slab_alloc(&s_tx_slab, &blk, K_MSEC(I2S_TIMEOUT_MS)) != 0)
             break;
-        fill_block((int32_t *)blk);
+        fill_block_timed((int32_t *)blk);
         if (s_shutdown_requested) {
             k_mem_slab_free(&s_tx_slab, blk);
             return false;
@@ -514,7 +642,7 @@ static void feed_main(void *a, void *b, void *c)
 		if (s_shutdown_requested) { audio_feed_stop(); return; }
 		void *blk;
 		if (k_mem_slab_alloc(&s_tx_slab, &blk, K_FOREVER) != 0) break;
-		fill_block((int32_t *)blk);
+		fill_block_timed((int32_t *)blk);
 		if (s_shutdown_requested) { k_mem_slab_free(&s_tx_slab, blk); audio_feed_stop(); return; }
 		if (i2s_write(s_i2s, blk, BLOCK_BYTES) != 0) {
 			s_write_fails++;
@@ -549,7 +677,7 @@ static void feed_main(void *a, void *b, void *c)
 			continue;
 		}
 
-		fill_block((int32_t *)blk);
+		fill_block_timed((int32_t *)blk);
 		if (i2s_write(s_i2s, blk, BLOCK_BYTES) != 0) {
 			s_write_fails++;
 			k_mem_slab_free(&s_tx_slab, blk);
@@ -566,6 +694,18 @@ static void feed_main(void *a, void *b, void *c)
 		}
 	}
 }
+
+/* Time the entire render operation, not just eMMC reads. A high fill time
+ * with a low max_read_us points at decode/DSP/loop work rather than storage. */
+static void fill_block_timed(int32_t *buf)
+{
+	const uint32_t started = k_cycle_get_32();
+	fill_block(buf);
+	const uint32_t elapsed = k_cyc_to_us_floor32(k_cycle_get_32() - started);
+	s_last_fill_us = elapsed;
+	if (elapsed > s_max_fill_us) s_max_fill_us = elapsed;
+}
+
 
 /* ── Public API ─────────────────────────────────────────────────────────────── */
 
@@ -725,11 +865,12 @@ void audio_loop_change_divider(int direction)
 
 void audio_loop_move(int direction)
 {
-	if (s_safe_mode || atomic_get(&s_storage_busy) != 0) return;
+	if (s_safe_mode || atomic_get(&s_storage_busy) != 0 || !s_loop_active) return;
+	/* Do not seek ADPCM by changing a block pointer: predictor state carries
+	 * across blocks. Until the seek/replay path is implemented, this gesture
+	 * safely re-anchors at the next feed-thread boundary. */
 	(void)direction;
-	/* Re-anchor at a decoded block boundary; this is safe for the ADPCM state
-	 * and gives the rocker a responsive momentary loop gesture. */
-	if (s_loop_active) audio_loop_start();
+	audio_loop_start();
 }
 
 bool audio_loop_active(void) { return s_loop_active; }
@@ -800,6 +941,8 @@ void audio_get_diag(audio_diag_t *d)
 	d->write_fails = s_write_fails;
 	d->max_read_us = s_max_read_us;
 	d->last_read_us = s_last_read_us;
+	d->max_fill_us = s_max_fill_us;
+	d->last_fill_us = s_last_fill_us;
 	d->cur_block   = s_cur_block;
 	d->blocks_fed  = s_blocks_fed;
 	d->crc_errors  = emmc_crc_errors();

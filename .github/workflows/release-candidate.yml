@@ -1,6 +1,13 @@
 name: Experimental SP-1 flashable candidate
 
 on:
+  push:
+    branches: ["feature/manual-ux-controls"]
+    paths:
+      - "platform/zephyr/**"
+      - "firmware/**"
+      - "guardian/**"
+      - ".github/workflows/release-candidate.yml"
   workflow_dispatch:
     inputs:
       confirm_candidate:
@@ -14,7 +21,7 @@ permissions:
 
 jobs:
   candidate:
-    if: ${{ inputs.confirm_candidate }}
+    if: ${{ github.event_name == 'push' || inputs.confirm_candidate }}
     name: Build and verify experimental Stemware BIN
     runs-on: ubuntu-24.04
     timeout-minutes: 50

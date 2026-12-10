@@ -448,6 +448,12 @@ static volatile bool s_fn_hold_tainted;
  * rendering doesn't fight it for the same PWM channels every 8 ms tick. */
 static volatile bool s_gesture_active;
 
+/* Stemware's physical UI modes and active advanced stem. The default remains
+ * Basic so an existing Marisko-compatible control flow is preserved on first
+ * boot; mode selection is volatile until a settings format is agreed. */
+static volatile uint8_t s_user_mode = 0u; /* 0 Basic, 1 Advanced, 2 PO, 3 MIDI */
+
+
 K_THREAD_STACK_DEFINE(s_ui_stack, 1024);
 static struct k_thread s_ui_thread;
 
@@ -492,8 +498,22 @@ static void ui_main(void *a, void *b, void *c)
 	struct btn_db db_play = {0}, db_volup = {0}, db_voldn = {0}, db_next = {0}, db_prev = {0};
 	int64_t play_press_ms = 0;
 	bool loop_hold_fired = false;
+	bool loop_latched = false;
 	bool play_was_playing = false;
 	bool play_suppressed_until_release = false;
+	bool fn_prev = false;
+	bool fn_tap_candidate = false;
+	int64_t fn_press_ms = 0;
+	bool track_select = false;
+	bool mode_select = false;
+	bool mode_chord_candidate = false;
+	int64_t mode_chord_started_ms = 0;
+	uint8_t pending_mode = 0;
+	uint8_t selected_track = 0;
+	bool fx_gesture_active = false;
+	uint8_t fx_type[4] = {0, 0, 0, 0};
+	uint8_t fx_variation[4] = {0, 0, 0, 0};
+	bool fx_enabled[4] = {false, false, false, false};
 	int vu_disp = 0;
 	int trk_disp[4] = {0, 0, 0, 0};
 	/* Smooth real-time playback position for the meters. The feed thread's
@@ -572,34 +592,103 @@ static void ui_main(void *a, void *b, void *c)
 		 * toggle for this gesture -- and each gate stops the instant either
 		 * function or that stem's button is released. */
 		bool fn_held_now = !(NRF_P0->IN & (1u << 27));   /* active-low */
-		if (fn_held_now && cur) {
-			audio_set_gate_mask(cur);
-			s_gate_gesture = true;   /* tell main()'s power-off hold to sit this one out */
-			s_fn_hold_tainted = true;   /* ...and keep sitting out until fn fully releases */
-			trk_held = false;   /* don't let this also register as a solo/mute hold */
+		int64_t gesture_now_ms = k_uptime_get();
+		if (mode_select && !fn_held_now && cur) {
+			for (uint8_t s = 0u; s < 4u; s++)
+				if (cur & (1u << s)) pending_mode = s;
+			trk_held = false;
+			s_solo_mask = 0;
+		} else if (mode_chord_candidate || mode_select) {
+			s_fn_hold_tainted = true;
+			s_gate_gesture = false;
+			audio_set_gate_mask(0);
+			trk_held = false;
+			s_solo_mask = 0;
+		} else if (fn_held_now && cur) {
+			s_fn_hold_tainted = true;
+			s_gate_gesture = true;
+			trk_held = false;
+			if (s_user_mode == 0u) {
+				audio_set_gate_mask(cur);
+			} else {
+				audio_set_gate_mask(0);
+				uint8_t fx_key = 0u;
+				while (fx_key < 4u && (cur & (1u << fx_key)) == 0u) fx_key++;
+				if (fx_key < 4u && !fx_gesture_active) {
+					uint8_t type = (uint8_t)(fx_key + 1u);
+					if (fx_enabled[selected_track] && fx_type[selected_track] == type)
+						fx_enabled[selected_track] = false;
+					else {
+						fx_type[selected_track] = type;
+						fx_enabled[selected_track] = true;
+					}
+					audio_set_effect(selected_track, fx_type[selected_track],
+					                 fx_variation[selected_track], fx_enabled[selected_track]);
+					fx_gesture_active = true;
+				}
+			}
 		} else {
 			audio_set_gate_mask(0);
 			s_gate_gesture = false;
+			fx_gesture_active = false;
 			if (cur) {
-				if (!trk_held) { trk_press_ms = k_uptime_get(); trk_soloed = false; trk_held = true; }
-				trk_last = cur;
-				if (!trk_soloed && k_uptime_get() - trk_press_ms > 250) trk_soloed = true;
-				if (trk_soloed) s_solo_mask = cur;          /* live solo of the held set */
-			} else if (trk_held) {                              /* all released */
-				if (trk_soloed) {
-					s_solo_mask = 0;
+				if (s_user_mode == 0u) {
+					if (!trk_held) { trk_press_ms = gesture_now_ms; trk_soloed = false; trk_held = true; }
+					trk_last = cur;
+					if (!trk_soloed && gesture_now_ms - trk_press_ms > 250) trk_soloed = true;
+					if (trk_soloed) s_solo_mask = cur;
 				} else {
-					for (int s = 0; s < 4; s++)
-						if (trk_last & (1u << s)) s_stem_muted[s] ^= 1u;
+					if (track_select) {
+						for (uint8_t s = 0u; s < 4u; s++)
+							if (cur & (1u << s)) selected_track = s;
+						track_select = false;
+					}
+					trk_held = false;
+					s_solo_mask = 0;
 				}
+			} else if (trk_held) {
+				if (trk_soloed) s_solo_mask = 0;
+				else for (int s = 0; s < 4; s++)
+					if (trk_last & (1u << s)) s_stem_muted[s] ^= 1u;
 				trk_held = false;
 			}
 		}
+		if (!fn_prev && fn_held_now) {
+			fn_press_ms = gesture_now_ms;
+			fn_tap_candidate = true;
+		}
+		if (fn_prev && !fn_held_now) {
+			if (!s_fn_hold_tainted && fn_tap_candidate &&
+			    gesture_now_ms - fn_press_ms < 600 && s_user_mode != 0u &&
+			    (ain0 >= 1650 && ain0 <= 1980) && loop_hold_fired) {
+				loop_latched = true;
+				s_fn_hold_tainted = true;
+			} else if (!s_fn_hold_tainted && fn_tap_candidate &&
+			           gesture_now_ms - fn_press_ms < 600 && s_user_mode != 0u &&
+			           !cur && !(ain0 >= 1650 && ain0 <= 1980) && !mode_select) {
+				track_select = true;
+			}
+			s_fn_hold_tainted = false;
+			fn_tap_candidate = false;
+		}
+		fn_prev = fn_held_now;
 
 		/* Play/pause button on the SAME AIN0 ladder as the track buttons above
 		 * -- reuse that read rather than sampling AIN0 twice. Window per the
 		 * original main()-loop code: idle≈0, play≈1808, track1≈210. */
 		bool play_now = debounce(ain0 >= 1650 && ain0 <= 1980, &db_play);
+		bool mode_chord_now = fn_held_now && play_now && !audio_is_playing() && !uploading_now;
+		if (mode_chord_now) {
+			if (!mode_chord_candidate) mode_chord_started_ms = gesture_now_ms;
+			mode_chord_candidate = true;
+			if (gesture_now_ms - mode_chord_started_ms >= 1800) {
+				mode_select = true;
+				pending_mode = s_user_mode;
+				s_fn_hold_tainted = true;
+			}
+		} else if (mode_chord_candidate && !fn_held_now && !play_now) {
+			mode_chord_candidate = false;
+		}
 		if (play_suppressed_until_release) {
 			/* A press begun during upload must not turn into a surprise Play
 			 * when the transfer finishes. Require a fresh release/press cycle. */
@@ -610,25 +699,43 @@ static void ui_main(void *a, void *b, void *c)
 				play_prev = true;
 			}
 		} else if (!uploading_now) {
-			if (play_now && !play_prev) {
-				play_press_ms = k_uptime_get();
-				play_was_playing = audio_is_playing();
-				/* Arm the momentary loop at the press boundary. */
-				audio_play();
-				audio_loop_start();
-				loop_hold_fired = true;
-			}
-			if (!play_now && play_prev) {
-				audio_loop_stop();
-				if (k_uptime_get() - play_press_ms < LOOP_HOLD_MS) {
-					if (play_was_playing) audio_pause();
-					else                 audio_play();
+			if (mode_chord_candidate) {
+				if (!play_now) play_prev = false;
+			} else if (mode_select) {
+				if (play_now && !play_prev) {
+					s_user_mode = pending_mode;
+					mode_select = false;
+					track_select = false;
+					play_suppressed_until_release = true;
 				}
+				play_prev = play_now;
+			} else {
+				if (play_now && !play_prev && loop_latched) {
+					audio_loop_stop();
+					loop_latched = false;
+					loop_hold_fired = false;
+					play_suppressed_until_release = true;
+				} else if (play_now && !play_prev) {
+					play_press_ms = k_uptime_get();
+					play_was_playing = audio_is_playing();
+					audio_play();
+					audio_loop_start();
+					loop_hold_fired = true;
+				}
+				if (!play_now && play_prev) {
+					if (!loop_latched) {
+						audio_loop_stop();
+						if (k_uptime_get() - play_press_ms < LOOP_HOLD_MS) {
+							if (play_was_playing) audio_pause();
+							else                 audio_play();
+						}
+					}
+				}
+				play_prev = play_now;
 			}
-			play_prev = play_now;
 		}
 		bool looping_now = !uploading_now && !play_suppressed_until_release &&
-		                   play_now && loop_hold_fired;
+		                   ((play_now && loop_hold_fired) || loop_latched);
 
 		/* Ladder 2 (AIN1): prev≈399, vol-≈729, next≈1207, vol+≈1806. */
 		int ain1 = saadc_read(2u);
@@ -663,15 +770,39 @@ static void ui_main(void *a, void *b, void *c)
 				vol_step = -1;
 			}
 		}
-		if (looping_now) {
+		if (mode_select && vol_step != 0) {
+			int next_mode = (int)pending_mode + vol_step;
+			if (next_mode < 0) next_mode = 3;
+			if (next_mode > 3) next_mode = 0;
+			pending_mode = (uint8_t)next_mode;
+			s_fn_hold_tainted = true;
+		} else if (fn_held_now && s_user_mode != 0u && vol_step != 0 && track_select) {
+			int next_track = (int)selected_track + vol_step;
+			if (next_track < 0) next_track = 0;
+			if (next_track > 3) next_track = 3;
+			selected_track = (uint8_t)next_track;
+			s_fn_hold_tainted = true;
+		} else if (fn_held_now && s_user_mode != 0u && vol_step != 0 && fx_gesture_active) {
+			int next_fx = (int)fx_variation[selected_track] + vol_step;
+			if (next_fx < 0) next_fx = 0;
+			if (next_fx > 3) next_fx = 3;
+			fx_variation[selected_track] = (uint8_t)next_fx;
+			audio_set_effect(selected_track, fx_type[selected_track],
+			                 fx_variation[selected_track], fx_enabled[selected_track]);
+			s_fn_hold_tainted = true;
+		} else if (fn_held_now && s_user_mode != 0u && vol_step != 0) {
+			audio_loop_change_divider(vol_step);
+			s_fn_hold_tainted = true;
+		} else if (looping_now) {
 			if (vol_step != 0) audio_loop_change_divider(vol_step);
 		} else if (vol_step > 0 && s_vol_level < 7) s_vol_level++;
 		else if (vol_step < 0 && s_vol_level > 0) s_vol_level--;
 		else vol_step = 0;
-		if (vol_step != 0 && !looping_now) {
+		if (vol_step != 0 && !looping_now && !mode_select &&
+		    !(fn_held_now && s_user_mode != 0u)) {
 			if (s_hp_out) hp_apply_level(s_vol_level);
 			else          codec_speaker_volume(vol_r46[s_vol_level]);
-			s_meter_ticks = 120;   /* ~1 s of volume bar at this thread's 8 ms tick */
+			s_meter_ticks = 120;
 		}
 		/* Persist volume on RELEASE, not per step: a held vol button auto-repeats
 		 * every ~70 ms, and writing eMMC that often would wear the card for no
@@ -757,7 +888,18 @@ static void ui_main(void *a, void *b, void *c)
 				pwm1_set_duty(NUM_PB_LEDS - 1 - s, (uint16_t)b);
 			}
 
-			if (audio_loop_active()) {
+			if (mode_select) {
+				for (int s = 0; s < NUM_TRK_LEDS; s++)
+					pwm0_set_duty(s, s == pending_mode ? PWM_TOP : 0);
+			} else if (track_select) {
+				static uint8_t select_blink;
+				select_blink++;
+				for (int s = 0; s < NUM_TRK_LEDS; s++)
+					pwm0_set_duty(s, ((select_blink / 12u) & 1u) ? 0u : (s == selected_track ? PWM_TOP : 0u));
+			} else if (s_user_mode != 0u && !playing) {
+				for (int s = 0; s < NUM_TRK_LEDS; s++)
+					pwm0_set_duty(s, s == selected_track ? PWM_TOP : 0);
+			} else if (audio_loop_active()) {
 				/* While Play is held, the track row shows the selected divider. */
 				int lit = 1 + (audio_loop_div_idx() * (NUM_TRK_LEDS - 1)) /
 				              (audio_loop_div_count() - 1);
