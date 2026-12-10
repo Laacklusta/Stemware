@@ -95,6 +95,8 @@ assert "SW_CRASH_RETAINED_MAGIC" in MARISKO_MAIN
 assert "NRF_POWER->GPREGRET" not in MARISKO_MAIN
 assert "NRF_POWER->GPREGRET2" not in MARISKO_MAIN
 assert "audio_set_safe_mode(s_safe_mode)" in MARISKO_MAIN
+assert MARISKO_MAIN.index("crash_journal_startup(reset_reason)") < MARISKO_MAIN.index("usb_cdc_init()")
+assert MARISKO_MAIN.index("sw_marisko_usb_zephyr_set_read_only(true)") < MARISKO_MAIN.index("if (!usb_cdc_init())")
 assert "audio_set_safe_mode" in AUDIO
 assert "s_safe_mode" in AUDIO
 assert "sw_ima_adpcm_unpack_nibble" in AUDIO
