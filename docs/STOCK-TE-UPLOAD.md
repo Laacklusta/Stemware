@@ -67,8 +67,9 @@ The factory bootloader's 0x39 protocol remains a compatibility/reference path on
 
 ## Remaining engineering work
 
-1. Add an independent stock-TE album layout validator and read-only parser.
-4. Implement the stock-format player reader/decoder and compare its output against the clean-room reference.
-5. Implement the accelerated Stemware USB album-transfer command set with bounded memory and resumable sector/block progress.
-6. Test end-to-end with fake eMMC and byte-stream transport before any physical test.
-7. Only after a read-only device inspection confirms the selected storage mode and safe extents should a physical album write be considered. No formatting or firmware flashing is authorized by this document.
+1. Add a read-only storage-mode inspector that uses the existing `sw_te_parse_album` validator to classify stock TE media versus SP1F v3 and unknown/corrupt layouts without modifying storage.
+2. Add album-folder orchestration: track ordering, per-track metadata, streaming file access and preflight capacity planning.
+3. Implement and compare the stock-format player reader/DSP against the clean-room reference.
+4. Wire the accelerated Stemware album-transfer framing and raw-eMMC adapter into the opt-in runtime, with explicit storage-mode guardrails, bounded buffers, checkpoints/resume and batch ACKs.
+5. Test the end-to-end byte-stream transport and storage transactions with fake eMMC before any physical test.
+6. Only after a read-only device inspection confirms the selected storage mode and safe extents should a physical album write be considered. No formatting or firmware flashing is authorized by this document.
