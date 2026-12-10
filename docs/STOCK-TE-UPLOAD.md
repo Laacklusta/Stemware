@@ -65,10 +65,14 @@ The factory bootloader's 0x39 protocol remains a compatibility/reference path on
 
 `firmware/src/te_wav.c` now provides a bounded, non-owning RIFF/WAVE parser for integer PCM at 48 kHz, signed 24-bit, with 1–8 channels. It walks RIFF chunks with size/padding bounds checks, rejects unsupported format/rate/depth/channel/layout combinations, reads signed little-endian 24-bit samples, and maps missing SP-1 channels to silence. A native regression test feeds the parsed WAV sample callback directly into the stock TE sector encoder and decodes the resulting frame to check the bridge. The parser accepts only classic PCM format tag 1; WAVE_FORMAT_EXTENSIBLE, resampling, and channel remixing are intentionally rejected rather than guessed.
 
+## Streaming album-import milestone
+
+`firmware/src/te_import.c` now accepts an ordered list of parsed track WAVs, preflights all track views, builds the stock metadata sector, and streams each encoded track to an album-sector sink at its declared extent. It emits the terminal marker as the final sector and returns metadata separately, which fits the uploader's metadata-last transaction. No complete album image is allocated; the per-song encoder retains its one-sector scratch buffer. Native tests exercise a two-track album with a sector-boundary-crossing track, verify the metadata extents/title mapping and final marker, and reject a failing sink. This is still a host-side import layer; it is not connected to the SP-1 USB or eMMC runtime.
+
 ## Remaining engineering work
 
 1. Add a read-only storage-mode inspector that uses the existing `sw_te_parse_album` validator to classify stock TE media versus SP1F v3 and unknown/corrupt layouts without modifying storage.
-2. Add album-folder orchestration: track ordering, per-track metadata, streaming file access and preflight capacity planning.
+2. Add host album-folder orchestration: discover/order track WAV files, metadata editing, file-backed streaming reads and preflight capacity planning.
 3. Implement and compare the stock-format player reader/DSP against the clean-room reference.
 4. Wire the accelerated Stemware album-transfer framing and raw-eMMC adapter into the opt-in runtime, with explicit storage-mode guardrails, bounded buffers, checkpoints/resume and batch ACKs.
 5. Test the end-to-end byte-stream transport and storage transactions with fake eMMC before any physical test.
