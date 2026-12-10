@@ -14,10 +14,11 @@ Replace `COM7` if Device Manager shows a different port. This command reads the 
 
 - Confirm the current Marisko installation can read the eMMC and report a valid **SP1F version 3** disk header. If it reports unformatted, version 1, or any read error, stop. Stemware intentionally has no disk-format API.
 - Back up the song library and settings with the currently working Marisko/Rome tools. Verify that the backup can be read.
-- Keep the exact working Marisko firmware image and a tested Solderless recovery procedure available before replacing anything. The documented factory bootloader entry gesture is Track 1 + Track 4 held while connecting USB-C; the archived utility reports factory bootloader VID:PID `2367:1701` (distinct from the running custom firmware's `2FE3:0101`). Do not treat this documented gesture as proof that recovery has been tested on this particular unit.
-- Use an application-only update. The image is linked for **0x00020000** and must never be written below that address. Current CI constrains the application region to Marisko's declared **0x00020000–0x000DEFFF** range (exclusive end **0x000DF000**). The candidate deliberately uses Marisko's smaller declared application partition: **0x00020000–0x000DEFFF** (exclusive end **0x000DF000**), even though Wakes exposes a larger slot.
-- Preserve the bootloader at **0x00000000–0x0001FFFF**. Leave **0x000DF000–0x000FFFFF** untouched; this conservatively preserves the extra region not included in Marisko's app partition as well as Wakes' final reserved page. Never perform a full-chip erase.
-- Keep the device on stable USB power with a well-charged battery. Do not interrupt a write.
+- Preserve the **exact Marisko BIN that is currently installed**, not merely a similarly named public release. The public v0.0.1 image is labelled very buggy and is not a verified rollback for a different installed build. The bootloader protocol has no documented flash-read command, so this exact backup may need to come from the original download/build artifact used for the current installation.
+- Verify the factory bootloader entry gesture (Track 1 + Track 4 held while connecting USB-C) and confirm its reported VID:PID `2367:1701` before any update. The running custom firmware reports `2FE3:0101`. A documented gesture is not proof that the installed bootloader can recover this particular unit.
+- The candidate is linked at **0x00020000** and its BIN is about 79 KiB. The conservative Zephyr linker region ends at **0x000DF000**; the actual current image is much smaller. No application image may be written below `0x20000`.
+- Archived Solderless host source documents its empty-payload `F` command as erasing the full application slot **0x00020000–0x000FEFFF** (exclusive end **0x000FF000**), pages `0x20–0xFE`. Page `0xFF` beginning at `0x000FF000` is reserved, and the factory bootloader at `0x00000000–0x0001FFFF` is outside the documented slot. This is the documented host-side intent, not a verified disassembly/trace of the installed bootloader's erase implementation.
+- Consequently, assume the full application slot will be erased, not just the bytes occupied by the candidate. Never perform a full-chip erase. Do not flash until the exact recovery image is preserved, the installed bootloader entry/recovery path is demonstrated, and the user explicitly approves a test.
 
 ## Crash recovery behavior under development
 
@@ -48,7 +49,7 @@ Stemware records a compact crash/watchdog breadcrumb in Zephyr's `.noinit` SRAM 
 ## Known limitations
 
 - No physical SP-1 validation has been completed.
-- The installed bootloader's exact image acceptance and Solderless recovery path are not independently verified; linker/map checks alone do not authorize flashing. Rome's current flasher accepts images up to 0xF0000 from app origin 0x20000 and sends an erase command before writing; Stemware is constrained to the smaller Marisko app partition ending at 0xDF000, but the bootloader's actual erase scope and validation rules remain unknown. See docs/FLASH-UPDATE-AUDIT.md.
+- The Solderless host source and independent protocol guide document the intended application-slot erase range (0x20000–0xFF000, pages 0x20–0xFE). The exact installed bootloader implementation, image acceptance/finalization rules, and interrupted-update recovery remain unverified. The candidate's narrower linker boundary does not narrow the bootloader's erase operation. See docs/FLASH-UPDATE-AUDIT.md.
 - The SP1F v2/v3 metadata discrepancy in public Marisko references remains unresolved even though the audio payload decoder/layout matches.
 - Bluetooth A2DP source/headphone support is still outstanding.
 - This candidate is experimental and is not a daily-use release until the above tests pass.
