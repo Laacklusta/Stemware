@@ -172,6 +172,8 @@ USB_ADAPTER = (ROOT / "platform/zephyr/src/marisko_usb_zephyr.c").read_text(enco
 assert "sw_sp1_disk_header_t h;" not in EMMC_ADAPTER
 assert "sw_sp1_disk_header_t header;" not in USB_ADAPTER
 assert "static sw_sp1_disk_header_t s_committed_header;" in USB_ADAPTER
+assert "static sw_sp1_disk_header_t s_startup_header;" in USB_ADAPTER
+assert "sw_sp1_disk_header_t disk_header;" not in USB_ADAPTER
 assert "level_blocks != sw_sp1_disk_v3_level_blocks(audio_blocks)" in (ROOT / "firmware/src/sp1_disk.c").read_text(encoding="utf-8"), "v3 upload must reserve the exact baked-level tail"
 DISK_CORE = (ROOT / "firmware/src/sp1_disk.c").read_text(encoding="utf-8")
 DISK_HEADER = (ROOT / "firmware/include/stemware/sp1_disk.h").read_text(encoding="utf-8")
