@@ -165,12 +165,6 @@ static void loop_apply_move(void)
 	loop_set_end();
 	s_loop_start_req = true;
 }
-	uint32_t len = LOOP_BASE_BLOCKS / s_loop_divisors[s_loop_div_idx];
-	if (len == 0) len = 1;
-	if (len > s_song_block_count) len = s_song_block_count;
-	s_loop_end = s_loop_start + len;
-	if (s_loop_end > s_song_block_count) s_loop_end = s_song_block_count;
-}
 
 /* Load the whole loop region into s_audio_buf.loop so every wrap can be served
  * from RAM with no eMMC access.  Runs on the feed thread once, at loop start. */
