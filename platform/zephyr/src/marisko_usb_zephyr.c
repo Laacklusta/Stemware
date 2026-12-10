@@ -28,6 +28,7 @@ static bool s_started;
 static bool s_dtr_was_set;
 static int64_t s_last_command_ms;
 static bool s_discard_rx_until_quiet;
+static bool s_read_only;
 static int64_t s_discard_quiet_since_ms;
 static void (*s_storage_heartbeat_hook)(void);
 static atomic_t s_upload_active;
@@ -88,6 +89,13 @@ static bool cdc_write_all(void *context, const uint8_t *data, uint32_t length)
 void sw_marisko_usb_zephyr_set_storage_heartbeat_hook(void (*hook)(void))
 {
     s_storage_heartbeat_hook = hook;
+}
+
+void sw_marisko_usb_zephyr_set_read_only(bool read_only)
+{
+    s_read_only = read_only;
+    if (s_started)
+        sw_marisko_usb_server_set_read_only(&s_server, read_only);
 }
 
 static void update_upload_ui_state(void)
@@ -226,6 +234,7 @@ bool sw_marisko_usb_zephyr_init(void)
     atomic_set(&s_upload_progress, 0);
     atomic_set(&s_rx_overflow, 0);
     s_audio_was_playing = false;
+    sw_marisko_usb_server_set_read_only(&s_server, s_read_only);
     s_started = true;
     return true;
 }
