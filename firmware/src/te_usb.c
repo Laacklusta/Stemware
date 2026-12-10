@@ -19,7 +19,8 @@ bool sw_te_usb_server_init(sw_te_usb_server_t*s,const sw_te_usb_io_t*io,const sw
  memset(s,0,sizeof(*s));s->io=*io;s->storage=*storage;return true;
 }
 void sw_te_usb_server_set_read_only(sw_te_usb_server_t*s,bool ro){
- if(!s)return;s->read_only=ro;
+ if(!s)return;
+ s->read_only=ro;
  if(ro&&sw_te_upload_state(&s->upload)==SW_TE_UPLOAD_ACTIVE)sw_te_upload_abort(&s->upload);
 }
 bool sw_te_usb_handle_one(sw_te_usb_server_t*s){
@@ -42,7 +43,7 @@ bool sw_te_usb_handle_one(sw_te_usb_server_t*s){
   if(!sw_te_upload_write_stream(&s->upload,count,crc,read_block,s)){
    const sw_te_upload_error_t e=sw_te_upload_error(&s->upload);
    (void)err(s);sw_te_upload_abort(&s->upload);
-   if(e==SW_TE_UPLOAD_ERROR_READ){sw_te_usb_disconnect(s);return false;}
+   if(e!=SW_TE_UPLOAD_ERROR_CRC){sw_te_usb_disconnect(s);return false;}
    return true;
   }
   return response(s,SW_TE_USB_STATUS_OK);
