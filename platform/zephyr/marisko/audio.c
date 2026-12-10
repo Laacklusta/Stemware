@@ -517,6 +517,7 @@ static void feed_main(void *a, void *b, void *c)
 		fill_block((int32_t *)blk);
 		if (s_shutdown_requested) { k_mem_slab_free(&s_tx_slab, blk); audio_feed_stop(); return; }
 		if (i2s_write(s_i2s, blk, BLOCK_BYTES) != 0) {
+			s_write_fails++;
 			k_mem_slab_free(&s_tx_slab, blk);
 			break;
 		}
