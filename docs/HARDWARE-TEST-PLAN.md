@@ -15,8 +15,8 @@ Replace `COM7` if Device Manager shows a different port. This command reads the 
 - Confirm the current Marisko installation can read the eMMC and report a valid **SP1F version 3** disk header. If it reports unformatted, version 1, or any read error, stop. Stemware intentionally has no disk-format API.
 - Back up the song library and settings with the currently working Marisko/Rome tools. Verify that the backup can be read.
 - Keep the exact working Marisko firmware image and a tested Solderless recovery procedure available before replacing anything.
-- Use an application-only update. The image is linked for **0x00020000** and must never be written below that address.
-- Preserve the bootloader at **0x00000000–0x0001FFFF** and the reserved final flash area at **0x000FF000–0x000FFFFF**. Never perform a full-chip erase.
+- Use an application-only update. The image is linked for **0x00020000** and must never be written below that address. The candidate deliberately uses Marisko's smaller declared application partition: **0x00020000–0x000DEFFF** (exclusive end **0x000DF000**), even though Wakes exposes a larger slot.
+- Preserve the bootloader at **0x00000000–0x0001FFFF**. Leave **0x000DF000–0x000FFFFF** untouched; this conservatively preserves the extra region not included in Marisko's app partition as well as Wakes' final reserved page. Never perform a full-chip erase.
 - Keep the device on stable USB power with a well-charged battery. Do not interrupt a write.
 
 ## First boot (no song upload yet)
