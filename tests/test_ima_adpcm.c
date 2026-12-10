@@ -33,6 +33,7 @@ int main(void)
     index = -8;
     assert(sw_ima_adpcm_decode_nibble(0x00u, &predictor, &index) == 0);
     assert(index == 0);
+    predictor = 0;
     index = 127;
     assert(sw_ima_adpcm_decode_nibble(0x00u, &predictor, &index) == 4095);
     assert(predictor == 4095 && index == 88);
