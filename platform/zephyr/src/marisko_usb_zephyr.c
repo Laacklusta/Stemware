@@ -31,6 +31,7 @@ static bool s_discard_rx_until_quiet;
 static int64_t s_discard_quiet_since_ms;
 static void (*s_storage_heartbeat_hook)(void);
 static atomic_t s_upload_active;
+static atomic_t s_rx_overflow;
 static atomic_t s_upload_progress;
 static bool s_audio_was_playing;
 
@@ -43,6 +44,8 @@ static void cdc_irq(const struct device *dev, void *user_data)
         uint8_t *dst = NULL;
         const uint32_t space = ring_buf_put_claim(&s_rx_ring, &dst, 4096u);
         if (space == 0u) {
+            /* Never silently splice a truncated USB stream into a later command. */
+            atomic_set(&s_rx_overflow, 1);
             uint8_t scratch[64];
             (void)uart_fifo_read(dev, scratch, sizeof(scratch));
             continue;
@@ -60,7 +63,9 @@ static bool cdc_read_exact(void *context, uint8_t *data, uint32_t length)
     uint32_t received = 0u;
     const int64_t deadline = k_uptime_get() + SW_USB_READ_TIMEOUT_MS;
     while (received < length) {
+        if (atomic_get(&s_rx_overflow) != 0) return false;
         received += ring_buf_get(&s_rx_ring, data + received, length - received);
+        if (atomic_get(&s_rx_overflow) != 0) return false;
         if (received == length) return true;
 
         if (k_uptime_get() >= deadline) return false;
@@ -219,6 +224,7 @@ bool sw_marisko_usb_zephyr_init(void)
     s_discard_quiet_since_ms = 0;
     atomic_set(&s_upload_active, 0);
     atomic_set(&s_upload_progress, 0);
+    atomic_set(&s_rx_overflow, 0);
     s_audio_was_playing = false;
     s_started = true;
     return true;
@@ -239,6 +245,15 @@ void sw_marisko_usb_zephyr_poll(void)
     }
     s_dtr_was_set = connected;
 
+    /* Ring overflow means bytes were lost: abort the current command/session
+     * and drain to a quiet transport before accepting another header. */
+    if (atomic_get(&s_rx_overflow) != 0 && !s_discard_rx_until_quiet) {
+        sw_marisko_usb_disconnect(&s_server);
+        update_upload_ui_state();
+        begin_rx_discard_until_quiet();
+        s_last_command_ms = 0;
+    }
+
     /* If a batch fails, Rome may already have queued the remainder of its
      * coalesced write. Drain those bytes until the transport has been quiet
      * for 100 ms; otherwise a tail block could be misread as a new command. */
@@ -250,6 +265,7 @@ void sw_marisko_usb_zephyr_poll(void)
             s_discard_quiet_since_ms = now;
         } else if (now - s_discard_quiet_since_ms >= 100) {
             s_discard_rx_until_quiet = false;
+            atomic_set(&s_rx_overflow, 0);
         }
         return;
     }
