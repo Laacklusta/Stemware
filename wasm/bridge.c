@@ -1,6 +1,7 @@
 #include "stemware/player.h"
 #include "stemware/guardian.h"
 #include "stemware/audio.h"
+#include "stemware/ima_adpcm.h"
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdlib.h>
@@ -14,6 +15,8 @@ static int16_t *upload_samples;
 static uint32_t upload_frames;
 static uint8_t upload_stem;
 static uint32_t watchdog_feeds, fault_count, reboot_requests;
+static int16_t adpcm_predictor;
+static int8_t adpcm_step_index;
 static uint32_t required = SW_GUARDIAN_AUDIO | SW_GUARDIAN_STORAGE | SW_GUARDIAN_APP;
 
 static void feed(void *ctx) { (void)ctx; watchdog_feeds++; }
@@ -82,3 +85,15 @@ uint32_t sw_web_feeds(void) { return watchdog_feeds; }
 uint32_t sw_web_faults(void) { return fault_count; }
 uint32_t sw_web_reboots(void) { return reboot_requests; }
 uint32_t sw_web_fault_service(void) { return sw_guardian_fault_service(&guardian); }
+
+/* Exercise the same portable IMA-ADPCM nibble decoder used by the SP-1 audio
+ * feed path. These controls are test-only state, isolated from PCM uploads. */
+int sw_web_adpcm_reset(int32_t predictor, int32_t index) {
+ if (predictor < -32768 || predictor > 32767 || index < -128 || index > 127) return 0;
+ adpcm_predictor=(int16_t)predictor; adpcm_step_index=(int8_t)index; return 1;
+}
+int32_t sw_web_adpcm_decode(int32_t nibble) {
+ return sw_ima_adpcm_decode_nibble((uint8_t)nibble,&adpcm_predictor,&adpcm_step_index);
+}
+int32_t sw_web_adpcm_predictor(void) { return adpcm_predictor; }
+int32_t sw_web_adpcm_index(void) { return adpcm_step_index; }
