@@ -47,6 +47,7 @@ The original guide also documents holding Volume + and Volume − together to sc
 
 ## Validation
 
+- The hardware audio diagnostics now record last/worst complete `fill_block()` duration in addition to eMMC read timing. This separates render/decode/DSP cost from storage latency; the fields are exposed by `audio_get_diag()` for the diagnostic transport/UI to surface.
 - Host regression tests include portable rate/resampler tests and must pass on the latest commit.
 - Zephyr opt-in hardware-runtime compile and ELF/RAM preflight must pass on the latest commit.
 - The CI preflight intentionally produces no BIN or HEX.
