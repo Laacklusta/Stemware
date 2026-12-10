@@ -1,4 +1,5 @@
 #include <zephyr/kernel.h>
+#include <zephyr/toolchain.h>
 #include <soc.h>
 
 #include "util.h"
@@ -57,40 +58,84 @@ static int64_t s_crash_clear_deadline_ms;
 
 #define SW_NRF_RESETREAS_DOG    (1u << 1)
 #define SW_NRF_RESETREAS_LOCKUP (1u << 3)
+#define SW_CRASH_RETAINED_MAGIC 0x5357434Au
+
+typedef struct {
+    uint32_t magic;
+    uint32_t magic_inverse;
+    uint8_t marker;
+    uint8_t detail;
+    uint8_t marker_inverse;
+    uint8_t detail_inverse;
+} sw_crash_journal_retained_t;
+
+/* GPREGRET is used by the factory bootloader to select its parser mode. Keep
+ * the crash breadcrumb in Zephyr's .noinit RAM section instead of borrowing
+ * bootloader-owned retention registers. This survives ordinary MCU resets
+ * only if the bootloader leaves SRAM intact; that still needs hardware proof. */
+static __noinit volatile sw_crash_journal_retained_t s_crash_journal;
+
+static bool crash_journal_retained_read(uint8_t *marker, uint8_t *detail)
+{
+    if (marker == NULL || detail == NULL ||
+        s_crash_journal.magic != SW_CRASH_RETAINED_MAGIC ||
+        s_crash_journal.magic_inverse != ~SW_CRASH_RETAINED_MAGIC ||
+        s_crash_journal.marker_inverse != (uint8_t)~s_crash_journal.marker ||
+        s_crash_journal.detail_inverse != (uint8_t)~s_crash_journal.detail ||
+        (s_crash_journal.marker != SW_CRASH_JOURNAL_PENDING_MARKER &&
+         s_crash_journal.marker != SW_CRASH_JOURNAL_CONSUMED_MARKER))
+        return false;
+    *marker = s_crash_journal.marker;
+    *detail = s_crash_journal.detail;
+    return true;
+}
+
+static void crash_journal_retained_write(uint8_t marker, uint8_t detail)
+{
+    s_crash_journal.magic = 0u;
+    s_crash_journal.marker = marker;
+    s_crash_journal.detail = detail;
+    s_crash_journal.marker_inverse = (uint8_t)~marker;
+    s_crash_journal.detail_inverse = (uint8_t)~detail;
+    s_crash_journal.magic_inverse = ~SW_CRASH_RETAINED_MAGIC;
+    __DSB();
+    s_crash_journal.magic = SW_CRASH_RETAINED_MAGIC;
+    __DSB();
+}
 
 static void crash_journal_store_fault(uint8_t reason)
 {
+    uint8_t old_marker = 0u, old_detail = 0u;
     uint8_t marker = 0u, detail = 0u;
-    sw_crash_journal_record_fault((uint8_t)NRF_POWER->GPREGRET,
-                                  (uint8_t)NRF_POWER->GPREGRET2,
-                                  reason, &marker, &detail);
-    NRF_POWER->GPREGRET = marker;
-    NRF_POWER->GPREGRET2 = detail;
-    __DSB();
+    (void)crash_journal_retained_read(&old_marker, &old_detail);
+    sw_crash_journal_record_fault(old_marker, old_detail, reason,
+                                  &marker, &detail);
+    crash_journal_retained_write(marker, detail);
 }
 
 static void crash_journal_startup(uint32_t reset_reason)
 {
     sw_crash_journal_state_t state;
+    uint8_t old_marker = 0u, old_detail = 0u;
     uint8_t marker = 0u, detail = 0u;
-    sw_crash_journal_boot((uint8_t)NRF_POWER->GPREGRET,
-                          (uint8_t)NRF_POWER->GPREGRET2,
+    (void)crash_journal_retained_read(&old_marker, &old_detail);
+    sw_crash_journal_boot(old_marker, old_detail,
                           (reset_reason & SW_NRF_RESETREAS_DOG) != 0u,
                           (reset_reason & SW_NRF_RESETREAS_LOCKUP) != 0u,
                           &state, &marker, &detail);
-    NRF_POWER->GPREGRET = marker;
-    NRF_POWER->GPREGRET2 = detail;
-    __DSB();
+    crash_journal_retained_write(marker, detail);
     s_safe_mode = state.safe_mode;
     audio_set_safe_mode(s_safe_mode);
 }
 
 static void crash_journal_clear_after_stable_boot(void)
 {
-    uint8_t marker = 0u, detail = 0u;
-    sw_crash_journal_clear(&marker, &detail);
-    NRF_POWER->GPREGRET = marker;
-    NRF_POWER->GPREGRET2 = detail;
+    s_crash_journal.magic = 0u;
+    s_crash_journal.magic_inverse = 0u;
+    s_crash_journal.marker = 0u;
+    s_crash_journal.detail = 0u;
+    s_crash_journal.marker_inverse = 0u;
+    s_crash_journal.detail_inverse = 0u;
     __DSB();
 }
 
