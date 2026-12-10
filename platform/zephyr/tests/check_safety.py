@@ -8,6 +8,8 @@ CONF = (ROOT / "platform/zephyr/prj.conf").read_text(encoding="utf-8")
 ADAPTER = (ROOT / "platform/zephyr/src/sp01_platform.c").read_text(encoding="utf-8")
 MAIN = (ROOT / "platform/zephyr/src/main.c").read_text(encoding="utf-8")
 BUILD = (ROOT / "platform/zephyr/CMakeLists.txt").read_text(encoding="utf-8")
+CRASH = (ROOT / "firmware/src/crash_journal.c").read_text(encoding="utf-8")
+CRASH_HEADER = (ROOT / "firmware/include/stemware/crash_journal.h").read_text(encoding="utf-8")
 KCONFIG = (ROOT / "platform/zephyr/Kconfig").read_text(encoding="utf-8")
 PREFLIGHT = (ROOT / "platform/zephyr/prj_hardware_preflight.conf").read_text(encoding="utf-8")
 PARTITION_OVERLAY = (ROOT / "platform/zephyr/sp1-marisko-safe-partition.overlay").read_text(encoding="utf-8")
@@ -76,6 +78,11 @@ assert "bool audio_shutdown(uint32_t timeout_ms)" in AUDIO
 assert "sw_marisko_emmc_set_watchdog_feed_hook(guardian_watchdog_service)" in MARISKO_MAIN
 assert "firmware/src/app.c" in BUILD
 assert "firmware/src/ima_adpcm.c" in BUILD
+assert "firmware/src/crash_journal.c" in BUILD
+assert "SW_CRASH_JOURNAL_PENDING_MARKER" in CRASH_HEADER
+assert "SW_CRASH_JOURNAL_SAFE_THRESHOLD" in CRASH_HEADER
+assert "sw_crash_journal_boot" in CRASH
+assert "sw_crash_journal_record_fault" in CRASH
 assert "guardian/src/guardian.c" in BUILD
 assert "marisko/emmc.c" in BUILD
 assert "marisko/disk.c" in BUILD
