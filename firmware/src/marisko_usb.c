@@ -115,6 +115,25 @@ bool sw_marisko_usb_handle_one(sw_marisko_usb_server_t *s)
     if (command == SW_MARISKO_USB_CMD_CATALOG_READ && payload_length == 0u)
         return send_catalog_read(s);
 
+    /* Rome's block-dump command is read-only and is useful for verifying
+     * catalog/data extents without exposing any arbitrary-write operation. */
+    if (command == SW_MARISKO_USB_CMD_READ_BLOCK) {
+        if (payload_length != 4u) {
+            (void)send_error(s);
+            return false;
+        }
+        uint8_t address_bytes[4];
+        uint8_t block[SW_MARISKO_BLOCK_SIZE];
+        if (!s->io.read_exact(s->io.context, address_bytes, sizeof(address_bytes))) {
+            sw_marisko_usb_disconnect(s);
+            return false;
+        }
+        if (!s->storage.read_block(s->storage.context,
+                                   read_u32_le(address_bytes), block))
+            return send_error(s);
+        return send_ok(s, block, sizeof(block));
+    }
+
     if (command == SW_MARISKO_CMD_SONG_BEGIN) {
         if (payload_length != 28u && payload_length != 32u) {
             (void)send_error(s);
