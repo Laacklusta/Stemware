@@ -165,7 +165,7 @@ assert "return stopped && done;" in EMMC_SRC, "CMD25 close reports safe stop ind
 DISK_ADAPTER = (ROOT / "platform/zephyr/marisko/disk.c").read_text(encoding="utf-8")
 assert '#include "stemware/sp1_disk.h"' in DISK_ADAPTER
 assert "sw_sp1_disk_v3_extent_valid(entry->block_start" in DISK_ADAPTER
-assert "static disk_header_t s_read_hdr_buf;" in DISK_ADAPTER
+assert "static union {" in DISK_ADAPTER and "disk_header_t header;" in DISK_ADAPTER and "uint8_t catalog[512];" in DISK_ADAPTER
 assert "disk_header_t hdr;" not in DISK_ADAPTER, "live catalog reads must not allocate a 512-byte header on the main stack"
 EMMC_ADAPTER = (ROOT / "platform/zephyr/src/marisko_emmc.c").read_text(encoding="utf-8")
 USB_ADAPTER = (ROOT / "platform/zephyr/src/marisko_usb_zephyr.c").read_text(encoding="utf-8")
