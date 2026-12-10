@@ -815,6 +815,13 @@ static bool write_multi_block_locked(const uint8_t *buf)
 	NRF_SPIM3->PSEL.MOSI  = 0xFFFFFFFFu;
 	if (!spim_done) return false;
 
+	/* The DMA ends on the final CRC bit. Native eMMC still needs the data
+	 * end bit clocked explicitly while the host drives DAT0 high. Wakes does
+	 * this by hand after its DMA burst; do not switch DAT0 to input first. */
+	NRF_P0->OUTSET = DAT0_MASK;
+	NRF_P0->PIN_CNF[PIN_DAT0] = CNF_OUTPUT_HD;
+	fast_clock_pulse();
+
 	/* Read data response token on DAT0.
 	 * Scan with slow clocks (pull-up settle + eMMC clock) reading on every edge.
 	 * Matches CMD24 response scan — avoids missing start bit in silent-clock window. */
