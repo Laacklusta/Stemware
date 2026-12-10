@@ -498,6 +498,7 @@ static void ui_main(void *a, void *b, void *c)
 	struct btn_db db_play = {0}, db_volup = {0}, db_voldn = {0}, db_next = {0}, db_prev = {0};
 	int64_t play_press_ms = 0;
 	bool loop_hold_fired = false;
+	bool loop_latched = false;
 	bool play_was_playing = false;
 	bool play_suppressed_until_release = false;
 	bool fn_prev = false;
@@ -662,7 +663,14 @@ static void ui_main(void *a, void *b, void *c)
 		if (fn_prev && !fn_held_now) {
 			if (!s_fn_hold_tainted && fn_tap_candidate &&
 			    gesture_now_ms - fn_press_ms < 600 && s_user_mode != 0u &&
-			    !cur && !(ain0 >= 1650 && ain0 <= 1980) && !mode_select) track_select = true;
+			    play_now && loop_hold_fired) {
+				loop_latched = true;
+				s_fn_hold_tainted = true;
+			} else if (!s_fn_hold_tainted && fn_tap_candidate &&
+			           gesture_now_ms - fn_press_ms < 600 && s_user_mode != 0u &&
+			           !cur && !(ain0 >= 1650 && ain0 <= 1980) && !mode_select) {
+				track_select = true;
+			}
 			s_fn_hold_tainted = false;
 			fn_tap_candidate = false;
 		}
@@ -707,7 +715,12 @@ static void ui_main(void *a, void *b, void *c)
 				}
 				play_prev = play_now;
 			} else {
-				if (play_now && !play_prev) {
+				if (play_now && !play_prev && loop_latched) {
+					audio_loop_stop();
+					loop_latched = false;
+					loop_hold_fired = false;
+					play_suppressed_until_release = true;
+				} else if (play_now && !play_prev) {
 					play_press_ms = k_uptime_get();
 					play_was_playing = audio_is_playing();
 					audio_play();
@@ -715,17 +728,19 @@ static void ui_main(void *a, void *b, void *c)
 					loop_hold_fired = true;
 				}
 				if (!play_now && play_prev) {
-					audio_loop_stop();
-					if (k_uptime_get() - play_press_ms < LOOP_HOLD_MS) {
-						if (play_was_playing) audio_pause();
-						else                 audio_play();
+					if (!loop_latched) {
+						audio_loop_stop();
+						if (k_uptime_get() - play_press_ms < LOOP_HOLD_MS) {
+							if (play_was_playing) audio_pause();
+							else                 audio_play();
+						}
 					}
 				}
 				play_prev = play_now;
 			}
 		}
 		bool looping_now = !uploading_now && !play_suppressed_until_release &&
-		                   play_now && loop_hold_fired;
+		                   ((play_now && loop_hold_fired) || loop_latched);
 
 		/* Ladder 2 (AIN1): prev≈399, vol-≈729, next≈1207, vol+≈1806. */
 		int ain1 = saadc_read(2u);
