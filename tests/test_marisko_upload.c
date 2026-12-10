@@ -26,6 +26,7 @@ typedef struct {
     bool fail_once_after_persist;
     bool fail_once_before_persist;
     bool fail_always_before_persist;
+    bool fail_next_multi_end;
     bool commit_ok;
 } fake_store_t;
 
@@ -98,6 +99,10 @@ static bool multi_end(void *ctx)
     if (!s->session) return false;
     s->session = false;
     s->multi_end_calls++;
+    if (s->fail_next_multi_end) {
+        s->fail_next_multi_end = false;
+        return false;
+    }
     return true;
 }
 static bool read_block(void *ctx, uint32_t block, uint8_t data[512])
@@ -234,5 +239,29 @@ int main(void)
     assert(!store.session);
     assert(store.aborts==4u);
     store.fail_always_before_persist = false;
+
+    /* A failed CMD12/session close must prevent catalog commit and release the
+     * provisional song reservation. The adapter reports the bus session closed
+     * even though its stop/flush result is false. */
+    store.fail_next_multi_end = true;
+    assert(sw_marisko_upload_begin(&upload,&ops,name,1u,0u));
+    assert(sw_marisko_upload_multiblock(&upload,&blocks[0][0],1u));
+    assert(upload.multi_active && store.session);
+    assert(!sw_marisko_upload_commit(&upload));
+    assert(sw_marisko_upload_error(&upload)==SW_MARISKO_UPLOAD_ERROR_COMMIT);
+    assert(!upload.multi_active && !store.session);
+    assert(store.aborts==5u);
+
+    /* An explicit host disconnect/abort between batches must close CMD25 and
+     * discard the provisional catalog reservation without publishing it. */
+    assert(sw_marisko_upload_begin(&upload,&ops,name,2u,0u));
+    assert(sw_marisko_upload_multiblock(&upload,&blocks[1][0],1u));
+    assert(upload.multi_active && store.session);
+    const uint32_t ends_before_abort = store.multi_end_calls;
+    sw_marisko_upload_abort(&upload);
+    assert(!upload.multi_active && !store.session);
+    assert(store.multi_end_calls==ends_before_abort+1u);
+    assert(store.aborts==6u);
+    assert(sw_marisko_upload_state(&upload)==SW_MARISKO_UPLOAD_IDLE);
     return 0;
 }
