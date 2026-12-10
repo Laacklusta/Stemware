@@ -32,6 +32,7 @@ static int64_t s_discard_quiet_since_ms;
 static void (*s_storage_heartbeat_hook)(void);
 static atomic_t s_upload_active;
 static atomic_t s_upload_progress;
+static bool s_audio_was_playing;
 
 static void cdc_irq(const struct device *dev, void *user_data)
 {
@@ -113,11 +114,24 @@ static void begin_rx_discard_until_quiet(void)
 static void cdc_pause_audio(void *context)
 {
     (void)context;
+    s_audio_was_playing = audio_is_playing();
     /* Publish upload state before pausing so the higher-priority UI thread
      * cannot restart playback during catalog reservation. */
     atomic_set(&s_upload_active, 1);
     atomic_set(&s_upload_progress, 0);
     audio_set_storage_busy(true);
+}
+
+static void cdc_upload_finished(void *context, bool committed)
+{
+    (void)context;
+    audio_set_storage_busy(false);
+    /* A failed/interrupted upload leaves the old catalog song intact. Restore
+     * playback only if it was playing before the upload began. A committed
+     * upload loads the new song paused, matching the Marisko UI behavior. */
+    if (!committed && s_audio_was_playing)
+        audio_play();
+    s_audio_was_playing = false;
 }
 
 static void cdc_song_committed(void *context, uint16_t song_index,
@@ -185,6 +199,7 @@ bool sw_marisko_usb_zephyr_init(void)
         .read_exact = cdc_read_exact,
         .write_all = cdc_write_all,
         .pause_audio = cdc_pause_audio,
+        .upload_finished = cdc_upload_finished,
         .storage_progress = cdc_storage_progress,
         .song_committed = cdc_song_committed
     };
@@ -204,6 +219,7 @@ bool sw_marisko_usb_zephyr_init(void)
     s_discard_quiet_since_ms = 0;
     atomic_set(&s_upload_active, 0);
     atomic_set(&s_upload_progress, 0);
+    s_audio_was_playing = false;
     s_started = true;
     return true;
 }
