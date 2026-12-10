@@ -27,6 +27,8 @@ static sw_marisko_usb_server_t s_server;
 static bool s_started;
 static bool s_dtr_was_set;
 static int64_t s_last_command_ms;
+static bool s_discard_rx_until_quiet;
+static int64_t s_discard_quiet_since_ms;
 static void (*s_storage_heartbeat_hook)(void);
 static atomic_t s_upload_active;
 static atomic_t s_upload_progress;
@@ -100,6 +102,12 @@ static void cdc_storage_progress(void *context)
         update_upload_ui_state();
     if (s_storage_heartbeat_hook != NULL)
         s_storage_heartbeat_hook();
+}
+
+static void begin_rx_discard_until_quiet(void)
+{
+    s_discard_rx_until_quiet = true;
+    s_discard_quiet_since_ms = k_uptime_get();
 }
 
 static void cdc_pause_audio(void *context)
@@ -192,6 +200,8 @@ bool sw_marisko_usb_zephyr_init(void)
     uart_irq_rx_enable(s_cdc);
     s_dtr_was_set = false;
     s_last_command_ms = 0;
+    s_discard_rx_until_quiet = false;
+    s_discard_quiet_since_ms = 0;
     atomic_set(&s_upload_active, 0);
     atomic_set(&s_upload_progress, 0);
     s_started = true;
@@ -209,9 +219,24 @@ void sw_marisko_usb_zephyr_poll(void)
     if (s_dtr_was_set && !connected) {
         sw_marisko_usb_disconnect(&s_server);
         update_upload_ui_state();
-        ring_buf_reset(&s_rx_ring);
+        begin_rx_discard_until_quiet();
     }
     s_dtr_was_set = connected;
+
+    /* If a batch fails, Rome may already have queued the remainder of its
+     * coalesced write. Drain those bytes until the transport has been quiet
+     * for 100 ms; otherwise a tail block could be misread as a new command. */
+    if (s_discard_rx_until_quiet) {
+        uint8_t discard[256];
+        const uint32_t dropped = ring_buf_get(&s_rx_ring, discard, sizeof(discard));
+        const int64_t now = k_uptime_get();
+        if (dropped != 0u) {
+            s_discard_quiet_since_ms = now;
+        } else if (now - s_discard_quiet_since_ms >= 100) {
+            s_discard_rx_until_quiet = false;
+        }
+        return;
+    }
 
     /* Rome opens CDC bulk endpoints directly with libusb and does not assert
      * DTR. A DTR edge therefore cannot be the only disconnect signal: if the
@@ -222,7 +247,7 @@ void sw_marisko_usb_zephyr_poll(void)
         (k_uptime_get() - s_last_command_ms) >= SW_USB_UPLOAD_IDLE_TIMEOUT_MS) {
         sw_marisko_usb_disconnect(&s_server);
         update_upload_ui_state();
-        ring_buf_reset(&s_rx_ring);
+        begin_rx_discard_until_quiet();
         s_last_command_ms = 0;
         return;
     }
@@ -235,7 +260,7 @@ void sw_marisko_usb_zephyr_poll(void)
     if (!sw_marisko_usb_handle_one(&s_server)) {
         sw_marisko_usb_disconnect(&s_server);
         update_upload_ui_state();
-        ring_buf_reset(&s_rx_ring);
+        begin_rx_discard_until_quiet();
         s_last_command_ms = 0;
     } else {
         update_upload_ui_state();
@@ -256,6 +281,8 @@ void sw_marisko_usb_zephyr_deinit(void)
     s_started = false;
     s_dtr_was_set = false;
     s_last_command_ms = 0;
+    s_discard_rx_until_quiet = false;
+    s_discard_quiet_since_ms = 0;
     s_cdc = NULL;
 }
 
