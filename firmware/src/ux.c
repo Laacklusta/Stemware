@@ -6,7 +6,12 @@ static int track_for(sw_ux_button_t b) {
 }
 static bool fn(const sw_ux_t *u) { return u->pressed[SW_UX_BTN_FUNCTION]; }
 static bool play(const sw_ux_t *u) { return u->pressed[SW_UX_BTN_PLAY]; }
-static uint8_t held_tracks(const sw_ux_t *u) {\n    uint8_t m=0;\n    for (unsigned i=0;i<SW_UX_TRACKS;i++) if (u->pressed[SW_UX_BTN_TRACK_0+i]) m|=(uint8_t)(1u<<i);\n    return m;\n}\nstatic bool any_effect(const sw_ux_t *u) {
+static uint8_t held_tracks(const sw_ux_t *u) {
+    uint8_t m=0;
+    for (unsigned i=0;i<SW_UX_TRACKS;i++) if (u->pressed[SW_UX_BTN_TRACK_0+i]) m|=(uint8_t)(1u<<i);
+    return m;
+}
+static bool any_effect(const sw_ux_t *u) {
     for (unsigned i=0;i<SW_UX_TRACKS;i++) if (u->effect_active[i]) return true;
     return false;
 }
@@ -78,7 +83,11 @@ bool sw_ux_button(sw_ux_t *u, sw_ux_button_t b, bool down, uint32_t now) {
             return true;
         }
         if(b==SW_UX_BTN_PLAY) {
-            if(u->mode!=SW_UX_BASIC) { u->loop_active=true; u->loop_moved=false; }
+            if(u->mode==SW_UX_BASIC && fn(u)) u->basic_slow_chord=true;
+            if(u->mode!=SW_UX_BASIC) {
+                if(u->loop_latched) { u->loop_latched=false; u->loop_active=false; return true; }
+                u->loop_active=true; u->loop_moved=false;
+            }
             return true;
         }
         if(b==SW_UX_BTN_PREV || b==SW_UX_BTN_NEXT) {
@@ -107,7 +116,7 @@ bool sw_ux_button(sw_ux_t *u, sw_ux_button_t b, bool down, uint32_t now) {
     if(tr>=0) {
         uint8_t bit=(uint8_t)(1u<<tr);
         if(u->mode==SW_UX_BASIC) {
-            if(fn(u)) u->gate_mask&=(uint8_t)~bit;
+            if(u->gate_mask&bit) u->gate_mask&=(uint8_t)~bit;
             else if(u->track_solo_fired[tr]) u->solo_mask&=(uint8_t)~bit;
             else u->muted_mask^=bit;
         } else if(u->effect_active[u->selected_track] &&
@@ -117,25 +126,30 @@ bool sw_ux_button(sw_ux_t *u, sw_ux_button_t b, bool down, uint32_t now) {
     if(b==SW_UX_BTN_PLAY) {
         if(u->mode==SW_UX_BASIC) {
             uint32_t held=(uint32_t)(now-u->pressed_at[b]);
-            if(fn(u) && held<SW_UX_MODE_HOLD_MS) u->slow_playback=!u->slow_playback;
+            if(u->basic_slow_chord && held<SW_UX_MODE_HOLD_MS) u->slow_playback=!u->slow_playback;
             else if(held<SW_UX_HOLD_MS)
                 u->transport=(u->transport==SW_UX_TRANSPORT_PLAYING)?SW_UX_TRANSPORT_PAUSED:SW_UX_TRANSPORT_PLAYING;
-            u->loop_active=false;
+            u->loop_active=false; u->basic_slow_chord=false;
         } else if(!u->loop_latched) u->loop_active=false;
     }
     if(b==SW_UX_BTN_FUNCTION) {
-        bool action=u->loop_active||u->ff_active||u->rew_active||any_effect(u);
-        if(action) {
-            if(u->loop_active) u->loop_latched=true;
-            if(u->ff_active) u->ff_latched=true;
-            if(u->rew_active) u->rew_latched=true;
-            for(unsigned i=0;i<SW_UX_TRACKS;i++) if(u->effect_active[i])
-                u->effect_latched_mask|=(uint8_t)(1u<<i);
-        } else if(u->mode!=SW_UX_BASIC) {
-            if(u->effect_latched_mask&(1u<<u->selected_track)) {
-                u->effect_latched_mask&=(uint8_t)~(1u<<u->selected_track);
-                u->effect_active[u->selected_track]=false;
-            } else u->track_select=true;
+        if(u->mode!=SW_UX_BASIC && (u->effect_latched_mask&(1u<<u->selected_track))) {
+            u->effect_latched_mask&=(uint8_t)~(1u<<u->selected_track);
+            u->effect_active[u->selected_track]=false;
+        } else if(u->mode!=SW_UX_BASIC && held_tracks(u)==0x0Fu) {
+            u->effect_latched_mask=0;
+            memset(u->effect_active,0,sizeof(u->effect_active));
+        } else {
+            bool action=u->loop_active||u->ff_active||u->rew_active||any_effect(u);
+            if(action) {
+                if(u->loop_active) u->loop_latched=true;
+                if(u->ff_active) u->ff_latched=true;
+                if(u->rew_active) u->rew_latched=true;
+                for(unsigned i=0;i<SW_UX_TRACKS;i++) if(u->effect_active[i])
+                    u->effect_latched_mask|=(uint8_t)(1u<<i);
+            } else if(u->mode!=SW_UX_BASIC) {
+                u->track_select=true;
+            }
         }
     }
     if(b==SW_UX_BTN_PREV && u->rew_latched) { u->rew_latched=false;u->rew_active=false; }
