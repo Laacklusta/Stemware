@@ -25,3 +25,19 @@ Infineon's CYW20706 documentation describes A2DP source audio as samples arrivin
 5. Test pairing, reconnect, headphone compatibility, latency, buffer underruns, and fallback on a development board before any player flash.
 
 The existing SP-01 main audio path is documented as 48 kHz / 24-bit stereo, while CYW20706's documented I2S port uses 16-bit channel words. The adapter must explicitly convert/pack samples and establish compatible clocks; direct pin-to-pin assumptions are unsafe.
+
+## Updated SDK research
+
+Infineon's public `mtb-example-btsdk-audio-watch` is a concrete CYW20706-family A2DP-source reference, not just a generic API listing. Its build configuration enables the A2DP source role, and its README documents an I2S-input media route for feeding PCM from external hardware. The sample lists the CYW920706WCDEVAL target and the CYBT-353027-EVAL family in its supported-board documentation.
+
+This narrows the remaining work but is not a drop-in firmware for the SP-1 module:
+
+1. The sample's BSP pin map is for an evaluation board. Stemware needs a custom BSP for the exact SP-1 module wiring and its UART/I2S pins.
+2. The nRF52840 player currently emits 24-bit/48 kHz I2S while the CYW20706 source path must be configured for the documented module-side I2S format and clock ownership. Do not connect clocks or data based on signal names alone.
+3. The Bluetooth module has its own application firmware and flash. It needs a separate, reproducible BTSDK build and a verified module programming/recovery path; building the nRF image does not update it.
+4. Pairing, source stream start/stop, reconnect, and audio-route switching must be integrated with Stemware's portable Bluetooth state machine and tested with real headphones.
+
+Reference implementation: https://github.com/Infineon/mtb-example-btsdk-audio-watch
+SDK source and board support: https://github.com/Infineon/wiced_btsdk
+
+Until the custom BSP, module firmware build, pin/clock audit, and recovery path are complete, Bluetooth remains explicitly unavailable in the experimental nRF runtime. Do not mark the firmware ready to flash on the assumption that the sample can simply be loaded onto the existing module.
