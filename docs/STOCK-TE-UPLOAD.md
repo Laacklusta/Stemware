@@ -53,22 +53,28 @@ Native fake-eMMC tests cover normal multi-batch uploads, CRC rejection, persiste
 
 ## Desktop album-image packer milestone
 
-The optional desktop CMake target `te_album_pack` consumes one supported 8-channel WAV per track and writes a raw stock-TE album image (`.tealbum`) to disk. It uses the same shared C WAV parser, album metadata builder, and sector encoder—not a second implementation. It streams generated sectors to the output file using large-file seek support and writes the metadata/root sector at offset zero only after all tracks and the end marker finish.
+The optional desktop CMake target `te_album_pack` consumes one supported 8-channel WAV per track and writes a raw stock-TE album image (`.tealbum`) to disk. It uses the same shared C WAV parser, album metadata builder, and sector encoder—not a second implementation. It streams generated sectors to the output file using large-file seek support and writes the metadata/root sector at offset zero only after all tracks and the end marker finish. A second target, `te_album_pack_stems`, accepts four separate stereo stem WAVs per track and combines them in drums/bass/vocals/other L/R channel order before passing the resulting 8-channel WAV to that same parser/encoder.
 
 Build it from a desktop checkout:
 
 ```powershell
 cmake -S . -B build -DBUILD_TESTING=ON
-cmake --build build --config Release --target te_album_pack
+cmake --build build --config Release --target te_album_pack te_album_pack_stems
 ```
 
 Usage is one tuple per track, in playlist order:
 
 ```text
 te_album_pack <output.tealbum> <album-title> <track-title> <artist> <bpm> <8ch-24bit-48kHz.wav> [track tuple ...]
+
+Four-stem folder input (strict 48 kHz PCM16 stereo sources):
+
+```text
+te_album_pack_stems --stems <output.tealbum> <album-title> <track-title> <artist> <bpm> <drums.wav> <bass.wav> <vocals.wav> <other.wav> [track tuple ...]
+```
 ```
 
-Each input WAV must be classic integer PCM, signed 24-bit, 48 kHz, with 1–8 interleaved channels. Missing channels are silent. This initial packer requires combined WAVs like Solderless's input; four separate stereo stem files per track are not automatically combined yet. It preloads source WAV buffers, so large albums can require substantial desktop RAM; the generated album image itself is written sector-by-sector. The packer creates a host-side image only; it does not connect to or write the SP-1.
+Each input WAV must be classic integer PCM, signed 24-bit, 48 kHz, with 1–8 interleaved channels. Missing channels are silent. The combined-WAV mode accepts classic integer PCM, signed 24-bit, 48 kHz, 1–8 interleaved channels; missing channels are silent. The four-stem mode requires classic PCM 16-bit stereo at 48 kHz, pads shorter stems with silence, and converts each sample to signed 24-bit. It does not resample or accept compressed/non-PCM sources; use a converter first when files don't meet these strict formats. It preloads source WAV buffers, so large albums can require substantial desktop RAM; the generated album image itself is written sector-by-sector. The packer creates a host-side image only; it does not connect to or write the SP-1.
 
 ## Portable USB upload server milestone
 
