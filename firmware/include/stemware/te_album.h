@@ -72,7 +72,13 @@ bool sw_te_encode_song(uint32_t frame_count, double bpm,
                        sw_te_sample_read_fn read_sample, void *read_context,
                        sw_te_sector_write_fn write_sector, void *write_context);
 
-/* Validate and parse a stock album image header plus terminal marker.\n * capacity_sectors is the physical eMMC capacity expressed in 8192-byte TE sectors. */\nbool sw_te_parse_album(const uint8_t metadata[SW_TE_SECTOR_SIZE],\n                       const uint8_t end_sector[SW_TE_SECTOR_SIZE],\n                       uint32_t capacity_sectors, sw_te_album_t *album);\n\n/* Build stock album metadata. The first song starts at sector 1 because
+/* Validate and parse a stock album image header plus terminal marker.
+ * capacity_sectors is the physical eMMC capacity expressed in 8192-byte TE sectors. */
+bool sw_te_parse_album(const uint8_t metadata[SW_TE_SECTOR_SIZE],
+                       const uint8_t end_sector[SW_TE_SECTOR_SIZE],
+                       uint32_t capacity_sectors, sw_te_album_t *album);
+
+/* Build stock album metadata. The first song starts at sector 1 because
  * sector 0 is metadata. album_sector_count includes metadata and end marker. */
 bool sw_te_build_metadata(const char *album_title,
                           const sw_te_song_info_t *songs, uint8_t song_count,
