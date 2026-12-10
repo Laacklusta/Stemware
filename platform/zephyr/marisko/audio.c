@@ -256,7 +256,70 @@ static int16_t adpcm_step(uint8_t nibble, int ch)
  * shared across every gated stem so they chop in sync with each other. */
 static volatile uint8_t s_gate_mask;
 #define GATE_CYCLE_BLOCKS 47u   /* ~125 ms full cycle -- a typical gate/stutter rate */
+
 void audio_set_gate_mask(uint8_t mask) { s_gate_mask = mask & 0x0Fu; }
+
+/* Advanced per-stem DSP. The short chorus/delay line is deliberately bounded
+ * to 256 samples/channel/stem (4 KiB total) to fit the nRF52840 RAM budget.
+ * It creates a short modulated doubling/comb effect, not a long echo. */
+#define FX_NONE 0u
+#define FX_FILTER 1u
+#define FX_CHORUS_DELAY 2u
+#define FX_DISTORTION 3u
+#define FX_GATE 4u
+#define FX_DELAY_MASK 255u
+static volatile uint8_t s_fx_type[4];
+static volatile uint8_t s_fx_variation[4];
+static volatile uint8_t s_fx_enabled[4];
+static int32_t s_fx_filter[4][2];
+static int16_t s_fx_delay[4][2][256];
+static uint16_t s_fx_delay_pos[4];
+static const uint16_t s_filter_coeff[4] = {24u, 48u, 88u, 144u};
+static const uint16_t s_delay_samples[4] = {24u, 48u, 72u, 96u};
+static const uint8_t s_dist_drive[4] = {2u, 3u, 4u, 6u};
+
+void audio_set_effect(uint8_t stem, uint8_t type, uint8_t variation, bool enabled)
+{
+    if (stem >= 4u || type > FX_GATE || variation > 3u) return;
+    s_fx_type[stem] = type;
+    s_fx_variation[stem] = variation;
+    s_fx_enabled[stem] = enabled ? 1u : 0u;
+    if (!enabled || type == FX_NONE) {
+        s_fx_filter[stem][0] = 0;
+        s_fx_filter[stem][1] = 0;
+    }
+}
+static int32_t fx_sample(uint8_t stem, uint8_t channel, int32_t sample,
+                         uint8_t type, uint8_t variation, uint16_t delay_pos)
+{
+    if (type == FX_FILTER) {
+        int32_t *state = &s_fx_filter[stem][channel];
+        *state += ((sample - *state) * (int32_t)s_filter_coeff[variation]) >> 8;
+        return *state;
+    }
+    if (type == FX_DISTORTION) {
+        int32_t driven = sample * (int32_t)s_dist_drive[variation];
+        const int32_t ceiling = 24576;
+        if (driven > ceiling) driven = ceiling;
+        if (driven < -ceiling) driven = -ceiling;
+        /* A soft knee avoids the hard digital edge of a simple clamp. */
+        if (driven > 16384) driven = 16384 + ((driven - 16384) >> 1);
+        if (driven < -16384) driven = -16384 + ((driven + 16384) >> 1);
+        return driven;
+    }
+    if (type == FX_CHORUS_DELAY) {
+        uint16_t delay = s_delay_samples[variation];
+        uint16_t read_pos = (uint16_t)((delay_pos - delay) & FX_DELAY_MASK);
+        int32_t delayed = s_fx_delay[stem][channel][read_pos];
+        int32_t write = sample + (delayed >> 3);
+        if (write > 32767) write = 32767;
+        if (write < -32768) write = -32768;
+        s_fx_delay[stem][channel][delay_pos] = (int16_t)write;
+        return (sample * 3 + delayed) >> 2;
+    }
+    return sample;
+}
+
 
 /* ── Buffer fill ────────────────────────────────────────────────────────────── */
 
@@ -284,9 +347,25 @@ static void decode_block(const uint8_t *blk, int32_t *buf)
 			 * silenced, so a muted fader never desyncs the decoder), then
 			 * scale by the live fader gain (0..256, 256 = unity). */
 			int32_t g = s_stem_gain[stem];
+			int32_t sl = adpcm_step(nl, stem * 2);
+			int32_t sr = adpcm_step(nr, stem * 2 + 1);
+			uint8_t fx_enabled = s_fx_enabled[stem];
+			uint8_t fx_type = fx_enabled ? s_fx_type[stem] : FX_NONE;
+			uint8_t fx_var = s_fx_variation[stem];
+			if (fx_type == FX_GATE) {
+				uint32_t period = 12u + (uint32_t)fx_var * 12u;
+				if ((s_cur_block * FRAMES_PER_BLOCK + i) % period >= period / 2u) {
+					sl = 0; sr = 0;
+				}
+			} else {
+				sl = fx_sample((uint8_t)stem, 0u, sl, fx_type, fx_var, s_fx_delay_pos[stem]);
+				sr = fx_sample((uint8_t)stem, 1u, sr, fx_type, fx_var, s_fx_delay_pos[stem]);
+			}
 			if ((gate_mask & (1u << stem)) && !gate_on) g = 0;
-			l += (adpcm_step(nl, stem * 2)     * g) >> 8;
-			r += (adpcm_step(nr, stem * 2 + 1) * g) >> 8;
+			l += (sl * g) >> 8;
+			r += (sr * g) >> 8;
+			if (fx_type == FX_CHORUS_DELAY)
+				s_fx_delay_pos[stem] = (uint16_t)((s_fx_delay_pos[stem] + 1u) & FX_DELAY_MASK);
 		}
 		/* Average 4 stems (>>2): sum of four ±32767 values is ±131068,
 		 * so >>2 → ±32767 max and NEVER clips. The old >>1 clipped hard
