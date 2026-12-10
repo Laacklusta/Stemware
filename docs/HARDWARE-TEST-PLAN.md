@@ -4,6 +4,14 @@
 
 ## Before flashing
 
+With the currently working Marisko firmware still installed, perform a read-only inspection from Windows:
+
+```powershell
+rome info --port COM7
+```
+
+Replace `COM7` if Device Manager shows a different port. This command reads the disk header and song catalog; do not run `rome format`, `rome probe`, `rome stress`, or `rome flash` as part of this check. Save the complete output.
+
 - Confirm the current Marisko installation can read the eMMC and report a valid **SP1F version 3** disk header. If it reports unformatted, version 1, or any read error, stop. Stemware intentionally has no disk-format API.
 - Back up the song library and settings with the currently working Marisko/Rome tools. Verify that the backup can be read.
 - Keep the exact working Marisko firmware image and a tested Solderless recovery procedure available before replacing anything.
