@@ -14,6 +14,17 @@ The bootloader is documented as write-only: the host cannot read the installed a
 
 These are host-tool constants and protocol behavior, not an independent dump or disassembly of the bootloader itself.
 
+## Independent protocol cross-check
+
+The public [SP-1 Firmware Guide protocol reference](https://marcabisamra.github.io/sp1-firmware-guide/protocol.html) independently reproduces the Solderless host protocol from the archived source:
+
+- USB CDC framing is COBS + zero delimiter, with a `0x51` magic byte, sequence, opcode, payload length, and CRC-8.
+- `R` is a state query, not a bootloader-version query. Its five-byte state payload is raw numeric bytes (for example `[0,0,1,0,0]`), not ASCII characters.
+- `F` is described as app-slot erase/format; `E` writes addressed chunks up to 240 bytes; `H` is called twice to commit/finalize.
+- The factory bootloader is reported to enter with Track 1 + Track 4 held while connecting USB-C. This is a host/protocol reference, not proof that every board revision or current device has identical behavior.
+
+This cross-check strengthens confidence in the host-side packet format and command sequence. It does **not** expose the bootloader's implementation of `F` or establish its erase range. The guide itself cites Solderless host code as its source of record; it is not a bootloader disassembly.
+
 ## What the checked-in Rome flasher does
 
 Reviewed `Laacklusta/rome/src/flash.rs`:
