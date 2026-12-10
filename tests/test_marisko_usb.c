@@ -21,6 +21,8 @@ typedef struct {
     uint32_t committed;
     uint32_t catalog_reads;
     uint32_t pause_calls;
+    uint32_t finish_calls;
+    uint32_t finish_committed;
     uint32_t song_commit_calls;
     uint32_t storage_progress_calls;
     uint32_t expected_audio;
@@ -47,6 +49,10 @@ static bool write_all(void *ctx,const uint8_t *data,uint32_t length)
 static void pause_audio(void *ctx)
 {
     fixture_t *f=ctx;f->pause_calls++;
+}
+static void upload_finished(void *ctx,bool committed)
+{
+    fixture_t *f=ctx;f->finish_calls++;if(committed)f->finish_committed++;
 }
 static void song_committed(void *ctx,uint16_t idx,uint32_t start,uint32_t blocks)
 {
@@ -130,7 +136,7 @@ int main(void)
       .abort_song=abort_song,.read_disk_info=read_disk_info,
       .read_catalog_block=read_catalog_block};
     sw_marisko_usb_io_t io={.context=&f,.read_exact=read_exact,.write_all=write_all,
-      .pause_audio=pause_audio,.storage_progress=storage_progress,.song_committed=song_committed};
+      .pause_audio=pause_audio,.upload_finished=upload_finished,.storage_progress=storage_progress,.song_committed=song_committed};
     sw_marisko_usb_server_t server;
     assert(sw_marisko_usb_server_init(&server,&io,&storage));
 
@@ -171,6 +177,7 @@ int main(void)
     expect_ok(&f,4630u); /* SONG_COMMIT */
     assert(f.committed==1u&&f.next_block==11u);
     assert(f.pause_calls==1u&&f.song_commit_calls==1u);
+    assert(f.finish_calls==1u&&f.finish_committed==1u);
     assert(f.storage_progress_calls==4u);
     assert(memcmp(f.disk[9],payload,512)==0);
     assert(memcmp(f.disk[10],payload+512,512)==0);
@@ -184,6 +191,7 @@ int main(void)
     assert(sw_marisko_usb_handle_one(&server));
     assert(!sw_marisko_usb_handle_one(&server));
     assert(g.aborts==1u&&g.pause_calls==1u&&g.song_commit_calls==0u);
+    assert(g.finish_calls==1u&&g.finish_committed==0u);
     assert(g.storage_progress_calls==1u);
 
     /* Rome's read-only inspection commands return the raw 512-byte header and
