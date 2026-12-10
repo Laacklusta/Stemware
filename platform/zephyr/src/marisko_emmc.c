@@ -53,9 +53,9 @@ bool sw_marisko_emmc_init(sw_marisko_emmc_t *s)
       .multi_begin=io_mb,.multi_write=io_mw,.multi_end=io_me,.flush=io_flush,
       .capacity_blocks=io_capacity,.lock=io_lock,.unlock=io_unlock};
     if(!sw_sp1_disk_init(&s->disk,&io)){emmc_power_down();return false;}
-    sw_sp1_disk_header_t h;
-    if(!sw_sp1_disk_read_header(&s->disk,&h) ||
-       h.next_free_block>emmc_capacity_blocks()){
+    sw_sp1_disk_header_t *h = &s->disk.header_scratch[0];
+    if(!sw_sp1_disk_read_header(&s->disk,h) ||
+       h->next_free_block>emmc_capacity_blocks()){
         /* Never initialize or rewrite an unrecognized on-disk layout. */
         emmc_power_down();return false;
     }
