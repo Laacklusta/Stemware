@@ -22,15 +22,20 @@ Stemware's shared `sw_ima_adpcm_decode_nibble()` uses the same 89-entry IMA step
 
 Marisko configures nRF I2S0 for stereo, 48 kHz, 24-bit words. The SP-1 board clock topology uses external BCLK/LRCLK, with the nRF I2S peripheral in slave mode. The 16-bit decoded samples are mixed and expanded into the 24-bit output word by shifting the signed sample left by eight bits. The codec and I2S path still require physical validation on the user's exact board.
 
-## Disk metadata caveat — do not assume full-song compatibility yet
+## SP1F v3 metadata and level blocks
 
-There is a version discrepancy in the public source references that must be resolved before declaring the complete song format proven:
+The public source discrepancy is explained by the current Rome writer: upstream Marisko's older `app/src/disk.h` still declares v2, while Stemware's local disk adapter and Rome's current `src/disk.rs` both define v3. Marisko's audio implementation and Rome's encoder also describe the v3 baked-level data.
 
-- The currently fetched upstream Marisko `app/src/disk.h` declares `DISK_VERSION 2`.
-- That same Marisko audio implementation describes baked per-stem level data as “disk v3”.
-- Stemware's local disk adapter defines SP1F v3 metadata and the user's earlier read-only device inspection reported version 3.
+The current Rome v3 writer confirms:
 
-The audio payload's 512-byte channel layout and IMA-ADPCM decoder are directly corroborated. The exact v3 header fields, level-array extent/length rules, and Rome upload metadata must still be compared against a real read-only device dump and the exact Rome writer revision. No formatting or device writes are part of this work.
+- Block 0 is the 512-byte header: magic at bytes 0–3, version at byte 4, song count at bytes 8–9, and next-free block at bytes 12–15.
+- Blocks 1–8 are the 4096-byte catalog: 128 entries of 32 bytes each.
+- Each song entry stores a 24-byte name, audio start block, and **audio block count only**.
+- The 8-channel audio payload follows the catalog. Baked levels follow that song's audio payload.
+- Rome bakes four interleaved per-stem level bytes for every 16 audio blocks, then zero-pads the level bytes into 512-byte blocks.
+- The upload protocol passes audio-block count and level-block count separately; the allocator advances by their sum, while the catalog stores only the audio-block count.
+
+This matches Stemware's local v3 adapter and the earlier read-only device header report. The remaining evidence gap is a read-only comparison of the device's actual catalog entries and level extents against Rome's writer output. No formatting or device writes are part of this work.
 
 ## References
 
