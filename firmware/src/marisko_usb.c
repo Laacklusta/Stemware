@@ -38,29 +38,23 @@ static bool send_error(sw_marisko_usb_server_t *s)
     return send_response(s, SW_MARISKO_USB_STATUS_ERR, NULL, 0u);
 }
 
+static uint8_t s_catalog_response[SW_MARISKO_USB_CATALOG_BYTES];
+
 static bool send_catalog_read(sw_marisko_usb_server_t *s)
 {
     if (s->storage.read_catalog_block == NULL) return send_error(s);
 
-    const uint8_t header[SW_MARISKO_USB_HEADER_SIZE] = {
-        SW_MARISKO_USB_STATUS_OK,
-        (uint8_t)SW_MARISKO_USB_CATALOG_BYTES,
-        (uint8_t)(SW_MARISKO_USB_CATALOG_BYTES >> 8),
-        (uint8_t)(SW_MARISKO_USB_CATALOG_BYTES >> 16),
-        (uint8_t)(SW_MARISKO_USB_CATALOG_BYTES >> 24)
-    };
-    if (!s->io.write_all(s->io.context, header, sizeof(header))) return false;
-
-    /* Stream the 8 catalog blocks; don't place a 4 KiB response on the
-     * nRF52840's small application stack. */
-    uint8_t block[SW_MARISKO_BLOCK_SIZE];
+    /* Stage all catalog blocks before replying. Sending zero-filled blocks
+     * after a storage read error would make a damaged/temporarily unavailable
+     * catalog look like a valid empty library to Rome. Static storage avoids a
+     * 4 KiB stack allocation on the nRF52840. */
     for (uint8_t i = 0u; i < 8u; ++i) {
-        if (!s->storage.read_catalog_block(s->storage.context, i, block))
-            memset(block, 0, sizeof(block));
-        if (!s->io.write_all(s->io.context, block, sizeof(block)))
-            return false;
+        if (!s->storage.read_catalog_block(s->storage.context, i,
+                                           &s_catalog_response[(uint32_t)i *
+                                                               SW_MARISKO_BLOCK_SIZE]))
+            return send_error(s);
     }
-    return true;
+    return send_ok(s, s_catalog_response, SW_MARISKO_USB_CATALOG_BYTES);
 }
 
 static bool read_usb_block(void *context, uint8_t block[SW_MARISKO_BLOCK_SIZE])
