@@ -30,6 +30,7 @@ int main(void) {
     sw_ux_led_state(&u,&leds); assert(leds.track_select && leds.top_led_mask==15);
     assert(sw_ux_button(&u,SW_UX_BTN_TRACK_2,true,3300));
     assert(u.selected_track==2 && !u.track_select);
+    assert(sw_ux_button(&u,SW_UX_BTN_TRACK_2,false,3310));
     assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,true,3400));
     assert(sw_ux_button(&u,SW_UX_BTN_TRACK_2,true,3401));
     assert(u.effect_active[2]);
