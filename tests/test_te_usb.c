@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <string.h>
 #define EMMC_BLOCKS 128u
-#define INPUT_CAP 30000u
+#define INPUT_CAP 60000u
 typedef struct{
  uint8_t blocks[EMMC_BLOCKS][SW_TE_UPLOAD_BLOCK_SIZE];
  bool active;uint32_t next,remaining,flushes;
@@ -51,5 +51,19 @@ int main(void){
  add_header(&io,SW_TE_USB_CMD_ALBUM_BEGIN,4u);p32(io.input+io.in_len,3u);io.in_len+=4u;
  assert(sw_te_usb_handle_one(&server));assert(io.output[15]==SW_TE_USB_STATUS_ERR);
  assert(fake.flushes==2u);
+ /* CRC rejection consumes the whole batch, aborts publication, and preserves
+  * framing so a fresh begin command can be handled on the same connection. */
+ sw_te_usb_server_set_read_only(&server,false);
+ add_header(&io,SW_TE_USB_CMD_ALBUM_BEGIN,4u);p32(io.input+io.in_len,3u);io.in_len+=4u;
+ add_header(&io,SW_TE_USB_CMD_ALBUM_BATCH,6u);p16(io.input+io.in_len,32u);p32(io.input+io.in_len+2u,0xBAD0C0DEu);io.in_len+=6u;
+ memcpy(io.input+io.in_len,data,sizeof(data));io.in_len+=sizeof(data);
+ assert(sw_te_usb_handle_one(&server));assert(sw_te_usb_upload_active(&server));
+ assert(sw_te_usb_handle_one(&server));assert(!sw_te_usb_upload_active(&server));
+ assert(io.output[20]==SW_TE_USB_STATUS_ERR&&io.disconnects==0u);
+ add_header(&io,SW_TE_USB_CMD_ALBUM_BEGIN,4u);p32(io.input+io.in_len,3u);io.in_len+=4u;
+ assert(sw_te_usb_handle_one(&server));assert(sw_te_usb_upload_active(&server));
+ assert(io.output[25]==SW_TE_USB_STATUS_OK);
+ sw_te_usb_server_set_read_only(&server,true);
+ assert(!sw_te_usb_upload_active(&server));
  return 0;
 }
