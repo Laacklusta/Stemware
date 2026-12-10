@@ -27,6 +27,7 @@ typedef struct {
     uint32_t storage_progress_calls;
     uint32_t expected_audio;
     bool fail_catalog_read;
+    bool fail_single_write;
     uint8_t fail_catalog_index;
 } fixture_t;
 
@@ -73,7 +74,7 @@ static bool begin_song(void *ctx,const uint8_t name[24],uint32_t audio,
 }
 static bool write_single(void *ctx,uint32_t b,const uint8_t d[512])
 {
-    fixture_t *f=ctx;if(b>=128u)return false;memcpy(f->disk[b],d,512);f->written++;return true;
+    fixture_t *f=ctx;if(b>=128u||f->fail_single_write)return false;memcpy(f->disk[b],d,512);f->written++;return true;
 }
 static bool multi_begin(void *ctx,uint32_t b,uint32_t n)
 {
@@ -193,6 +194,21 @@ int main(void)
     assert(g.aborts==1u&&g.pause_calls==1u&&g.song_commit_calls==0u);
     assert(g.finish_calls==1u&&g.finish_committed==0u);
     assert(g.storage_progress_calls==1u);
+
+    /* A rejected single-block write must also unlock audio immediately;
+     * the host may keep the CDC session open after this command-level ERR. */
+    fixture_t failed_block={.next_block=9u,.expected_audio=2u,.fail_single_write=true};
+    storage.context=&failed_block;io.context=&failed_block;
+    assert(sw_marisko_usb_server_init(&server,&io,&storage));
+    command(&failed_block,SW_MARISKO_CMD_SONG_BEGIN,begin,sizeof(begin));
+    uint8_t one_block[512]={0xD7};
+    command(&failed_block,SW_MARISKO_CMD_SONG_BLOCK,one_block,sizeof(one_block));
+    assert(sw_marisko_usb_handle_one(&server));
+    assert(sw_marisko_usb_handle_one(&server));
+    assert(failed_block.output[7u]==SW_MARISKO_USB_STATUS_ERR);
+    assert(failed_block.aborts==1u);
+    assert(failed_block.finish_calls==1u&&failed_block.finish_committed==0u);
+    assert(!sw_marisko_usb_upload_active(&server));
 
     /* A premature commit must release the upload audio lock even though
      * the USB connection remains available for later read-only inspection. */
