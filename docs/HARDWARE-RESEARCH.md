@@ -14,9 +14,17 @@ The expanded, machine-checked pin contract lives in `platform/sp01/include/stemw
 
 The public pinout identifies I2S DOUT P1.09, LRCLK P0.11, BCLK P0.12 and oscillator enable P0.13. Wakes' pinctrl explicitly configures nRF SCK and LRCK as inputs: the external 3.072 MHz oscillator drives BCLK and the CS42L42 is LRCLK master. Marisko uses the same SCK/LRCK slave pin configuration. This confirms the shared board clock topology; it does not establish Bluetooth-module clock wiring or prove the CYBT module can accept the current player stream.
 
-### Scope boundaries
+### Audio payload cross-check
+
+The Marisko reference `app/src/disk.h` and `app/src/audio.c` directly corroborate the 512-byte audio payload: four stereo stems/eight IMA-ADPCM channels, 128 samples per channel, 64 bytes per channel, low nibble first, and per-channel predictor/index state carried across blocks from an initial zero state. Stemware's shared decoder table and update algorithm were compared against the Marisko implementation and match. See `docs/AUDIO-FORMAT.md` for offsets and the outstanding SP1F v2/v3 metadata discrepancy.
+
+## Scope boundaries
 
 The published pinout and two firmware references are strong evidence for the listed nRF-side connections. They do not replace checking the exact PCB revision, module-side CYBT UART/I2S wiring, BT module firmware/programming path, or safe bootloader recovery before enabling those features.
+
+### Bootloader validation gap
+
+The Marisko board DTS proves the source-level partition declaration only. The installed bootloader binary, its image header/signature/CRC rules, accepted application length, and the exact Solderless update/recovery procedure have not been inspected. Stemware's linker/map checks cannot prove the bootloader will accept or safely install a candidate. This remains a hard stop before any flash attempt.
 
 ### Marisko flash partition evidence
 
