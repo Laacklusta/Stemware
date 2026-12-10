@@ -117,7 +117,7 @@ static bool recover_rejected_block(sw_marisko_upload_t *u,
                                    const uint8_t expected[SW_MARISKO_BLOCK_SIZE])
 {
     const uint32_t failed_address = u->start_block + u->blocks_written;
-    uint8_t verify[SW_MARISKO_BLOCK_SIZE];
+    uint8_t *verify = u->verify_scratch;
 
     for (uint8_t attempt = 0u; attempt < 3u; ++attempt) {
         if (u->multi_active) {
@@ -173,7 +173,7 @@ bool sw_marisko_upload_multiblock_stream(sw_marisko_upload_t *u,
             return fail(u, SW_MARISKO_UPLOAD_ERROR_SESSION);
     }
 
-    uint8_t block[SW_MARISKO_BLOCK_SIZE];
+    uint8_t *block = u->block_scratch;
     for (uint16_t i = 0u; i < count; ++i) {
         if (!read_block(read_context, block))
             return fail(u, SW_MARISKO_UPLOAD_ERROR_READ);
