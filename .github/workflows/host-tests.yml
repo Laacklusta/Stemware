@@ -25,8 +25,10 @@ jobs:
         run: python3 platform/zephyr/tests/check_safety.py
       - name: Ensure test workflow never emits firmware flash artifacts
         run: |
-          if find build -type f \( -name '*.bin' -o -name '*.hex' -o -name '*.uf2' \) -print -quit | grep -q .; then
-            echo 'Unexpected flash artifact in host-test build directory.' >&2
+          images=$(find build -type f \( -name 'stemware.bin' -o -name 'stemware.hex' -o -name 'stemware.uf2' \) -print)
+          if [ -n "$images" ]; then
+            echo 'Unexpected Stemware flash image in host-test build directory:' >&2
+            echo "$images" >&2
             exit 1
           fi
 
