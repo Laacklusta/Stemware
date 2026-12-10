@@ -199,6 +199,10 @@ static sw_web_te_fake_emmc_t sw_web_te_fake;
 static uint8_t sw_web_te_metadata[SW_TE_SECTOR_SIZE];
 static uint8_t sw_web_te_end_sector[SW_TE_SECTOR_SIZE];
 
+static bool sw_web_te_validate_target(void *ctx,uint32_t sectors) {
+ sw_web_te_fake_emmc_t *f=(sw_web_te_fake_emmc_t *)ctx;
+ return f!=NULL && sectors==3u && ((sectors-1u)*SW_TE_UPLOAD_BLOCKS_PER_SECTOR)<=48u;
+}
 static bool sw_web_te_multi_begin(void *ctx,uint32_t first,uint32_t count) {
  sw_web_te_fake_emmc_t *f=(sw_web_te_fake_emmc_t *)ctx;
  if(f==NULL || f->active || count==0u || first>=64u || count>64u-first)return false;
@@ -255,7 +259,7 @@ int sw_web_te_upload_test(void) {
  sw_te_song_extent_t extent;uint32_t total=0u;
  if(!sw_te_build_metadata("TE Upload Test",&song,1u,sw_web_te_metadata,&extent,&total) || total!=3u)return 0;
  const sw_te_upload_ops_t ops={
-  .context=&sw_web_te_fake,.multi_begin=sw_web_te_multi_begin,
+  .context=&sw_web_te_fake,.validate_target=sw_web_te_validate_target,.multi_begin=sw_web_te_multi_begin,
   .multi_write=sw_web_te_multi_write,.multi_end=sw_web_te_multi_end,
   .read_block=sw_web_te_read_block,.flush=sw_web_te_flush
  };
