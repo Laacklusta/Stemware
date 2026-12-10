@@ -110,6 +110,16 @@ assert "marisko/emmc.c" in BUILD
 assert "marisko/disk.c" in BUILD
 assert "marisko/codec.c" in BUILD
 assert "marisko/audio.c" in BUILD
+# I2S recovery must fail closed: never restart an empty queue or claim
+# initialization succeeded when the feed thread failed to start.
+AUDIO_SRC = (ROOT / "platform/zephyr/marisko/audio.c").read_text(encoding="utf-8")
+assert "static bool audio_reprime(void)" in AUDIO_SRC
+assert "if (primed < 2)" in AUDIO_SRC
+assert "if (i2s_trigger(s_i2s, I2S_DIR_TX, I2S_TRIGGER_START) != 0)" in AUDIO_SRC
+assert "if (!audio_reprime())" in AUDIO_SRC
+assert "codec_note_audio(s_running ? 0 : -1, 4);" in AUDIO_SRC
+assert "return s_running;" in AUDIO_SRC
+
 assert "marisko/leds.c" in BUILD
 assert "marisko/pwm.c" in BUILD
 assert "marisko/saadc.c" in BUILD
