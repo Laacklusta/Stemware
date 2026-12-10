@@ -1,0 +1,55 @@
+# Stock TE album encoding and accelerated upload plan
+
+## What the Solderless reference actually does
+
+The archived Solderless Stem Loader is a clean-room reference for the stock Teenage Engineering album image and factory bootloader upload protocol. Its encoder accepts signed 24-bit, 48 kHz PCM with up to eight channels (missing channels are silent), then creates the stock album sectors.
+
+The legacy transfer path is intentionally conservative and slow:
+
+- Serial port opened at 115200 baud.
+- Each write command (0x39) carries 136 bytes: a 32-bit chunk counter, a 32-bit absolute eMMC byte offset, and 128 data bytes.
+- The host sends chunks without waiting for an acknowledgement for each chunk.
+- It polls the device write counter at sector boundaries (64 chunks = 8192 bytes) and uses the device's album verification command at completion.
+- The official Solderless help reports roughly ten minutes of transfer time per minute of audio.
+
+That is a factory-bootloader path. It is not the same as Stemware's Marisko/Rome 5-byte USB protocol, and the two media formats are not interchangeable.
+
+Reference source snapshot:
+- `assets/solderless-2026-05-18/stemloader/js/stemloader.js`
+- `assets/solderless-2026-05-18/stemloader/js/wav-converter.js`
+- `assets/solderless-2026-05-18/stemloader/js/sp-1_protocol.js`
+- `assets/solderless-2026-05-18/stemloader/help/help.md`
+- [SP-1 knowledgebase source archive](https://github.com/dot-Justin/SP-1-knowledgebase-skill/tree/main/assets/solderless-2026-05-18)
+
+## First implementation milestone
+
+`firmware/src/te_album.c` is a host-portable streaming encoder for the documented stock format. It:
+
+- Reads one signed 24-bit sample at a time through a callback, so it does not need to allocate the whole song.
+- Emits one 8192-byte TE sector at a time.
+- Encodes 340 frames per sector, 24 bytes per frame, and block order 0, 2, 1, 3.
+- Packs each stereo stem as L-middle, L-high, R-high, L-low, R-low, R-middle.
+- Generates the sector tempo/MIDI-clock fields and four peak-envelope LED bytes.
+- Builds the 8192-byte album metadata sector, song extents, and terminal ALBUM_PRESENT sector.
+
+The native host test covers signed sample packing, all four physical block positions, sector boundary behavior, tempo/clock and LED side-data, album metadata offsets, end marker, and invalid input. This is an encoder/metadata milestone, not proof of stock playback compatibility.
+
+## Why this encoder is not yet the fast upload implementation
+
+Stock TE album images are laid out from the beginning of eMMC as an album image: metadata sector, song sectors, and a terminal marker sector. Marisko/Rome SP1F v3 instead places a 512-byte header and catalog at the start of eMMC and stores IMA-ADPCM song extents after that catalog. Replacing one with the other changes the entire disk interpretation.
+
+Stemware must therefore choose an explicit storage mode. The safe future design is a separate stock-TE album mode with its own catalog/image validation and a transactional write sequence. It must not write stock album sectors into an SP1F v3 disk or vice versa.
+
+The accelerated path should use Stemware's own firmware USB bulk/CDC transport with a bounded receive ring and the existing CMD25 multi-block eMMC driver. One 8192-byte TE sector is sixteen native 512-byte eMMC blocks. A host can send larger framed batches, the device can stream them into CMD25, and the device should acknowledge only after each durable batch boundary. Add sequence numbers, CRC32, explicit offsets, bounded retries, and a resumable journal; do not copy Solderless's fire-and-forget semantics.
+
+The factory bootloader's 0x39 protocol remains a compatibility/reference path only. We have not established its erase scope or its exact write behavior sufficiently to use it for Stemware firmware updates. Album data writes are a different operation from MCU flash updates; do not conflate their safety properties.
+
+## Remaining engineering work
+
+1. Add an independent stock-TE album layout validator and read-only parser.
+2. Add WAV/PCM input and channel mapping to the host importer; do not silently resample or reinterpret channel order.
+3. Add album transaction planning and storage-mode selection before enabling any writes.
+4. Implement the stock-format player reader/decoder and compare its output against the clean-room reference.
+5. Implement the accelerated Stemware USB album-transfer command set with bounded memory and resumable sector/block progress.
+6. Test end-to-end with fake eMMC and byte-stream transport before any physical test.
+7. Only after a read-only device inspection confirms the selected storage mode and safe extents should a physical album write be considered. No formatting or firmware flashing is authorized by this document.
