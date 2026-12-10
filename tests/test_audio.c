@@ -32,6 +32,21 @@ int main(void) {
     assert(sw_audio_render(&audio,gains,out,2u)==2u);
     assert(out[0]==30 && out[1]==40);
     assert(audio.cursor[0]==4u);
+
+    /* The four-stem sum must saturate instead of wrapping when several hot
+     * stems are summed, and must remain silent after every source is exhausted. */
+    const int16_t hot[] = {INT16_MAX, INT16_MIN};
+    assert(sw_audio_load_pcm16(&audio,0u,hot,2u));
+    assert(sw_audio_load_pcm16(&audio,1u,hot,2u));
+    gains[0]=32767u; gains[1]=32767u; gains[2]=0u; gains[3]=0u;
+    assert(sw_audio_render(&audio,gains,out,2u)==2u);
+    assert(out[0]==INT16_MAX);
+    assert(out[1]==INT16_MIN);
+    assert(audio.cursor[0]==2u && audio.cursor[1]==2u);
+    assert(sw_audio_render(&audio,gains,out,2u)==2u);
+    assert(out[0]==0 && out[1]==0);
+    assert(audio.cursor[0]==2u && audio.cursor[1]==2u);
+
     sw_audio_clear(&audio);
     return 0;
 }
