@@ -281,12 +281,18 @@ static const uint8_t s_dist_drive[4] = {2u, 3u, 4u, 6u};
 void audio_set_effect(uint8_t stem, uint8_t type, uint8_t variation, bool enabled)
 {
     if (stem >= 4u || type > FX_GATE || variation > 3u) return;
+    uint8_t old_type = s_fx_type[stem];
     s_fx_type[stem] = type;
     s_fx_variation[stem] = variation;
     s_fx_enabled[stem] = enabled ? 1u : 0u;
-    if (!enabled || type == FX_NONE) {
+    if (!enabled || type == FX_NONE || old_type != type) {
         s_fx_filter[stem][0] = 0;
         s_fx_filter[stem][1] = 0;
+        s_fx_delay_pos[stem] = 0u;
+        for (uint16_t i = 0u; i < 256u; i++) {
+            s_fx_delay[stem][0][i] = 0;
+            s_fx_delay[stem][1][i] = 0;
+        }
     }
 }
 static int32_t fx_sample(uint8_t stem, uint8_t channel, int32_t sample,
