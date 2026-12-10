@@ -1,0 +1,111 @@
+#include "stemware/te_album.h"
+
+#include <assert.h>
+#include <math.h>
+#include <stdint.h>
+#include <string.h>
+
+typedef struct {
+    int32_t samples[341][8];
+    uint8_t sectors[2][SW_TE_SECTOR_SIZE];
+    uint32_t written;
+} fixture_t;
+
+static bool read_sample(void *context, uint32_t frame, uint8_t channel, int32_t *sample)
+{
+    fixture_t *f = (fixture_t *)context;
+    if (f == NULL || sample == NULL || frame >= 341u || channel >= 8u) return false;
+    *sample = f->samples[frame][channel];
+    return true;
+}
+
+static bool write_sector(void *context, uint32_t sector_index,
+                         const uint8_t sector[SW_TE_SECTOR_SIZE])
+{
+    fixture_t *f = (fixture_t *)context;
+    if (f == NULL || sector == NULL || sector_index >= 2u) return false;
+    memcpy(f->sectors[sector_index], sector, SW_TE_SECTOR_SIZE);
+    f->written++;
+    return true;
+}
+
+static uint32_t get_u32_le(const uint8_t *p)
+{
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+           ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+int main(void)
+{
+    fixture_t f = {0};
+    f.samples[0][0] = 0x123456;
+    f.samples[0][1] = 0x654321;
+    f.samples[0][2] = -0x123456;
+    f.samples[0][3] = -0x234567;
+    f.samples[4][0] = 0x7FFFFF;
+    f.samples[4][1] = -0x800000;
+
+    assert(sw_te_song_sector_count(0u) == 0u);
+    assert(sw_te_song_sector_count(1u) == 1u);
+    assert(sw_te_song_sector_count(340u) == 1u);
+    assert(sw_te_song_sector_count(341u) == 2u);
+
+    assert(sw_te_encode_song(341u, 80.0, read_sample, &f, write_sector, &f));
+    assert(f.written == 2u);
+
+    /* Frame zero: custom signed-24-bit byte packing in block zero. */
+    const uint8_t expected_stem0[6] = {0x34u,0x12u,0x65u,0x56u,0x21u,0x43u};
+    assert(memcmp(&f.sectors[0][0], expected_stem0, sizeof(expected_stem0)) == 0);
+    /* Stem one starts six bytes later. */
+    assert(f.sectors[0][6] == 0xCAu);
+    /* Frame four returns to block zero, next 24-byte frame slot. */
+    assert(f.sectors[0][24] == 0xFFu);
+    assert(f.sectors[0][25] == 0x7Fu);
+    /* The second logical frame is physically in block two. */
+    assert(f.sectors[0][SW_TE_BLOCK_SIZE] == 0u);
+
+    /* First sector has first MIDI clock tick and 80 BPM tempo (1500 samples/tick). */
+    assert(f.sectors[0][2040] == 1u && f.sectors[0][2041] == 0u);
+    assert(f.sectors[0][2042] == 0xDCu && f.sectors[0][2043] == 0x05u);
+    /* Second sector has no clock tick yet. */
+    assert(f.sectors[1][2040] == 0xFFu && f.sectors[1][2041] == 0xFFu);
+    assert(f.sectors[1][2042] == 0u && f.sectors[1][2043] == 0u);
+    /* Envelope peak for stem zero is normalized into the LED side data. */
+    assert(f.sectors[0][2044] == 254u);
+
+    sw_te_song_info_t songs[2] = {
+        {.title="First", .artist="Artist", .frame_count=341u, .bpm=80.0},
+        {.title="Second", .artist="", .frame_count=340u, .bpm=120.0}
+    };
+    uint8_t metadata[SW_TE_SECTOR_SIZE];
+    sw_te_song_extent_t extents[2];
+    uint32_t album_sectors = 0u;
+    assert(sw_te_build_metadata("Test Album", songs, 2u, metadata, extents, &album_sectors));
+    assert(memcmp(metadata, "ALBUM_PRESENT", 13u) == 0);
+    assert(get_u32_le(&metadata[13]) == 5u); /* metadata + 3 song sectors + end */
+    assert(metadata[17] == 2u);
+    assert(strcmp((const char *)&metadata[18], "Test Album") == 0);
+    assert(extents[0].offset_sector == 1u && extents[0].length_sectors == 2u);
+    assert(extents[1].offset_sector == 3u && extents[1].length_sectors == 1u);
+    assert(get_u32_le(&metadata[82]) == 1u);
+    assert(get_u32_le(&metadata[86]) == 2u);
+    assert(strcmp((const char *)&metadata[90], "Artist") == 0);
+    assert(strcmp((const char *)&metadata[153], "First") == 0);
+    assert(strcmp((const char *)&metadata[82 + 136], "Second") == 0);
+    assert(album_sectors == 5u);
+
+    uint8_t end_sector[SW_TE_SECTOR_SIZE];
+    sw_te_build_end_sector(end_sector);
+    assert(memcmp(&end_sector[SW_TE_SECTOR_SIZE - 13u], "ALBUM_PRESENT", 13u) == 0);
+    assert(end_sector[0] == 0u);
+
+    /* Reject invalid channel samples, empty metadata and oversized titles. */
+    f.samples[0][0] = 0x800000;
+    assert(!sw_te_encode_song(1u, 80.0, read_sample, &f, write_sector, &f));
+    assert(!sw_te_build_metadata("x", songs, 0u, metadata, extents, &album_sectors));
+    char too_long[64];
+    memset(too_long, 'A', sizeof(too_long) - 1u);
+    too_long[sizeof(too_long) - 1u] = '\0';
+    assert(!sw_te_build_metadata(too_long, songs, 2u, metadata, extents, &album_sectors));
+    return 0;
+}
