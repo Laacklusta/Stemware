@@ -105,7 +105,15 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p preflight-report
-          arm-zephyr-eabi-size -A build-hw-preflight/zephyr/stemware.elf > preflight-report/section-sizes.txt
+          SIZE_TOOL="$(command -v arm-zephyr-eabi-size || true)"
+          if [ -z "$SIZE_TOOL" ]; then
+            SIZE_TOOL="$(find "$HOME" -type f -name arm-zephyr-eabi-size -print -quit 2>/dev/null || true)"
+          fi
+          if [ -z "$SIZE_TOOL" ]; then
+            echo "::error::arm-zephyr-eabi-size was not found in PATH or the installed Zephyr SDK."
+            exit 1
+          fi
+          "$SIZE_TOOL" -A build-hw-preflight/zephyr/stemware.elf > preflight-report/section-sizes.txt
           cp build-hw-preflight/zephyr/stemware.map preflight-report/
           find build-hw-preflight -type f -name '*.su' -print0 | sort -z | xargs -0 -r cat > preflight-report/stack-usage.txt
           python3 - <<'PY'
