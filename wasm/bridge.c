@@ -2,6 +2,7 @@
 #include "stemware/guardian.h"
 #include "stemware/audio.h"
 #include "stemware/ima_adpcm.h"
+#include "stemware/te_album.h"
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdlib.h>
@@ -101,3 +102,43 @@ int32_t sw_web_adpcm_unpack_nibble(int32_t packed, int32_t sample_in_pair) {
 }
 int32_t sw_web_adpcm_predictor(void) { return adpcm_predictor; }
 int32_t sw_web_adpcm_index(void) { return adpcm_step_index; }
+
+
+/* Browser safety-bench smoke test for the same stock TE encoder used by the
+ * native host tests. This is synthetic data only; it never touches USB/eMMC. */
+typedef struct {
+ uint8_t sector[SW_TE_SECTOR_SIZE];
+ uint32_t sectors_written;
+} sw_web_te_fixture_t;
+
+static bool sw_web_te_read_sample(void *context,uint32_t frame,uint8_t channel,int32_t *sample) {
+ (void)context;
+ if(sample==NULL || frame!=0u || channel>=8u)return false;
+ static const int32_t values[8]={0x123456,0x654321,0,0,0,0,0,0};
+ *sample=values[channel];
+ return true;
+}
+static bool sw_web_te_write_sector(void *context,uint32_t sector_index,const uint8_t sector[SW_TE_SECTOR_SIZE]) {
+ sw_web_te_fixture_t *fixture=(sw_web_te_fixture_t *)context;
+ if(fixture==NULL || sector==NULL || sector_index!=0u)return false;
+ memcpy(fixture->sector,sector,SW_TE_SECTOR_SIZE);
+ fixture->sectors_written++;
+ return true;
+}
+int sw_web_te_encoder_test(void) {
+ sw_web_te_fixture_t fixture={0};
+ if(!sw_te_encode_song(1u,80.0,sw_web_te_read_sample,NULL,
+                       sw_web_te_write_sector,&fixture))return 0;
+ static const uint8_t expected[6]={0x34u,0x12u,0x65u,0x56u,0x21u,0x43u};
+ if(fixture.sectors_written!=1u || memcmp(fixture.sector,expected,sizeof(expected))!=0 ||
+    fixture.sector[2040]!=1u || fixture.sector[2041]!=0u ||
+    fixture.sector[2042]!=0xDCu || fixture.sector[2043]!=0x05u)return 0;
+ sw_te_song_info_t song={.title="WASM",.artist="Stemware",.frame_count=1u,.bpm=80.0};
+ uint8_t metadata[SW_TE_SECTOR_SIZE];
+ sw_te_song_extent_t extent;
+ uint32_t total=0u;
+ if(!sw_te_build_metadata("Test",&song,1u,metadata,&extent,&total))return 0;
+ return memcmp(metadata,SW_TE_MAGIC,SW_TE_MAGIC_SIZE)==0 &&
+        extent.offset_sector==1u && extent.length_sectors==1u &&
+        total==3u ? 1 : 0;
+}
