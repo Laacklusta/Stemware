@@ -51,6 +51,25 @@ This order prevents an incomplete transfer from publishing a valid stock album h
 
 Native fake-eMMC tests cover normal multi-batch uploads, CRC rejection, persisted-write false negatives, exact-address retries, incomplete transfers, and malformed metadata. The uploader is host-tested only and is not yet callable from the player.
 
+## Desktop album-image packer milestone
+
+The optional desktop CMake target `te_album_pack` consumes one supported 8-channel WAV per track and writes a raw stock-TE album image (`.tealbum`) to disk. It uses the same shared C WAV parser, album metadata builder, and sector encoder—not a second implementation. It streams generated sectors to the output file using large-file seek support and writes the metadata/root sector at offset zero only after all tracks and the end marker finish.
+
+Build it from a desktop checkout:
+
+```powershell
+cmake -S . -B build -DBUILD_TESTING=ON
+cmake --build build --config Release --target te_album_pack
+```
+
+Usage is one tuple per track, in playlist order:
+
+```text
+te_album_pack <output.tealbum> <album-title> <track-title> <artist> <bpm> <8ch-24bit-48kHz.wav> [track tuple ...]
+```
+
+Each input WAV must be classic integer PCM, signed 24-bit, 48 kHz, with 1–8 interleaved channels. Missing channels are silent. This initial packer requires combined WAVs like Solderless's input; four separate stereo stem files per track are not automatically combined yet. It preloads source WAV buffers, so large albums can require substantial desktop RAM; the generated album image itself is written sector-by-sector. The packer creates a host-side image only; it does not connect to or write the SP-1.
+
 ## Portable USB upload server milestone
 
 `firmware/src/te_usb.c` adds a separate five-byte envelope server for the stock-TE transaction, rather than extending the Marisko/SP1F commands with incompatible semantics. The command set is:
