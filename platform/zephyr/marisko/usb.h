@@ -14,6 +14,7 @@
  *   0x06 SONG_COMMIT     -> OK
  *   0x08 CATALOG_READ    -> OK + 8 x 512-byte catalog
  *   0x09 SONG_MULTIBLOCK count[2 LE] + count x 512-byte blocks -> one ACK
+ *   0x0C READ_BLOCK       block address[4 LE] -> OK + 512-byte block
  *
  * Formatting, raw arbitrary writes, destructive write tests, EXT_CSD writes,
  * remote power-off, and undocumented diagnostic commands are not exposed.
