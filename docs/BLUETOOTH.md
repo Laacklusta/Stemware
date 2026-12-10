@@ -21,6 +21,18 @@ Infineon's CYW20706 documentation describes A2DP source audio as samples arrivin
 - [CYW20706 A2DP APIs](https://infineon.github.io/btsdk-docs/BT-SDK/20706-A2_Bluetooth/API/group__wicedbt__av.html)
 - [Infineon I2S direction explanation](https://community.infineon.com/t5/Knowledge-Base-Articles/PCM-I2S-Clock-setting-in-CYW20706/ta-p/246335)
 
+## Module identity and I2S role details (cross-checked)
+
+Infineon's product page identifies CYBT-353027-02 as a CYW20707-based module; the module datasheet describes the core more generally as CYW2070x and documents its 512 KB external serial flash, 24 MHz crystal, UART/HCI, SPI, and Bluetooth audio interface. The SP-1 community pin map identifies module UART on nRF P1.01–P1.04, SPI chip-select P1.05, and active-low reset P0.10. This gives a confirmed wiring lead, but does not prove the currently installed module application accepts HCI commands or a BTSDK image through those pins.
+
+For A2DP source mode, the CYW20706 audio utility expects I2S samples from an external codec and sends SBC over Bluetooth. Its documented I2S operation uses 16-bit stereo words and 44.1/48 kHz rates; source role is clock-dependent and the module audio firmware controls its own I2S/PCM clocks. Stemware must therefore provide a real format/clock bridge or use the module's supported audio interface—not assume its 16-bit source input can be directly connected to Stemware's existing 24-bit I2S stream.
+
+Sources:
+- Infineon module product page: https://www.infineon.com/part/CYBT-353027-02
+- Module datasheet: https://www.infineon.com/assets/row/public/documents/30/49/infineon-cybt-353027-02-ez-bt-wiced-module-datasheet-en.pdf
+- SP-1 community module wiring: https://github-wiki-see.page/m/timknapen/SP-1-dev/wiki/Bluetooth-Module
+- Infineon CYW20706 I2S role and clock explanation: https://community.infineon.com/t5/Knowledge-Base-Articles/PCM-I2S-Clock-setting-in-CYW20706/ta-p/246335
+
 ## Hardware work still required
 
 1. Confirm the exact CYBT-353027-02 module firmware and whether it can be replaced with an A2DP-source application.
