@@ -77,7 +77,7 @@ int main(void) {
     /* Advanced FF/REW speed is clamped and releasing the rocker unlatches it. */
     assert(sw_ux_button(&u,SW_UX_BTN_NEXT,true,500));
     assert(u.ff_active);
-    assert(sw_ux_button(&u,SW_UX_BTN_NEXT,false,505));
+    /* Speed selection is only available while the FF rocker is held. */
     for (int i=0;i<12;i++) {
         assert(sw_ux_button(&u,SW_UX_BTN_VOL_UP,true,510+i*2));
         assert(sw_ux_button(&u,SW_UX_BTN_VOL_UP,false,511+i*2));
@@ -86,9 +86,8 @@ int main(void) {
     assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,true,540));
     assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,false,541));
     assert(u.ff_latched);
-    assert(sw_ux_button(&u,SW_UX_BTN_NEXT,true,550));
+    assert(sw_ux_button(&u,SW_UX_BTN_NEXT,false,550));
     assert(!u.ff_latched && !u.ff_active);
-    assert(sw_ux_button(&u,SW_UX_BTN_NEXT,false,560));
 
     /* Mode selection must not start while playback is running. */
     assert(sw_ux_init(&u,SW_UX_BASIC));
