@@ -20,7 +20,15 @@ Commands retained for Rome compatibility:
 | SONG_BLOCK | 0x05 | one raw 512-byte block | empty |
 | SONG_COMMIT | 0x06 | empty | empty |
 | CATALOG_READ | 0x08 | empty | all 8 catalog blocks (4096 bytes) |
+| READ_BLOCK | 0x0C | block address u32 LE | raw 512-byte block (read-only) |
 | SONG_MULTIBLOCK | 0x09 | count u16 LE, followed by count × 512 raw bytes | empty |
+
+Optional zero-payload diagnostics not implemented by Stemware (EXTCSD_DUMP,
+CODEC_DIAG and BATTERY) return a normal protocol ERR response without closing
+the USB session, so Rome can continue to catalog inspection. Unknown commands
+with payloads are rejected and the transport drains to a quiet boundary before
+accepting another command. READ_BLOCK is implemented as a read-only diagnostic;
+no arbitrary-write or format command is exposed.
 
 The fast path is CMD25 multi-block eMMC streaming. Rome sends up to 96 blocks
 per USB batch in one coalesced bulk write and waits for one response after the
