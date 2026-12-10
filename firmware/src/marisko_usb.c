@@ -38,6 +38,14 @@ static bool send_error(sw_marisko_usb_server_t *s)
     return send_response(s, SW_MARISKO_USB_STATUS_ERR, NULL, 0u);
 }
 
+static void finish_audio(sw_marisko_usb_server_t *s, bool committed)
+{
+    if (!s->audio_paused) return;
+    s->audio_paused = false;
+    if (s->io.upload_finished != NULL)
+        s->io.upload_finished(s->io.context, committed);
+}
+
 static uint8_t s_catalog_response[SW_MARISKO_USB_CATALOG_BYTES];
 
 static bool send_catalog_read(sw_marisko_usb_server_t *s)
@@ -141,18 +149,23 @@ bool sw_marisko_usb_handle_one(sw_marisko_usb_server_t *s)
 
         if (sw_marisko_upload_state(&s->upload) == SW_MARISKO_UPLOAD_ACTIVE)
             sw_marisko_upload_abort(&s->upload);
+        finish_audio(s, false);
 
         /* Marisko pauses playback before the first catalog/eMMC access so the
          * audio feed thread cannot contend with the upload stream. */
-        if (s->io.pause_audio != NULL)
+        if (s->io.pause_audio != NULL) {
             s->io.pause_audio(s->io.context);
+            s->audio_paused = true;
+        }
 
         const uint32_t audio_blocks = read_u32_le(&payload[24]);
         const uint32_t level_blocks = payload_length >= 32u ?
                                       read_u32_le(&payload[28]) : 0u;
         if (!sw_marisko_upload_begin(&s->upload, &s->storage, payload,
-                                     audio_blocks, level_blocks))
+                                     audio_blocks, level_blocks)) {
+            finish_audio(s, false);
             return send_error(s);
+        }
         sw_marisko_upload_set_progress_hook(&s->upload,
                                             s->io.storage_progress,
                                             s->io.context);
@@ -176,8 +189,10 @@ bool sw_marisko_usb_handle_one(sw_marisko_usb_server_t *s)
             sw_marisko_usb_disconnect(s);
             return false;
         }
-        if (!sw_marisko_upload_single_block(&s->upload, block))
+        if (!sw_marisko_upload_single_block(&s->upload, block)) {
+            finish_audio(s, false);
             return send_error(s);
+        }
         return send_ok(s, NULL, 0u);
     }
 
@@ -205,11 +220,14 @@ bool sw_marisko_usb_handle_one(sw_marisko_usb_server_t *s)
     }
 
     if (command == SW_MARISKO_CMD_SONG_COMMIT && payload_length == 0u) {
-        if (!sw_marisko_upload_commit(&s->upload))
+        if (!sw_marisko_upload_commit(&s->upload)) {
+            finish_audio(s, false);
             return send_error(s);
+        }
         if (s->io.song_committed != NULL)
             s->io.song_committed(s->io.context, s->upload.song_index,
                                  s->upload.start_block, s->upload.audio_blocks);
+        finish_audio(s, true);
         return send_ok(s, NULL, 0u);
     }
 
@@ -228,6 +246,7 @@ void sw_marisko_usb_disconnect(sw_marisko_usb_server_t *s)
     if (s == NULL) return;
     if (sw_marisko_upload_state(&s->upload) == SW_MARISKO_UPLOAD_ACTIVE)
         sw_marisko_upload_abort(&s->upload);
+    finish_audio(s, false);
 }
 
 bool sw_marisko_usb_upload_active(const sw_marisko_usb_server_t *s)
