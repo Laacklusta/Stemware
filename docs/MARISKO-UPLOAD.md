@@ -2,6 +2,11 @@
 
 Stemware's upload path implements the observed Marisko/Rome wire protocol as an independent, portable C state machine. It uses Marisko's low-level eMMC driver and is hosted by the opt-in Marisko-derived SP-1 runtime, but the Rome command parser and upload state machine remain Stemware code.
 
+
+## Read-only firmware identification
+
+Stemware exposes a private, read-only USB query at command `0xF0` with an empty payload. A successful response has the standard five-byte status/length header followed by 11 bytes: ASCII `STEMWARE` and a three-byte semantic version (`major`, `minor`, `patch`). Version `1.0.0` is the initial identity response. This command does not access eMMC, alter settings, or affect playback. Legacy Marisko firmware does not implement this private query and returns the normal unsupported-command response. Existing Rome commands, including the empty PING response, remain unchanged.
+
 ## Wire contract
 
 The running firmware uses a 5-byte response/command envelope:
