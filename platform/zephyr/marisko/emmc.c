@@ -876,18 +876,22 @@ static bool write_multi_block_locked(const uint8_t *buf)
 	 * longer here costs nothing perceptible against losing the whole upload. */
 	uint32_t bt0 = k_cycle_get_32();
 	for (int i = 0; i < 64; i++) {
-		NRF_P0->OUTSET = CLK_MASK; fast_clk_delay();
+		NRF_P0->OUTSET = CLK_MASK;
+		fast_clk_delay();
+		NRF_P0->OUTCLR = CLK_MASK;
+		fast_clk_delay();
+		/* Native eMMC updates DAT0 after the falling edge; sample only
+		 * after that edge, matching Wakes' hardware-verified busy timing. */
 		uint32_t low = !((NRF_P0->IN >> PIN_DAT0) & 1u);
-		NRF_P0->OUTCLR = CLK_MASK; fast_clk_delay();
 		if (low) break;   /* busy asserted */
 	}
 	bool done = false;
 	for (uint32_t t = 0; t < 20000000u; t++) {
 		NRF_P0->OUTSET = CLK_MASK;
 		fast_clk_delay();
-		if ((NRF_P0->IN >> PIN_DAT0) & 1u) done = true;
 		NRF_P0->OUTCLR = CLK_MASK;
 		fast_clk_delay();
+		if ((NRF_P0->IN >> PIN_DAT0) & 1u) done = true;
 		if (done) break;
 		if ((t & 0x3FFFFu) == 0u) feed_emmc_wdt();
 	}
@@ -933,9 +937,10 @@ bool emmc_write_multi_end(void)
 	for (uint32_t t = 0; stopped && t < 20000000u; t++) {
 		NRF_P0->OUTSET = CLK_MASK;
 		fast_clk_delay();
-		if ((NRF_P0->IN >> PIN_DAT0) & 1u) done = true;
 		NRF_P0->OUTCLR = CLK_MASK;
 		fast_clk_delay();
+		/* R1b busy release is sampled after the falling edge, as in Wakes. */
+		if ((NRF_P0->IN >> PIN_DAT0) & 1u) done = true;
 		if (done) break;
 		if ((t & 0x3FFFFu) == 0u) feed_emmc_wdt();
 	}
