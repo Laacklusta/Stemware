@@ -2,6 +2,21 @@
 
 This note separates the audio byte stream directly corroborated by the Marisko decoder from metadata details that still need device-level confirmation.
 
+## Critical compatibility boundary: stock TE vs Marisko
+
+These are **two different on-disk formats** and must not be conflated:
+
+| Format | Evidence | Layout | Compatibility |
+|---|---|---|---|
+| Stock TE album image | Community clean-room `storagethingies` decoder and Solderless encoder | 8192-byte TE sectors; 340 frames/sector; 24 bytes/frame; four stereo stems as eight signed 24-bit samples with a custom byte-interleaved layout; frame-to-block order `[0,2,1,3]`; tempo/envelope/sync side-data | Required for stock TE album compatibility |
+| Marisko SP1F v3 | `softmodded/marisko` `disk.h` / `audio.c` and Rome v3 writer | 512-byte blocks; eight IMA-ADPCM channels; 128 samples/channel/block; per-channel predictor/index state; separate catalog and baked-level blocks | Current Stemware runtime/upload path; not byte-compatible with stock TE albums |
+
+The original stock audio is **not IMA-ADPCM**. The public SP-1 Firmware Guide and its cited clean-room reference code describe packed 24-bit samples in a custom interleaved byte order. Marisko's SP1F v3 is a separate, compressed format. Therefore the shared IMA-ADPCM decoder and current Rome v3 upload path establish Marisko-format compatibility only; they do not establish stock TE song compatibility or original audio-engine parity.
+
+To reach the stated original-player goal, Stemware needs a second stock-TE storage/decoder path (or a deliberate conversion/import tool) and the clean-room stock engine stages: frame unpacking, 0/2/1/3 sector addressing, tempo/sync side-data, transport/varispeed, effects, stem mixing, and output packing. The clean-room C++ reference is useful implementation evidence; it is not the proprietary TE firmware binary.
+
+References: [SP-1 Firmware Guide audio format](https://marcabisamra.github.io/sp1-firmware-guide/audio.html), [original-firmware stem encoder reference](https://github.com/dot-Justin/SP-1-knowledgebase-skill/blob/main/references/21-original-firmware-stems.md), [Marisko SP1F format](https://github.com/softmodded/marisko/blob/main/app/src/disk.h), [clean-room audio engine notes](https://github.com/dot-Justin/SP-1-knowledgebase-skill/blob/main/references/12-audio-engine-internals.md).
+
 ## Confirmed audio payload layout
 
 Marisko's `app/src/disk.h` and `app/src/audio.c` define the same 512-byte audio block and decoder structure now used by Stemware:
