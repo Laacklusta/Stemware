@@ -19,6 +19,10 @@ extern "C" {
 #define SW_SP1_DISK_MAX_SONGS      128u
 #define SW_SP1_DISK_DATA_START     9u
 #define SW_SP1_DISK_SETTINGS_MAGIC 0xA5u
+#define SW_SP1_DISK_LEVEL_DECIM    16u
+#define SW_SP1_DISK_LEVEL_STEMS    4u
+#define SW_SP1_DISK_LEVEL_MAX_BYTES 24576u
+
 
 typedef struct {
     char name[24];
@@ -69,6 +73,9 @@ bool sw_sp1_disk_read_catalog_block(sw_sp1_disk_t *disk, uint8_t index,
                                     uint8_t data[512]);
 bool sw_sp1_disk_read_song(sw_sp1_disk_t *disk, uint16_t index,
                            sw_sp1_disk_song_t *song);
+/* Validate the complete v3 allocation: audio followed by baked VU blocks. */
+bool sw_sp1_disk_v3_extent_valid(uint32_t block_start, uint32_t audio_blocks,
+                                 uint32_t next_free_block, uint32_t capacity_blocks);
 bool sw_sp1_disk_remove_song(sw_sp1_disk_t *disk, uint16_t index);
 
 /* No format operation is exposed here. A valid v3 header must already exist. */
