@@ -171,7 +171,11 @@ bool sw_ux_button(sw_ux_t *u, sw_ux_button_t b, bool down, uint32_t now) {
     
     u->pressed[b]=false;
     if(b>=SW_UX_BTN_TRACK_0 && b<=SW_UX_BTN_TRACK_3) u->track_solo_fired[tr]=false;
-    if(!fn(u) && !play(u)) stop_momentary(u);
+    /* Releasing a volume key adjusts FF/REW speed or FX variation; it must not
+       terminate the underlying momentary gesture while its initiating control
+       (rocker, Function, Track, or Play) remains held. */
+    if(!fn(u) && !play(u) && b!=SW_UX_BTN_VOL_UP && b!=SW_UX_BTN_VOL_DOWN)
+        stop_momentary(u);
     return true;
 }
 uint8_t sw_ux_effective_track_mask(const sw_ux_t *u) {
