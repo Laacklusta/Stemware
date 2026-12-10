@@ -37,7 +37,7 @@ bool emmc_write_multi_block(const uint8_t *buf);  /* 512 bytes */
 bool emmc_write_multi_end(void);
 bool emmc_write_multi_active(void);  /* true if CMD25 session is open */
 uint32_t emmc_mb_count(void);        /* blocks written in current/last CMD25 session */
-uint8_t  emmc_mb_fail(void);         /* 0=none 1=resp-reject 2=busy-timeout 3=SPIM timeout 4=session overrun */
+uint8_t  emmc_mb_fail(void);         /* 0=none 1=resp-reject 2=busy-timeout 3=SPIM timeout 4=overrun 5=short close */
 uint32_t emmc_busy_us(void);         /* µs in busy-wait of last written block */
 
 /* Flush eMMC write cache to NAND (call after upload before power-off). */
