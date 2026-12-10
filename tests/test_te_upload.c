@@ -30,7 +30,7 @@ static bool fake_validate_target(void *context, uint32_t total_sectors,
                                   sw_te_upload_target_mode_t target_mode)
 {
     fake_emmc_t *fake = (fake_emmc_t *)context;
-    return fake != NULL && fake->stock_te_mode && total_sectors >= 3u &&
+    return fake != NULL && fake->stock_te_mode && target_mode == SW_TE_UPLOAD_TARGET_STOCK_TE && total_sectors >= 3u &&
            (total_sectors - 1u) * SW_TE_UPLOAD_BLOCKS_PER_SECTOR <= FAKE_BLOCKS - SW_TE_UPLOAD_BLOCKS_PER_SECTOR;
 }
 
