@@ -1,6 +1,6 @@
 # Stemware
 
-Independent SP-01 firmware project combining the Marisko-proven device runtime and upload path with Stemware's transfer validation, Guardian supervision and longer-term Bluetooth work.
+Stemware is an independent SP-01 firmware recreation. Marisko, Wakes and Solderless are research/reference sources for board behavior, hardware initialization, eMMC and USB protocol details—not the intended final firmware base. The current opt-in compile-only hardware backend still contains isolated Marisko-derived prototype components while Stemware's portable player, storage, Guardian and stock-media cores are developed toward an original integrated runtime.
 
 > **Status: opt-in hardware runtime compiles, but no flashable image is published and no physical SP-1 has been tested with Stemware.** The default Zephyr configuration remains inert. CI separately compiles the Marisko-derived hardware runtime with BIN/HEX generation disabled. Do not flash experimental builds.
 
