@@ -33,6 +33,36 @@ Sources:
 - SP-1 community module wiring: https://github-wiki-see.page/m/timknapen/SP-1-dev/wiki/Bluetooth-Module
 - Infineon CYW20706 I2S role and clock explanation: https://community.infineon.com/t5/Knowledge-Base-Articles/PCM-I2S-Clock-setting-in-CYW20706/ta-p/246335
 
+## Confirmed CYBT-353027-02 silicon and module interface
+
+The exact evaluation-board support package for **CYBT-353027-EVAL** identifies the fitted CYBT-353027-02 as **CYW20706A2** (`CHIP=20706`, `CHIP_REV=A2`). Its README independently describes the module as CYW20706-based. This resolves the earlier generic CYW2070x naming in the module datasheet; use the evaluation BSP's 20706A2 target as the working silicon identity unless a board-level marking or revision proves otherwise.
+
+The module datasheet defines the relevant module-side signals:
+
+| Module signal | Module pad / silicon pin | Function |
+|---|---|---|
+| HCI UART TX | Pad 10 | BT-to-host transmit |
+| HCI UART RX | Pad 12 | Host-to-BT receive |
+| HCI UART RTS | Pad 15 | Flow-control output |
+| HCI UART CTS | Pad 17 | Flow-control input |
+| I2S clock | Pad 2 / P1 | I2S_CLK |
+| I2S word select | Pad 3 / P11 | I2S_WS |
+| I2S data in | Pad 4 / P3 | I2S_DI |
+| I2S data out | Pad 18 / P9 | I2S_DO |
+| Reset | Pad 5 | Active-low XRES |
+
+The datasheet requires XRES to remain low until **50 ms after VDDIN is stable**. The module's VDDIN range is 2.3–3.6 V. That reset timing and supply behavior must be checked against Stemware's power sequencing before enabling the radio.
+
+The SP-1 community pin map identifies the nRF52840-side HCI UART pins as CTS P1.01, RXD P1.02, RTS P1.03, TXD P1.04, module SPI chip-select P1.05, and active-low reset P0.10. This is the host-side wiring reference; the module datasheet above is the module-side electrical reference. The remaining I2S connections must be traced on the SP-1 board revision rather than inferred from the module's pin names.
+
+The public Infineon `mtb-example-btsdk-audio-watch` README documents **BR/EDR A2DP source** operation, including I2S-input PCM as a source route. The Infineon BTSDK board list includes CYBT-353027-EVAL under CYW20706A2. Its example makefile also has a CYW920706WCDEVAL target. These provide a realistic software starting point, but the SP-1 still needs a custom target/BSP and an audio-clock/format bridge.
+
+References:
+- [Infineon CYBT-353027-EVAL BSP](https://github.com/Infineon/TARGET_CYBT-353027-EVAL) — exact `CHIP=20706`, `CHIP_REV=A2` configuration.
+- [Infineon BTSDK audio-watch example](https://github.com/Infineon/mtb-example-btsdk-audio-watch) — A2DP source and I2S-input example.
+- [Infineon BTSDK board support](https://github.com/Infineon/wiced_btsdk) — CYBT-353027-EVAL listed under CYW20706A2.
+- [CYBT-353027-02 datasheet](https://www.infineon.com/assets/row/public/documents/30/49/infineon-cybt-353027-02-ez-bt-wiced-module-datasheet-en.pdf) — module interface and reset timing.
+- [SP-1 Bluetooth host-side wiring notes](https://github-wiki-see.page/m/timknapen/SP-1-dev/wiki/Bluetooth-Module).
 ## Hardware work still required
 
 1. Confirm the exact CYBT-353027-02 module firmware and whether it can be replaced with an A2DP-source application.
