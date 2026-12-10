@@ -20,7 +20,8 @@ Independent SP-01 firmware project combining the Marisko-proven device runtime a
 ## Not yet complete
 
 - Physical SP-1 validation of boot, codec clocks, speaker/headphone output, controls, eMMC reads/writes and watchdog recovery.
-- A2DP-source firmware/integration for the CYW20706 Bluetooth module. Bluetooth headphone output is not available in the current hardware runtime.
+- A2DP-source firmware/integration for the CYBT-353027-02 Bluetooth module. This is Stemware's intended headphone-output target, but the original TE Bluetooth profile is not publicly verified and Bluetooth is unavailable in the current hardware runtime.
+- Stock TE album compatibility: the current hardware runtime reads Marisko/Rome SP1F v3 IMA-ADPCM media, while stock TE albums use a separate 8192-byte-sector, custom-interleaved 24-bit format. The stock-format decoder/storage path and full original-style audio engine are not integrated.
 - Original Stem Player DSP/tape-stop effects and full integration of the portable mixer into the Marisko playback engine.
 - A verified flash/recovery package and safe rollback procedure.
 
