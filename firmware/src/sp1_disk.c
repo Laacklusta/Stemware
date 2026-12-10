@@ -106,7 +106,8 @@ bool sw_sp1_disk_read_header(sw_sp1_disk_t *d, sw_sp1_disk_header_t *h)
 {
     if (d == NULL || h == NULL) return false;
     lock_disk(d);
-    const bool ok = read_header_unlocked(d, h);
+    const bool ok = read_header_unlocked(d, h) &&
+                    h->next_free_block <= d->io.capacity_blocks(d->io.context);
     unlock_disk(d);
     return ok;
 }
