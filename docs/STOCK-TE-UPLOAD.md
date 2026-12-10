@@ -62,19 +62,21 @@ cmake -S . -B build -DBUILD_TESTING=ON
 cmake --build build --config Release --target te_album_pack te_album_pack_stems
 ```
 
-Usage is one tuple per track, in playlist order:
+Usage is one tuple per track, in playlist order.
+
+Combined WAV input:
 
 ```text
 te_album_pack <output.tealbum> <album-title> <track-title> <artist> <bpm> <8ch-24bit-48kHz.wav> [track tuple ...]
+```
 
-Four-stem folder input (strict 48 kHz PCM16 stereo sources):
+Four-stem input:
 
 ```text
 te_album_pack_stems --stems <output.tealbum> <album-title> <track-title> <artist> <bpm> <drums.wav> <bass.wav> <vocals.wav> <other.wav> [track tuple ...]
 ```
-```
 
-Each input WAV must be classic integer PCM, signed 24-bit, 48 kHz, with 1–8 interleaved channels. Missing channels are silent. The combined-WAV mode accepts classic integer PCM, signed 24-bit, 48 kHz, 1–8 interleaved channels; missing channels are silent. The four-stem mode requires classic PCM 16-bit stereo at 48 kHz, pads shorter stems with silence, and converts each sample to signed 24-bit. It does not resample or accept compressed/non-PCM sources; use a converter first when files don't meet these strict formats.
+Combined-WAV mode requires classic integer PCM, signed 24-bit, 48 kHz, with 1–8 interleaved channels; missing channels are silent. Four-stem mode requires each input to be classic PCM 16-bit stereo at 48 kHz, pads shorter stems with silence, and converts samples to signed 24-bit. Neither mode resamples or accepts compressed/non-PCM sources; convert them first when they don't meet these strict formats.
 
 For folder-oriented use, `tools/te_album_pack_folder.py` discovers track subfolders in case-insensitive alphabetical order and invokes the file-backed stems packer. Each track subfolder must contain `drums.wav`, `bass.wav`, `vocals.wav`, and `other.wav`. The album title defaults to the folder name; `--artist` and `--bpm` supply defaults, while optional `artist.txt` and `bpm.txt` inside a track folder override them. Example:
 
