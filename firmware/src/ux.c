@@ -6,7 +6,7 @@ static int track_for(sw_ux_button_t b) {
 }
 static bool fn(const sw_ux_t *u) { return u->pressed[SW_UX_BTN_FUNCTION]; }
 static bool play(const sw_ux_t *u) { return u->pressed[SW_UX_BTN_PLAY]; }
-static bool any_effect(const sw_ux_t *u) {
+static uint8_t held_tracks(const sw_ux_t *u) {\n    uint8_t m=0;\n    for (unsigned i=0;i<SW_UX_TRACKS;i++) if (u->pressed[SW_UX_BTN_TRACK_0+i]) m|=(uint8_t)(1u<<i);\n    return m;\n}\nstatic bool any_effect(const sw_ux_t *u) {
     for (unsigned i=0;i<SW_UX_TRACKS;i++) if (u->effect_active[i]) return true;
     return false;
 }
@@ -140,7 +140,7 @@ bool sw_ux_button(sw_ux_t *u, sw_ux_button_t b, bool down, uint32_t now) {
     }
     if(b==SW_UX_BTN_PREV && u->rew_latched) { u->rew_latched=false;u->rew_active=false; }
     if(b==SW_UX_BTN_NEXT && u->ff_latched) { u->ff_latched=false;u->ff_active=false; }
-    if(b==SW_UX_BTN_PLAY && u->loop_latched) { u->loop_latched=false;u->loop_active=false; }
+    
     u->pressed[b]=false;
     if(b>=SW_UX_BTN_TRACK_0 && b<=SW_UX_BTN_TRACK_3) u->track_solo_fired[tr]=false;
     if(!fn(u) && !play(u)) stop_momentary(u);
