@@ -39,6 +39,26 @@ The Zephyr preflight now compiles the opt-in hardware runtime with GCC `-fstack-
 
 The report is uploaded as the `stemware-ram-preflight` GitHub Actions artifact. These compiler estimates are useful for identifying large individual frames, but are not a substitute for runtime stack-watermark measurements.
 
+## Latest measured linker-map inventory
+
+The corrected diagnostic workflow completed on commit `62098912f373d128de652b75b908a1f70cc7ba34` (Zephyr run [#48450707581](https://github.com/Laacklusta/Stemware/actions/runs/48450707581)). Both default and opt-in hardware builds passed; the image-layout/no-format checks passed; the report uploaded; and neither build produced BIN/HEX. The `stemware-ram-preflight` artifact was downloaded and inspected.
+
+The hardware-runtime map reports `_image_ram_size = 0x37904` = **227,588 bytes**, leaving **34,556 bytes** (13.18%) of the 256 KiB RAM region. The map shows these additional large allocations that were not called out in the earlier summary:
+
+| Allocation | Measured size | Notes |
+|---|---:|---|
+| CDC RX ring (`s_rx_ring`) | 65,536 B | Deliberately large receive buffer; sized to absorb a large coalesced USB/Rome batch. A 96-block payload alone is 49,152 B. Do not shrink until streaming/backpressure is tested at maximum batch size. |
+| I2S TX slab | 49,152 B | 48 × 1,024-byte DMA blocks. |
+| UDC endpoint net-buffer pool | 24,576 B | Zephyr USB device-controller buffers. |
+| Shared audio cache union (`s_audio_buf`) | 57,344 B | 64 × 512-byte prefetch plus 24,576-byte baked-level cache, overlaid with the loop cache. |
+| USB catalog response | 4,096 B | Static response buffer in the Rome USB server. |
+
+The first four large pools total 196,608 bytes before thread stacks, other globals, Zephyr objects, and alignment. They explain why the nominal 256 KiB RAM budget is tight even though the application code itself is small.
+
+The GCC `-fstack-usage` report's largest individual static frames are `disk_commit_song` (1,088 B), `sw_marisko_upload_multiblock_stream` (1,072 B), `sw_marisko_usb_zephyr_init` (616 B), `disk_begin_song` (584 B), `sw_marisko_emmc_init` (568 B), and `sw_marisko_usb_handle_one` (552 B). These are per-function frame estimates, **not** the maximum nested call-chain depth and not runtime high-water marks.
+
+Most promising future optimization is not trimming audio buffers blindly: it is redesigning USB receive to use a smaller bounded ring with incremental reads/backpressure while preserving the full 96-block Rome batch and overflow-abort guarantees. That change must be proven with host stream tests and hardware throughput/underrun tests before reducing the 64 KiB ring.
+
 ## Runtime validation still required
 
 On a sacrificial/bench device, with diagnostics routed through a deliberate non-production interface:
