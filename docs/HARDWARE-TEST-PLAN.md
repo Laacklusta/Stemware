@@ -21,7 +21,7 @@ Replace `COM7` if Device Manager shows a different port. This command reads the 
 
 ## Crash recovery behavior under development
 
-Stemware now records a compact crash/watchdog breadcrumb in the nRF52840 GPREGRET/GPREGRET2 retention registers. Three consecutive fatal/watchdog/lockup events cause a safe-mode boot that leaves USB/storage diagnostics available while blocking playback and song navigation. The breadcrumb is cleared only after 30 seconds of main-loop progress. These registers are reset-retained, not a substitute for a cold-power-persistent flash journal; no unverified internal flash or eMMC area is used for crash logging. Verify retention across watchdog reset, software reset, SYSTEMOFF wake and full power removal on a sacrificial/bench setup before relying on it.
+Stemware now records a compact crash/watchdog breadcrumb in the nRF52840 GPREGRET/GPREGRET2 retention registers. Three consecutive fatal/watchdog/lockup events cause a safe-mode boot that allows USB header/catalog/block reads but rejects all song upload/commit writes, while blocking playback and song navigation. The breadcrumb is cleared only after 30 seconds of main-loop progress. These registers are reset-retained, not a substitute for a cold-power-persistent flash journal; no unverified internal flash or eMMC area is used for crash logging. Verify retention across watchdog reset, software reset, SYSTEMOFF wake and full power removal on a sacrificial/bench setup before relying on it.
 
 ## First boot (no song upload yet)
 
