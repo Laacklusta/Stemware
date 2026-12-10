@@ -16,5 +16,6 @@ int main(void){
  assert(out[2]==0&&out[3]==0); /* frame 1 is zero-filled in fixture */
  assert(sw_te_render_frames(&p,g,out,1)==0);
  assert(sw_te_player_position(&p)==2);
+ assert(sw_te_player_seek(&p,0));int32_t i2s[2]={0};assert(sw_te_render_i2s24_frames(&p,g,i2s,1)==1);assert(i2s[0]==-15625*256&&i2s[1]==-15625*256);
  return 0;
 }
