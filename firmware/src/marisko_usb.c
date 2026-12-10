@@ -202,8 +202,12 @@ bool sw_marisko_usb_handle_one(sw_marisko_usb_server_t *s)
 
     /* This compact server only owns the song path. Do not silently consume
      * arbitrary/possibly huge payloads for commands it does not implement. */
-    (void)send_error(s);
-    return false;
+    const bool response_sent = send_error(s);
+    /* A command with no payload is fully consumed even when unsupported.
+     * Return a protocol error but keep the CDC session alive so Rome can
+     * continue with read-only catalog inspection after optional diagnostics.
+     * Unknown commands with payloads still require transport resynchronization. */
+    return response_sent && payload_length == 0u;
 }
 
 void sw_marisko_usb_disconnect(sw_marisko_usb_server_t *s)
