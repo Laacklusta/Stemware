@@ -13,24 +13,19 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
   cancel-in-progress: true
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
       - uses: mymindstorm/setup-emsdk@v14
-      - name: Compile actual C player, PCM audio engine, ADPCM decoder and Guardian
+      - name: Compile actual C player, PCM audio engine, ADPCM and stock TE album codec, and Guardian
         run: |
           mkdir -p web/wasm
           emcc firmware/src/player.c firmware/src/audio.c firmware/src/ima_adpcm.c firmware/src/te_album.c guardian/src/guardian.c wasm/bridge.c \
@@ -48,6 +43,17 @@ jobs:
         with:
           name: github-pages
           path: web
+
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    steps:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
