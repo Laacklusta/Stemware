@@ -3,6 +3,7 @@
 #include <string.h>
 
 static sw_marisko_watchdog_feed_fn g_watchdog_feed_hook;
+static sw_marisko_progress_fn g_progress_hook;
 
 void sw_marisko_emmc_set_watchdog_feed_hook(sw_marisko_watchdog_feed_fn hook)
 {
@@ -12,6 +13,16 @@ void sw_marisko_emmc_set_watchdog_feed_hook(sw_marisko_watchdog_feed_fn hook)
 void sw_marisko_emmc_watchdog_feed(void)
 {
     if (g_watchdog_feed_hook != NULL) g_watchdog_feed_hook();
+}
+
+void sw_marisko_emmc_set_progress_hook(sw_marisko_progress_fn hook)
+{
+    g_progress_hook = hook;
+}
+
+void sw_marisko_emmc_progress(void)
+{
+    if (g_progress_hook != NULL) g_progress_hook();
 }
 
 static bool io_read(void *ctx,uint32_t b,uint8_t d[512]){(void)ctx;return emmc_read_block(b,d);}
