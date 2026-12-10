@@ -26,6 +26,7 @@ if (-not (Test-Path $westConfig)) {
 $boardRoot = (Resolve-Path $WakesRoot).Path.Replace("\", "/")
 $application = Join-Path $repoRoot "platform\zephyr"
 $overlay = (Resolve-Path (Join-Path $application "prj_hardware_preflight.conf")).Path.Replace("\", "/")
+$partitionOverlay = (Resolve-Path (Join-Path $application "sp1-marisko-safe-partition.overlay")).Path.Replace("\", "/")
 $defaultBuild = Join-Path $repoRoot "build-zephyr-default"
 $hardwareBuild = Join-Path $repoRoot "build-zephyr-hardware-preflight"
 
