@@ -201,7 +201,7 @@ int main(void)
     competing.block_start=9u;
     competing.block_count=2u;
     memcpy(f.bytes[1],&competing,sizeof(competing));
-    assert(sw_marisko_upload_multiblock(&up,block,1u));
+    assert(sw_marisko_upload_multiblock(&up,&block[0][0],1u));
     assert(!sw_marisko_upload_commit(&up));
     assert(sw_sp1_disk_read_song(&d,0u,&song));
     assert(strcmp(song.name,"other writer")==0);
