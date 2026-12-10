@@ -57,6 +57,8 @@ The first four large pools total 196,608 bytes before thread stacks, other globa
 
 The GCC `-fstack-usage` report's largest individual static frames are `disk_commit_song` (1,088 B), `sw_marisko_upload_multiblock_stream` (1,072 B), `sw_marisko_usb_zephyr_init` (616 B), `disk_begin_song` (584 B), `sw_marisko_emmc_init` (568 B), and `sw_marisko_usb_handle_one` (552 B). These are per-function frame estimates, **not** the maximum nested call-chain depth and not runtime high-water marks.
 
+The same compiler report also lists host-oriented stock-TE functions that are not part of the live Zephyr call graph: `sw_te_encode_song` has an 8,320-byte static frame, and the portable TE upload core reports frames around 1,048/568 bytes. The linker map shows their function sections at address zero (discarded); they are compiled in preflight for portability/syntax checks but not retained in the runtime ELF. **Do not call the TE encoder on the MCU as-is**—its 8 KiB sector scratch frame would be inappropriate for the current thread-stack budget. The album packer uses it on the desktop, where that frame is safe.
+
 Most promising future optimization is not trimming audio buffers blindly: it is redesigning USB receive to use a smaller bounded ring with incremental reads/backpressure while preserving the full 96-block Rome batch and overflow-abort guarantees. That change must be proven with host stream tests and hardware throughput/underrun tests before reducing the 64 KiB ring.
 
 ## Runtime validation still required
