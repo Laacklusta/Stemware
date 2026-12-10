@@ -6,7 +6,8 @@
 
 #define BLOCKS 64u
 typedef struct {
-    uint8_t bytes[BLOCKS][512];
+    uint8_t bytes[BLOCKS][512];       /* card-visible write cache */
+    uint8_t durable[BLOCKS][512];     /* NAND state after successful flush */
     uint32_t capacity;
     uint32_t lock_depth;
     uint32_t flushes;
@@ -46,6 +47,7 @@ static bool flush(void *ctx)
         f->fail_flush_at=0u;
         return false;
     }
+    memcpy(f->durable,f->bytes,sizeof(f->bytes));
     return true;
 }
 static uint32_t cap(void *ctx){return ((fake_emmc_t*)ctx)->capacity;}
@@ -59,6 +61,7 @@ static void make_disk(fake_emmc_t *f,sw_sp1_disk_t *d)
     h.magic=SW_SP1_DISK_MAGIC;h.version=SW_SP1_DISK_VERSION;
     h.next_free_block=SW_SP1_DISK_DATA_START;
     memcpy(f->bytes[0],&h,512);
+    memcpy(f->durable,f->bytes,sizeof(f->bytes));
     sw_sp1_block_io_t io={.context=f,.read_block=rd,.write_block=wr,
       .multi_begin=mb,.multi_write=mw,.multi_end=me,.flush=flush,
       .capacity_blocks=cap,.lock=lock,.unlock=unlock};
@@ -84,8 +87,12 @@ int main(void)
 
     /* A reservation is RAM-only. A reboot during upload must see the old
      * allocator and an empty catalog, not a partially uploaded song. */
+    fake_emmc_t power_cut=f;
+    memcpy(power_cut.bytes,power_cut.durable,sizeof(power_cut.bytes));
+    sw_sp1_block_io_t reboot_io=d.io;
+    reboot_io.context=&power_cut;
     sw_sp1_disk_t rebooted;
-    assert(sw_sp1_disk_init(&rebooted,&d.io));
+    assert(sw_sp1_disk_init(&rebooted,&reboot_io));
     assert(sw_sp1_disk_read_header(&rebooted,&h));
     assert(h.song_count==0u&&h.next_free_block==9u);
     sw_sp1_disk_song_t hidden;
@@ -99,8 +106,12 @@ int main(void)
 
     /* Simulate a reset after the data blocks were accepted but before commit.
      * Reopening the same media must still show the old header and no song. */
+    fake_emmc_t after_data_cut=f;
+    memcpy(after_data_cut.bytes,after_data_cut.durable,sizeof(after_data_cut.bytes));
+    sw_sp1_block_io_t after_data_io=d.io;
+    after_data_io.context=&after_data_cut;
     sw_sp1_disk_t after_data_reset;
-    assert(sw_sp1_disk_init(&after_data_reset,&d.io));
+    assert(sw_sp1_disk_init(&after_data_reset,&after_data_io));
     assert(sw_sp1_disk_read_header(&after_data_reset,&h));
     assert(h.song_count==0u&&h.next_free_block==9u);
     assert(sw_sp1_disk_read_song(&after_data_reset,0u,&hidden));
