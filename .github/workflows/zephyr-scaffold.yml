@@ -81,7 +81,7 @@ jobs:
           set -euxo pipefail
           west build -p always -b stem_player stemware/platform/zephyr -- \
             "-DBOARD_ROOT=$GITHUB_WORKSPACE/wakes-sp1" \\
-            "-DDTC_OVERLAY_FILE=$GITHUB_WORKSPACE/stemware/platform/zephyr/sp1-marisko-safe-partition.overlay"
+            "-DDTC_OVERLAY_FILE=$GITHUB_WORKSPACE/stemware/platform/zephyr/sp1-marisko-safe-partition.overlay" \
 
       - name: Build opt-in hardware runtime (compile-only preflight)
         shell: bash
