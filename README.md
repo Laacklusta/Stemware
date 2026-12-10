@@ -2,7 +2,7 @@
 
 Stemware is an independent SP-01 firmware recreation with **one supported storage format: Marisko/Rome SP1F v3**. Stock TE album storage, its separate WAV importer/encoder, and dual-format runtime selection are out of scope. Marisko is the compatibility reference for the on-device disk format, IMA-ADPCM decoder, eMMC behavior, USB protocol, and board bring-up.
 
-> **Status: compile/preflight only. No flashable release is approved and no physical SP-1 has been validated with Stemware. Keep the currently installed Marisko firmware until the release and recovery gates are complete.**
+> **Status: an experimental SP-1 BIN now builds and passes static image-layout checks. It is not approved to flash, and no physical SP-1 has been validated with Stemware. Keep the currently installed Marisko firmware until the bootloader/recovery and hardware-validation gates are complete.**
 
 ## Supported media and transfer
 
@@ -16,16 +16,18 @@ Stemware is an independent SP-01 firmware recreation with **one supported storag
 ## Firmware features
 
 - SP-1 controls, faders, LEDs, battery and power sequencing from the Marisko hardware reference.
-- CS42L42/TAS2505 codec setup and 24-bit, 48 kHz I²S audio path.
+- Marisko's eight-channel IMA-ADPCM decoder, four-stem mix, fader/mute/solo controls, 24-bit/48 kHz I²S output, prefetch, and RAM-cached loop playback in the opt-in hardware runtime.
+- CS42L42/TAS2505 codec setup, SP-1 controls, LEDs, battery and power sequencing.
 - Guardian service heartbeats, watchdog authorization, bounded eMMC waits, crash journal, and read-only safe mode after repeated faults.
-- Portable four-stem transport/mixer policy and Bluetooth output policy.
+- Portable four-stem transport/mixer and Bluetooth output policy; Bluetooth radio/audio integration is not yet complete.
 
 ## Remaining work
 
-- Integrate the SP1F block decoder and stem mixer into a complete synchronized hardware playback path, including looping and original-style DSP/tape-stop effects.
-- Finish and validate the CYBT-353027-02 A2DP-source firmware/BSP and headphone audio bridge.
-- Complete live-device upload/readback tests, power-loss recovery tests, and physical boot/audio/control/watchdog validation.
-- Verify the application image and bootloader recovery scope before any flashable release.
+- Validate real playback, four-stem balance, faders, loop behavior, codec routing and underrun recovery on the physical SP-01.
+- Implement and tune original-style DSP/tape-stop effects; these are not yet complete.
+- Finish and validate the CYBT-353027-02 A2DP-source firmware/BSP and headphone audio bridge. Bluetooth must remain unavailable until this is proven.
+- Complete live-device upload/readback tests, power-loss recovery tests, and physical boot/control/watchdog validation.
+- Resolve the factory bootloader's `F` erase extent and image acceptance/recovery behavior before approving any flash. The experimental candidate is not a release.
 
 ## Host build
 
@@ -35,7 +37,7 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-GitHub Actions runs native tests, WebAssembly tests, and two Zephyr builds: the default inert target and an opt-in hardware compile/link preflight. Routine builds suppress BIN/HEX output and verify that no flashable image is generated.
+GitHub Actions runs native tests, WebAssembly tests, the default inert Zephyr build, and an opt-in hardware compile/link preflight. A separate candidate workflow emits a BIN only after the static layout checker confirms the vector table, load span, stack pointer, reset vector, configuration and absence of disk-formatting symbols. The candidate artifact is explicitly experimental and is never flashed by CI. See the latest [candidate workflow run](https://github.com/Laacklusta/Stemware/actions/runs/48463401800).
 
 ## Safety
 
