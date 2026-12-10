@@ -88,7 +88,6 @@ int main(void)
     assert(sw_sp1_disk_init(&rebooted,&d.io));
     assert(sw_sp1_disk_read_header(&rebooted,&h));
     assert(h.song_count==0u&&h.next_free_block==9u);
-    assert(sw_sp1_disk_read_song(&rebooted,0u,&(sw_sp1_disk_song_t){0}));
     sw_sp1_disk_song_t hidden;
     assert(sw_sp1_disk_read_song(&rebooted,0u,&hidden));
     assert(hidden.name[0]==0);
@@ -107,6 +106,22 @@ int main(void)
     assert(song.block_start==9u&&song.block_count==2u);
     assert(sw_sp1_disk_read_catalog_block(&d,0u,raw_catalog));
     assert(memcmp(raw_catalog,"disk song",9u)==0);
+
+    /* A reused hole is revalidated at commit. If another writer has occupied
+     * it since reservation, a failed commit must not erase that other entry. */
+    assert(sw_sp1_disk_remove_song(&d,0u));
+    assert(sw_marisko_upload_begin(&up,&ops,name,1u,0u));
+    assert(up.song_index==0u&&up.start_block==12u);
+    sw_sp1_disk_song_t competing={0};
+    memcpy(competing.name,"other writer",12u);
+    competing.block_start=9u;
+    competing.block_count=2u;
+    memcpy(f.bytes[1],&competing,sizeof(competing));
+    assert(sw_marisko_upload_multiblock(&up,block,1u));
+    assert(!sw_marisko_upload_commit(&up));
+    assert(sw_sp1_disk_read_song(&d,0u,&song));
+    assert(strcmp(song.name,"other writer")==0);
+    assert(f.lock_depth==0u);
 
     /* Aborting an in-RAM reservation writes no catalog or allocator data. */
     assert(sw_marisko_upload_begin(&up,&ops,name,1u,0u));
