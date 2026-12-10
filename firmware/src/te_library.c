@@ -5,7 +5,7 @@ static bool player_read(void*ctx,uint32_t sector,uint8_t out[SW_TE_SECTOR_SIZE])
  return l&&l->mounted&&sector<l->capacity_sectors&&l->read_sector(l->context,sector,out);
 }
 bool sw_te_library_mount(sw_te_library_t*l,void*ctx,sw_te_library_read_sector_fn read,uint32_t cap){
- if(!l||!read||cap<3u||cap>SW_TE_MAX_ALBUM_SECTORS)return false;
+ if(!l||!read||cap<3u)return false;
  memset(l,0,sizeof(*l));l->context=ctx;l->read_sector=read;l->capacity_sectors=cap;
  uint8_t metadata[SW_TE_SECTOR_SIZE],end[SW_TE_SECTOR_SIZE];
  if(!read(ctx,0u,metadata))return false;
