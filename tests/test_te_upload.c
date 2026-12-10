@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#define FAKE_BLOCKS 64u
+#define FAKE_BLOCKS 160u
 
 typedef struct {
     uint8_t blocks[FAKE_BLOCKS][SW_TE_UPLOAD_BLOCK_SIZE];
@@ -133,11 +133,63 @@ static void make_fixture(uint8_t metadata[SW_TE_SECTOR_SIZE],
     memcpy(data + SW_TE_SECTOR_SIZE, end_sector, SW_TE_SECTOR_SIZE);
 }
 
+
+static void test_six_sector_batch(void)
+{
+    uint8_t metadata[SW_TE_SECTOR_SIZE];
+    uint8_t data[7u * SW_TE_SECTOR_SIZE];
+    sw_te_song_info_t song = {
+        .title = "Large Batch",
+        .artist = "Stemware",
+        .frame_count = 6u * SW_TE_FRAMES_PER_SECTOR,
+        .bpm = 120.0
+    };
+    sw_te_song_extent_t extent;
+    uint32_t sectors = 0u;
+    assert(sw_te_build_metadata("Large Batch Test", &song, 1u,
+                                metadata, &extent, &sectors));
+    assert(sectors == 8u && extent.length_sectors == 6u);
+
+    for (uint32_t i = 0u; i < 6u * SW_TE_SECTOR_SIZE; ++i)
+        data[i] = (uint8_t)((i * 29u + 7u) & 0xFFu);
+    uint8_t end_sector[SW_TE_SECTOR_SIZE];
+    sw_te_build_end_sector(end_sector);
+    memcpy(data + 6u * SW_TE_SECTOR_SIZE, end_sector, SW_TE_SECTOR_SIZE);
+
+    fake_emmc_t fake = {0};
+    sw_te_upload_ops_t ops = make_ops(&fake);
+    sw_te_upload_t upload;
+    assert(sw_te_upload_begin(&upload, &ops, sectors));
+    memory_reader_t reader = {.bytes=data,.offset=0u,.total=sizeof(data)};
+
+    /* 96 blocks = six complete 8192-byte TE sectors. */
+    assert(sw_te_upload_write_stream(&upload, SW_TE_UPLOAD_MAX_BATCH,
+        sw_transfer_crc32(data, SW_TE_UPLOAD_MAX_BATCH * SW_TE_UPLOAD_BLOCK_SIZE),
+        read_memory, &reader));
+    assert(upload.blocks_written == 96u);
+    assert(fake.blocks[0][0] == 0u);
+
+    assert(sw_te_upload_write_stream(&upload, 16u,
+        sw_transfer_crc32(data + 96u * SW_TE_UPLOAD_BLOCK_SIZE,
+                          16u * SW_TE_UPLOAD_BLOCK_SIZE),
+        read_memory, &reader));
+    assert(upload.blocks_written == 112u);
+    assert(sw_te_upload_commit(&upload, metadata));
+    assert(sw_te_upload_state(&upload) == SW_TE_UPLOAD_COMMITTED);
+    assert(memcmp(fake.blocks[16], data, SW_TE_UPLOAD_BLOCK_SIZE) == 0);
+    assert(memcmp(fake.blocks[127],
+                  data + 111u * SW_TE_UPLOAD_BLOCK_SIZE,
+                  SW_TE_UPLOAD_BLOCK_SIZE) == 0);
+    assert(memcmp(fake.blocks[0], metadata, SW_TE_UPLOAD_BLOCK_SIZE) == 0);
+}
+
 int main(void)
 {
     uint8_t metadata[SW_TE_SECTOR_SIZE];
     uint8_t data[32u * SW_TE_UPLOAD_BLOCK_SIZE];
     make_fixture(metadata, data);
+
+    test_six_sector_batch();
 
     /* Normal two-batch upload: data/end marker first, root metadata last. */
     fake_emmc_t fake = {0};
