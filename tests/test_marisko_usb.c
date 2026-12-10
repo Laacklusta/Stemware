@@ -5,12 +5,12 @@
 #include <string.h>
 
 typedef struct {
-    uint8_t input[5u + 5u + 5u + 32u + 5u + 2u + 2u * 512u + 5u];
+    uint8_t input[65536u];
     uint32_t input_length;
     uint32_t input_offset;
     uint8_t output[8192];
     uint32_t output_length;
-    uint8_t disk[16][512];
+    uint8_t disk[128][512];
     uint32_t next_block;
     uint32_t written;
     bool session;
@@ -23,6 +23,7 @@ typedef struct {
     uint32_t pause_calls;
     uint32_t song_commit_calls;
     uint32_t storage_progress_calls;
+    uint32_t expected_audio;
 } fixture_t;
 
 static bool read_exact(void *ctx, uint8_t *data, uint32_t length)
@@ -48,7 +49,7 @@ static void pause_audio(void *ctx)
 static void song_committed(void *ctx,uint16_t idx,uint32_t start,uint32_t blocks)
 {
     fixture_t *f=ctx;
-    assert(idx==f->song_index&&start==9u&&blocks==2u);
+    assert(idx==f->song_index&&start==9u&&blocks==f->expected_audio);
     f->song_commit_calls++;
 }
 static void storage_progress(void *ctx)
@@ -59,7 +60,7 @@ static bool begin_song(void *ctx,const uint8_t name[24],uint32_t audio,
                        uint32_t levels,uint16_t *idx,uint32_t *start)
 {
     fixture_t *f=ctx;
-    assert(name[23]==0u && audio==2u && levels==0u);
+    assert(name[23]==0u && audio==f->expected_audio && levels==0u);
     *idx=f->song_index=3u; *start=f->next_block; return true;
 }
 static bool write_single(void *ctx,uint32_t b,const uint8_t d[512])
@@ -86,7 +87,7 @@ static bool read_block(void *ctx,uint32_t b,uint8_t d[512])
 }
 static bool commit_song(void *ctx,uint16_t idx,uint32_t start,uint32_t audio,uint32_t total)
 {
-    fixture_t *f=ctx;assert(idx==f->song_index&&start==f->next_block&&audio==2u&&total==2u);
+    fixture_t *f=ctx;assert(idx==f->song_index&&start==f->next_block&&audio==f->expected_audio&&total==f->expected_audio);
     f->committed++;f->next_block+=total;return true;
 }
 static void abort_song(void *ctx,uint16_t idx)
@@ -119,7 +120,7 @@ static void expect_ok(const fixture_t *f,uint32_t off)
 
 int main(void)
 {
-    fixture_t f={.next_block=9u};
+    fixture_t f={.next_block=9u,.expected_audio=2u};
     sw_marisko_upload_ops_t storage={.context=&f,.begin_song=begin_song,
       .write_single=write_single,.multi_begin=multi_begin,.multi_write=multi_write,
       .multi_end=multi_end,.read_block=read_block,.commit_song=commit_song,
@@ -172,7 +173,7 @@ int main(void)
     assert(memcmp(f.disk[10],payload+512,512)==0);
 
     /* Disconnect during a declared batch aborts the provisional catalog item. */
-    fixture_t g={.next_block=9u};
+    fixture_t g={.next_block=9u,.expected_audio=2u};
     storage.context=&g;io.context=&g;
     assert(sw_marisko_usb_server_init(&server,&io,&storage));
     command(&g,SW_MARISKO_CMD_SONG_BEGIN,begin,sizeof(begin));
@@ -204,5 +205,34 @@ int main(void)
     assert(inspect.output[catalog_header+5u]==0x40u);
     assert(inspect.output[catalog_header+5u+512u]==0x41u);
     assert(inspect.catalog_reads==8u&&inspect.written==0u&&inspect.committed==0u);
+
+    /* Match Rome's production batch size exactly: 96 blocks in one coalesced
+     * USB command, one batch ACK, then a separate commit ACK. */
+    fixture_t batch={.next_block=9u,.expected_audio=96u};
+    storage.context=&batch;
+    io.context=&batch;
+    assert(sw_marisko_usb_server_init(&server,&io,&storage));
+    begin[24]=96u;
+    begin[25]=0u;
+    command(&batch,SW_MARISKO_CMD_SONG_BEGIN,begin,sizeof(begin));
+    multi_header[0]=96u;
+    multi_header[1]=0u;
+    command(&batch,SW_MARISKO_CMD_SONG_MULTIBLOCK,multi_header,2u);
+    uint8_t large_payload[96u*512u];
+    for(uint32_t i=0;i<sizeof(large_payload);i++)
+        large_payload[i]=(uint8_t)(i*7u+3u);
+    append(&batch,large_payload,sizeof(large_payload));
+    command(&batch,SW_MARISKO_CMD_SONG_COMMIT,NULL,0u);
+    assert(sw_marisko_usb_handle_one(&server));
+    assert(sw_marisko_usb_handle_one(&server));
+    assert(sw_marisko_usb_handle_one(&server));
+    assert(batch.input_offset==batch.input_length);
+    assert(batch.output_length==17u); /* BEGIN(7) + one batch ACK(5) + COMMIT(5) */
+    expect_ok(&batch,0u);
+    expect_ok(&batch,7u);
+    expect_ok(&batch,12u);
+    assert(batch.written==96u&&batch.committed==1u&&batch.next_block==105u);
+    assert(memcmp(batch.disk[9],large_payload,512u)==0);
+    assert(memcmp(batch.disk[104],large_payload+95u*512u,512u)==0);
     return 0;
 }
