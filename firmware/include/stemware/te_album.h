@@ -37,6 +37,20 @@ typedef struct {
     uint32_t length_sectors;
 } sw_te_song_extent_t;
 
+typedef struct {
+    uint32_t offset_sector;
+    uint32_t length_sectors;
+    char artist[65];
+    char title[65];
+} sw_te_album_song_t;
+
+typedef struct {
+    uint32_t total_sectors;
+    uint8_t song_count;
+    char title[65];
+    sw_te_album_song_t songs[SW_TE_MAX_SONGS];
+} sw_te_album_t;
+
 /* Returns ceil(frame_count / 340), or zero for an empty/overflowing song. */
 uint32_t sw_te_song_sector_count(uint32_t frame_count);
 
@@ -58,7 +72,7 @@ bool sw_te_encode_song(uint32_t frame_count, double bpm,
                        sw_te_sample_read_fn read_sample, void *read_context,
                        sw_te_sector_write_fn write_sector, void *write_context);
 
-/* Build stock album metadata. The first song starts at sector 1 because
+/* Validate and parse a stock album image header plus terminal marker.\n * capacity_sectors is the physical eMMC capacity expressed in 8192-byte TE sectors. */\nbool sw_te_parse_album(const uint8_t metadata[SW_TE_SECTOR_SIZE],\n                       const uint8_t end_sector[SW_TE_SECTOR_SIZE],\n                       uint32_t capacity_sectors, sw_te_album_t *album);\n\n/* Build stock album metadata. The first song starts at sector 1 because
  * sector 0 is metadata. album_sector_count includes metadata and end marker. */
 bool sw_te_build_metadata(const char *album_title,
                           const sw_te_song_info_t *songs, uint8_t song_count,
