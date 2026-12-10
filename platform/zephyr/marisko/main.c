@@ -886,8 +886,8 @@ int main(void)
 	    s_dh.settings_magic == DISK_SETTINGS_MAGIC && s_dh.vol_level <= 7)
 		s_vol_level = s_dh.vol_level;
 
-	/* From this point on, watchdog reloads require all three services to make
-	 * progress. A timeout latches a fault and stops feeding; the main loop
+	/* From this point on, watchdog reloads require every registered service
+	 * to make progress. A timeout latches a fault and stops feeding; the main loop
 	 * enters the safe power-off path, or the bootloader watchdog resets us if
 	 * the main thread itself is stuck. */
 	if (!guardian_start()) {
