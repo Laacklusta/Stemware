@@ -1,0 +1,12 @@
+/*
+ * Conservative SP-1 application partition.
+ *
+ * Marisko's own SP-1 board DTS declares the application at 0x20000 with
+ * length 0xBF000 (exclusive end 0xDF000). Wakes' board DTS exposes a larger
+ * 0xDF000-byte slot ending at 0xFF000. Until the installed bootloader's exact
+ * accepted image extent is independently verified, keep Stemware within the
+ * smaller Marisko-proven partition. This leaves 0xDF000..0xFFFFF untouched.
+ */
+&slot0_partition {
+    reg = <0x00020000 0x000BF000>;
+};
