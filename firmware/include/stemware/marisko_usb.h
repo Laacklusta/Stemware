@@ -28,6 +28,8 @@ typedef struct {
     bool (*write_all)(void *context, const uint8_t *data, uint32_t length);
     /* Optional playback coordination for a shared eMMC/audio bus. */
     void (*pause_audio)(void *context);
+    /* Called once when the upload ends; committed=true leaves the new song paused. */
+    void (*upload_finished)(void *context, bool committed);
     /* Called after each successfully written/verified block to refresh Guardian. */
     void (*storage_progress)(void *context);
     void (*song_committed)(void *context, uint16_t song_index,
@@ -38,6 +40,7 @@ typedef struct {
     sw_marisko_upload_t upload;
     sw_marisko_upload_ops_t storage;
     sw_marisko_usb_io_t io;
+    bool audio_paused;
 } sw_marisko_usb_server_t;
 
 bool sw_marisko_usb_server_init(sw_marisko_usb_server_t *server,
