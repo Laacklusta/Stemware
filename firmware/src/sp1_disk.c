@@ -233,7 +233,6 @@ static bool disk_commit_song(void *context, uint16_t index, uint32_t start,
 
     sw_sp1_disk_header_t new_header = old_header;
     bool header_write_attempted = false;
-    bool header_durable = false;
     bool catalog_write_attempted = false;
     if (ok) {
         new_header.next_free_block = start + total_blocks;
@@ -243,7 +242,6 @@ static bool disk_commit_song(void *context, uint16_t index, uint32_t start,
     }
     if (ok) {
         ok = d->io.flush(d->io.context);
-        header_durable = ok;
     }
 
     /* Advance and flush the allocator BEFORE publishing the song. A reset
@@ -272,7 +270,6 @@ static bool disk_commit_song(void *context, uint16_t index, uint32_t start,
             (void)write_header_unlocked(d, &old_header);
             (void)d->io.flush(d->io.context);
         }
-        (void)header_durable;
         d->pending = false;
         unlock_disk(d);
         return false;
