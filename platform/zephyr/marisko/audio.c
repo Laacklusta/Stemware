@@ -1,4 +1,5 @@
 #include "audio.h"
+#include "stemware/ima_adpcm.h"
 #include "codec.h"
 #include "emmc.h"
 #include "disk.h"
@@ -71,206 +72,7 @@ static void tone_reset(void)
  * Channels 0 (L) and 1 (R) of stem 0. State carries across blocks.
  * Disk layout: ch0 = bytes [0..63], ch1 = bytes [64..127], low nibble first.
  */
-static const int16_t s_step_table[89] = {
-	7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28,
-	31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118,
-	130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408,
-	449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282,
-	1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660,
-	4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442,
-	11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623,
-	27086, 29794, 32767
-};
-static const int8_t s_index_table[16] = {
-	-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8
-};
 
-static int16_t  s_pred[8];
-static int8_t   s_sidx[8];
-static uint32_t s_song_block_start;
-static uint32_t s_song_block_count;
-static uint32_t s_cur_block;
-static volatile bool s_playing;
-
-/* Basic-mode loop state.  Looping is momentary: the UI owns the hold gesture
- * and clears this flag when Play is released. */
-#define LOOP_DIV_COUNT 5u
-static const uint8_t s_loop_divisors[LOOP_DIV_COUNT] = { 1u, 2u, 4u, 8u, 16u };
-/* 128 frames/block at 48 kHz = 375 blocks/second.  A loop must be short
- * enough to repeat while Play is being held; deriving its length from the
- * entire song made a 1/4 setting take tens of seconds on a long stem. */
-#define LOOP_BASE_BLOCKS 375u
-static volatile bool s_loop_active;
-static volatile bool s_loop_start_req;
-static volatile uint8_t s_loop_div_idx = 2u;
-static uint32_t s_loop_start, s_loop_end;
-static int16_t s_loop_pred[8];
-static int8_t s_loop_sidx[8];
-
-/* In-RAM loop cache.  Looping by re-reading the loop region off eMMC on every
- * pass would stall the feed thread at the seam (a blocking CMD18 refill the
- * moment the wrap needs a block no longer in the 64-block prefetch window),
- * which is audible as a ~0.5 s gap.  Instead, load the whole loop region into
- * RAM once at loop start and serve every wrap from it: the seam becomes a pure
- * pointer reset, so it is seamless.  Loops larger than the cache fall back to
- * the prefetch path (still works, just seeks at the seam).
- *
- * Prefetch, the baked level array and the loop cache share one RAM pool.
- * Prefetch + levels are never both live while looping (the track LEDs show the
- * loop divider instead of stem levels), so the loop cache reuses those bytes —
- * net-zero RAM (pf 32 KB + lvl 24 KB = 56 KB) yet covers the default ~93-block
- * loop entirely in RAM. */
-#define PREFETCH_BLOCKS 64u        /* see prefetch comment below */
-#define LOOP_CAP_BLOCKS 96u        /* ≤ (PREFETCH_BLOCKS*512 + LVL_MAX_BYTES)/512 */
-#define LVL_MAX_BYTES   24576u     /* baked-level RAM cap (see levels comment) */
-union audio_buf {
-	struct {
-		uint8_t pf[PREFETCH_BLOCKS * 512u];
-		uint8_t lvl[LVL_MAX_BYTES];
-	} normal;
-	uint8_t loop[LOOP_CAP_BLOCKS * 512u];
-};
-static union audio_buf s_audio_buf;
-#define s_pf_buf  s_audio_buf.normal.pf
-#define s_lvl_ram s_audio_buf.normal.lvl
-/* Loop cache view is s_audio_buf.loop (loop_preload / fill_block). */
-
-static bool     s_loop_cache_ok;  /* loop_len fits in cache and it is loaded */
-static uint32_t s_loop_len;       /* blocks in the loop */
-static uint32_t s_loop_pos;       /* next cache index to serve (0..loop_len-1) */
-static volatile bool s_loop_pf_dirty;  /* loop stopped: reset prefetch on feed */
-static bool     s_lvl_loaded;     /* level array read into RAM for this song */
-
-static void loop_set_end(void)
-{
-	uint32_t len = LOOP_BASE_BLOCKS / s_loop_divisors[s_loop_div_idx];
-	if (len == 0) len = 1;
-	if (len > s_song_block_count) len = s_song_block_count;
-	s_loop_end = s_loop_start + len;
-	if (s_loop_end > s_song_block_count) s_loop_end = s_song_block_count;
-}
-
-/* Load the whole loop region into s_audio_buf.loop so every wrap can be served
- * from RAM with no eMMC access.  Runs on the feed thread once, at loop start. */
-static void loop_preload(void)
-{
-	s_loop_len = s_loop_end - s_loop_start;
-	s_loop_cache_ok = false;
-	if (s_loop_len == 0 || s_loop_len > LOOP_CAP_BLOCKS) return;
-	/* s_audio_buf.loop aliases s_lvl_ram. Invalidate baked levels before the
-	 * read so a failed/partial load cannot be treated as VU data, and so a
-	 * successful load is re-fetched after the loop ends. */
-	s_lvl_loaded = false;
-	if (emmc_read_blocks(s_song_block_start + s_loop_start, s_audio_buf.loop, s_loop_len)) {
-		s_loop_cache_ok = true;
-		s_loop_pos = 0;
-	}
-}
-
-/* Playlist: feed thread advances to the next catalog song at end-of-song,
- * wrapping after the last. disk_read_song runs in the feed thread (same thread
- * that owns the eMMC during playback) — no cross-thread bus race. */
-static uint16_t s_song_count;     /* total catalog entries */
-static uint16_t s_cur_song;       /* current catalog index */
-static atomic_t s_skip_req; /* +1 = next, -1 = prev, 0 = none */
-
-static void lvl_setup(uint32_t block_start, uint32_t block_count);
-
-/* Move to the next valid catalog song in direction dir (+1 next, -1 prev),
- * wrapping. Runs in the feed thread (disk_read_song = eMMC). */
-static void change_song(int dir)
-{
-	if (s_song_count == 0) return;
-	disk_song_entry_t e;
-	int n = (int)s_song_count;
-	for (int step = 1; step <= n; step++) {
-		int idx = ((int)s_cur_song + dir * step) % n;
-		if (idx < 0) idx += n;
-		/* block_count == 0 must be skipped like a free slot: adopting it makes
-		 * the refill below ask for 0 blocks, emmc_read_blocks fails, and the
-		 * feed falls through to the 440 Hz error tone — forever, since the
-		 * position never advances past the end. */
-		if (disk_read_song((uint16_t)idx, &e) && e.name[0] != '\0' && e.block_count > 0) {
-			s_cur_song          = (uint16_t)idx;
-			s_song_block_start  = e.block_start;
-			s_song_block_count  = e.block_count;
-			lvl_setup(e.block_start, e.block_count);
-			return;
-		}
-	}
-	/* No other valid song — current one just loops (start/count unchanged). */
-}
-
-/* Prefetch: one slow bit-bang CMD17 per 128-frame buffer (~2-3 ms) can't keep
- * up with the 2.67 ms playback budget → underrun buzz. Read PREFETCH_BLOCKS at
- * once via CMD18 streaming (amortizes command overhead) and decode from RAM. */
-/* (PREFETCH_BLOCKS is defined above with the loop cache; it shares s_pf_buf.) */
-static uint32_t s_pf_pos;    /* next block index within s_pf_buf to decode */
-static uint32_t s_pf_count;  /* valid blocks currently in s_pf_buf */
-static volatile uint32_t s_last_read_us;  /* diag: µs per block of last refill */
-static volatile int32_t  s_peak;          /* peak-hold since last read (v1 LED VU fallback) */
-
-/* ── Feed-thread health counters (read via USB AUDIO_DIAG) ─────────────────── */
-static volatile uint32_t s_recoveries;    /* TX underrun recoveries (alloc timeout → DROP/START) */
-static volatile uint32_t s_write_fails;   /* i2s_write() failures */
-static volatile uint32_t s_max_read_us;   /* worst per-block eMMC read time seen (budget 2670) */
-static volatile uint32_t s_blocks_fed;    /* total blocks handed to i2s_write */
-
-/* Per-stem mix gain (0..256, 256 = unity), driven live by the 4 faders from the
- * main thread. Default unity so playback is full until faders are read. */
-static volatile uint16_t s_stem_gain[4] = {256u, 256u, 256u, 256u};
-void audio_set_stem_gains(const uint16_t g[4])
-{
-	for (int i = 0; i < 4; i++) s_stem_gain[i] = g[i] > 256u ? 256u : g[i];
-}
-
-/* ── Baked per-stem VU levels (disk v3) ─────────────────────────────────────
- * rome bakes 4 level bytes per LVL_DECIM audio blocks — one peak per stem
- * (each >> 7, 0..255) — stored interleaved [s0,s1,s2,s3, …]. The whole array is
- * loaded into RAM once at song start (no recurring eMMC during playback). The
- * track LEDs dim to each stem's level; the overall pb-LED meter sums the four
- * scaled by the live fader gains. Index = (cur_block / LVL_DECIM) * 4 + stem;
- * on a feed stall cur_block freezes so the meter holds rather than dropping. */
-#define LVL_DECIM     16u       /* audio blocks per baked level sample — must match rome */
-#define LVL_STEMS     4u        /* bytes per sample (one peak per stem) */
-/* (LVL_MAX_BYTES is defined above with the loop cache; s_lvl_ram shares it.) */
-
-static bool              s_lvl_enabled;   /* disk reports v2 → levels present */
-static bool              s_lvl_present;   /* current song has a level region */
-static uint32_t          s_lvl_start;     /* first level block of current song */
-static uint32_t          s_lvl_blocks;    /* level blocks to read (capped) */
-static uint32_t          s_lvl_count;     /* valid level bytes in s_lvl_ram */
-
-/* Recompute the level region for a song from its (audio) block_start/count. */
-static void lvl_setup(uint32_t block_start, uint32_t block_count)
-{
-	s_lvl_present = s_lvl_enabled && block_count > 0;
-	s_lvl_start   = block_start + block_count;
-	uint32_t bytes = ((block_count + LVL_DECIM - 1u) / LVL_DECIM) * LVL_STEMS;
-	if (bytes > LVL_MAX_BYTES) bytes = LVL_MAX_BYTES;
-	s_lvl_count   = bytes;
-	s_lvl_blocks  = (bytes + 511u) / 512u;
-	s_lvl_loaded  = false;
-}
-
-static int16_t adpcm_step(uint8_t nibble, int ch)
-{
-	int step = s_step_table[(uint8_t)s_sidx[ch]];
-	int diff = step >> 3;
-	if (nibble & 4u) diff += step;
-	if (nibble & 2u) diff += step >> 1;
-	if (nibble & 1u) diff += step >> 2;
-	if (nibble & 8u) diff = -diff;
-	int pred = s_pred[ch] + diff;
-	if (pred >  32767) pred =  32767;
-	if (pred < -32768) pred = -32768;
-	s_pred[ch] = (int16_t)pred;
-	int idx = s_sidx[ch] + s_index_table[nibble & 0xFu];
-	if (idx < 0)  idx = 0;
-	if (idx > 88) idx = 88;
-	s_sidx[ch] = (int8_t)idx;
-	return s_pred[ch];
-}
 
 /* Basic mode's only effect: gate one or more stems while their track
  * buttons are held with function down (see audio.h). Bit s = stem s gated;
@@ -308,8 +110,8 @@ static void decode_block(const uint8_t *blk, int32_t *buf)
 			 * scale by the live fader gain (0..256, 256 = unity). */
 			int32_t g = s_stem_gain[stem];
 			if ((gate_mask & (1u << stem)) && !gate_on) g = 0;
-			l += (adpcm_step(nl, stem * 2)     * g) >> 8;
-			r += (adpcm_step(nr, stem * 2 + 1) * g) >> 8;
+			l += (sw_ima_adpcm_decode_nibble(nl, &s_pred[stem * 2], &s_sidx[stem * 2])     * g) >> 8;
+			r += (sw_ima_adpcm_decode_nibble(nr, &s_pred[stem * 2 + 1], &s_sidx[stem * 2 + 1]) * g) >> 8;
 		}
 		/* Average 4 stems (>>2): sum of four ±32767 values is ±131068,
 		 * so >>2 → ±32767 max and NEVER clips. The old >>1 clipped hard
