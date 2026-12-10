@@ -15,6 +15,12 @@ extern "C" {
 #define SW_TE_UPLOAD_MAX_BATCH 96u
 
 typedef enum {
+    SW_TE_UPLOAD_TARGET_STOCK_TE = 0,
+    /* Explicitly replace an SP1F v3 header/catalog and song library. */
+    SW_TE_UPLOAD_TARGET_REPLACE_SP1F_V3 = 1
+} sw_te_upload_target_mode_t;
+
+typedef enum {
     SW_TE_UPLOAD_IDLE = 0,
     SW_TE_UPLOAD_ACTIVE,
     SW_TE_UPLOAD_COMMITTED,
@@ -45,8 +51,10 @@ typedef void (*sw_te_upload_progress_fn)(void *context);
  * last, after all data is durable and the terminal marker is verified. */
 typedef struct {
     void *context;
-    /* Must verify explicit stock-TE storage mode and target extent/capacity. */
-    bool (*validate_target)(void *context, uint32_t total_sectors);
+    /* Must inspect the current disk signature and capacity, and only allow
+     * SP1F v3 replacement when the host explicitly selected that mode. */
+    bool (*validate_target)(void *context, uint32_t total_sectors,
+                           sw_te_upload_target_mode_t target_mode);
     bool (*multi_begin)(void *context, uint32_t first_block, uint32_t block_count);
     bool (*multi_write)(void *context, const uint8_t data[SW_TE_UPLOAD_BLOCK_SIZE]);
     bool (*multi_end)(void *context);
@@ -60,6 +68,7 @@ typedef struct {
     sw_te_upload_state_t state;
     sw_te_upload_error_t error;
     uint32_t total_sectors;
+    sw_te_upload_target_mode_t target_mode;
     uint32_t data_blocks;
     uint32_t blocks_written;
     uint32_t failed_block;
@@ -71,6 +80,10 @@ typedef struct {
 bool sw_te_upload_begin(sw_te_upload_t *upload,
                         const sw_te_upload_ops_t *ops,
                         uint32_t total_sectors);
+bool sw_te_upload_begin_mode(sw_te_upload_t *upload,
+                             const sw_te_upload_ops_t *ops,
+                             uint32_t total_sectors,
+                             sw_te_upload_target_mode_t target_mode);
 void sw_te_upload_set_progress_hook(sw_te_upload_t *upload,
                                     sw_te_upload_progress_fn hook,
                                     void *context);
