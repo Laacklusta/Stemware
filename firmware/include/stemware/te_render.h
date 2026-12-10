@@ -12,6 +12,11 @@ extern "C" {
 uint32_t sw_te_render_frames(sw_te_player_t *player,
  const uint16_t gains_q15[SW_TE_MIX_STEM_COUNT],
  int16_t *interleaved_stereo,uint32_t requested_frames);
+/* Pack rendered PCM16 into Marisko's Zephyr I2S 32-bit word format:
+ * signed 24-bit sample in bits 23:0, scaled by <<8; stereo interleaved. */
+uint32_t sw_te_render_i2s24_frames(sw_te_player_t *player,
+ const uint16_t gains_q15[SW_TE_MIX_STEM_COUNT],
+ int32_t *interleaved_i2s_words,uint32_t requested_frames);
 #ifdef __cplusplus
 }
 #endif
