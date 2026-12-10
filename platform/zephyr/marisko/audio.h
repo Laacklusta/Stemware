@@ -92,7 +92,8 @@ void audio_skip(int dir);
 void audio_loop_start(void);
 void audio_loop_stop(void);
 void audio_loop_change_divider(int direction);
-void audio_loop_move(int direction);
+void audio_loop_move(int direction); /* Shift loop window by one quarter of its length. */
+void audio_set_playback_speed(uint8_t speed_index); /* 0..4, unity=2; experimental coarse block-rate. */
 bool audio_loop_active(void);
 uint8_t audio_loop_div_idx(void);
 uint8_t audio_loop_div_count(void);
