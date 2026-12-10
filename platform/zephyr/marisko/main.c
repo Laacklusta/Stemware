@@ -740,8 +740,6 @@ int main(void)
     const bool off_wake = (reset_reason & POWER_RESETREAS_OFF_Msk) != 0u;
     crash_journal_startup(reset_reason);
     NRF_POWER->RESETREAS = reset_reason;
-    s_crash_clear_deadline_ms = k_uptime_get() + 30000;
-
 	s_startup_feed_deadline_ms = k_uptime_get() + 12000;
 	sw_marisko_emmc_set_watchdog_feed_hook(startup_watchdog_service);
 
@@ -948,6 +946,8 @@ int main(void)
 		}
 	}
 	feed_wdt();
+    /* Only start the journal-clear window after hardware init and Guardian startup. */
+    s_crash_clear_deadline_ms = k_uptime_get() + 30000;
 
 	/* Play/pause, vol +/-, and the prev/next rocker are polled in ui_main(),
 	 * not here -- see the big comment there for why. Jack-sense stays in this
