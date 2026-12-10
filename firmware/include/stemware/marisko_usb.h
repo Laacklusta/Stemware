@@ -41,7 +41,10 @@ typedef struct {
     sw_marisko_upload_ops_t storage;
     sw_marisko_usb_io_t io;
     bool audio_paused;
+    bool read_only;
 } sw_marisko_usb_server_t;
+
+void sw_marisko_usb_server_set_read_only(sw_marisko_usb_server_t *server, bool read_only);
 
 bool sw_marisko_usb_server_init(sw_marisko_usb_server_t *server,
                                 const sw_marisko_usb_io_t *io,
