@@ -1,6 +1,6 @@
 # Manual UX implementation status
 
-This branch now connects a first pass of the manual-driven controls to the Marisko-derived SP-1 hardware runtime. It remains an experimental, compile-tested firmware change; no physical SP-01 has been tested with it.
+This branch connects a first pass of the manual-driven controls to the Marisko-derived SP-1 hardware runtime. It remains experimental; no physical SP-01 has been tested with it.
 
 ## Connected to the runtime
 
@@ -11,30 +11,43 @@ This branch now connects a first pass of the manual-driven controls to the Maris
 - Advanced Function+Track selects Filter, Chorus/Delay, Distortion or Gate on the active stem. Volume +/- while holding the FX gesture changes its variation. Repeating the same FX gesture toggles that effect off.
 - Advanced Function+volume adjusts the loop divider when not selecting a track or changing an active FX variation.
 - Play-hold loop operation is connected to the existing RAM-cached loop engine; Function click while Play is held latches it, and a later Play press aborts the latch.
-- The new DSP implements per-stem one-pole Filter, short chorus/doubling delay, soft-clipped Distortion and rhythmic Gate. Chorus delay storage is 4 KiB total and bounded to 256 samples per channel/stem.
-- Mode-selection and track-selection LED feedback is connected to the existing PWM track LEDs.
+- Hardware runtime DSP implements per-stem one-pole Filter, short chorus/doubling delay, soft-clipped Distortion and rhythmic Gate. Chorus delay storage is bounded to 4 KiB total.
+- Mode-selection and track-selection LED feedback is connected to existing PWM track LEDs.
 
-## Still not implemented or not safe to expose as finished
+## New portable audio work
 
-- Basic Function+Play slow playback is not yet connected to a pitch/time-stretch engine.
-- Advanced rocker fast-forward/rewind and its speed levels are not connected to a decoder-safe seek/rate engine. The current ordinary rocker behavior remains song skip; do not mistake it for FF/REW.
-- Loop rocker movement still needs a direction-aware, decoder-state-safe implementation; the current audio adapter only re-anchors.
-- Modes 3 and 4 are selectable in the menu but their Pocket Operator sync and MIDI clock electrical outputs are not implemented. Do not use those modes as working sync outputs.
-- Bluetooth scan/reconnect/A2DP is not implemented in the radio module. The portable policy layer is not a radio driver. The CYW20706 module needs a separate BTSDK source-role firmware, a verified programming/recovery route, confirmed board I2S wiring and a 16-bit/24-bit audio bridge.
+- firmware/src/audio.c now supports Q16.16 source-frame rate control at 0.50x, 0.75x, 1.00x, 1.25x and 1.50x.
+- Fractional-rate playback uses sample interpolation rather than repeating/dropping whole ADPCM blocks. One fractional transport phase is shared by all four stems; mute/gain changes do not freeze or desynchronize stem cursors.
+- The portable core now exposes a linear tape-stop ramp that decelerates to zero over a caller-specified number of output frames and reaches the target exactly without integer overshoot.
+- Host tests cover half-speed interpolation, synchronized cursor advance, rate restoration, ramp-to-zero, saturation and exhausted-source silence.
+- **Important boundary:** this is a tested PCM resampler/mixer primitive, not yet the SP-1 hardware ADPCM integration. The hardware runtime still decodes 128-frame IMA-ADPCM blocks and does not currently route these controls through a decoder-safe PCM ring/resampling stage. Do not treat physical tape-stop or speed controls as complete.
+
+## Still not implemented or safe to expose as finished
+
+- Hardware playback speed/tape-stop needs a decoder-to-PCM pipeline and bounded ring buffer integrated with ADPCM predictor state, faders/effects and I2S feed thread. The new portable rate core is groundwork only.
+- Advanced rocker fast-forward/rewind still needs a decoder-safe seek/replay engine; normal rocker behavior remains song skip.
+- Loop rocker movement still needs a direction-aware, decoder-state-safe cache/replay implementation; the current adapter re-anchors rather than seeking.
+- Modes 3 and 4 are selectable in the menu but their Pocket Operator sync and MIDI clock electrical outputs are not implemented. The board reference must confirm jack signal pins and output circuitry before enabling them.
+- Bluetooth scan/reconnect/A2DP is not implemented in the radio module. The portable policy layer is not a radio driver. The CYW20706 module needs separate BTSDK source-role firmware, a verified programming/recovery route, confirmed board I2S wiring and an audio format/clock bridge.
 - Automatic idle shutdown and battery/charging indications still require a full manual-to-runtime audit.
 - Settings persistence for selected mode and FX state is not yet defined.
 
 ## Validation
 
-- Host regression tests pass.
+- Host regression tests include portable rate/resampler tests and must pass on the latest commit.
 - Zephyr opt-in hardware-runtime compile and ELF/RAM preflight must pass on the latest commit.
 - The CI preflight intentionally produces no BIN or HEX.
 - No flash image from this branch is approved for the user's SP-01. Physical audio, LED, button-ladder, power, codec and recovery testing remains required.
 
-## Additional investigation (Dec 10)
+## Board and Bluetooth reference investigation
 
-- Confirmed the fitted CYBT-353027-02 / CYW20706 can act as an A2DP source for generic headset/speaker sinks using SBC. Infineon's official `mtb-example-btsdk-audio-watch` includes A2DP Source and supports the CYBT-353027-EVAL BSP; it is a candidate reference project, not drop-in firmware for the SP-1 module. The reference is at https://github.com/Infineon/mtb-example-btsdk-audio-watch and Infineon confirms the source-role support at https://community.infineon.com/t5/Studio-Bluetooth/CYBT-353027-02-be-used-as-an-audio-source/td-p/643096.
-- SP-1-dev hardware overview states the module is UART-configured and receives audio over I2S; the existing nRF audio output is 48 kHz/24-bit. Integration must verify whether the Bluetooth module's I2S input is independent/shared and whether its reference app expects PCM at a different width/rate.
-- Loop rocker currently routes to the loop-move API but the API deliberately re-anchors instead of jumping the ADPCM block pointer. ADPCM predictor history carries across blocks, so raw pointer seeking without replaying predictor state would glitch audio. A proper decoder replay/seek path remains necessary.
-- Speed/tape-stop remains unimplemented. Do not emulate it by repeating or dropping whole 128-frame blocks; that produces obvious stutter and is not a valid musical speed control.
-- PO/MIDI jack pin assignment is not yet verified from the source tree's hardware pinout. Do not drive guessed pins or connect external gear until the exact pinout and safe output circuit are confirmed.
+- SP-1-dev board reference and module datasheet are the source of truth for hardware pin assignment; no PO/MIDI output pins are guessed or driven by this branch.
+- The fitted CYBT-353027-02 is a CYW20706-family module. Infineon's mtb-example-btsdk-audio-watch is a concrete A2DP Source/SBC reference, not a drop-in SP-1 image. Bluetooth is intended only for wireless headphone output, not BLE-MIDI/HID.
+- The nRF player audio path is 48 kHz / 24-bit stereo; the module source interface expects its configured I2S/PCM input format. Integration still needs a custom BSP, verified clock master and format conversion, separate radio firmware build, and proven programming/recovery path.
+
+References:
+- [SP-1 hardware overview](https://github-wiki-see.page/m/timknapen/SP-1-dev/wiki/Hardware-overview)
+- [SP-1 Bluetooth module wiring](https://github-wiki-see.page/m/timknapen/SP-1-dev/wiki/Bluetooth-Module)
+- [Infineon CYBT-353027-EVAL BSP](https://github.com/Infineon/TARGET_CYBT-353027-EVAL)
+- [Infineon BTSDK audio-watch A2DP source example](https://github.com/Infineon/mtb-example-btsdk-audio-watch)
+- [CYBT-353027-02 datasheet](https://www.infineon.com/assets/row/public/documents/30/49/infineon-cybt-353027-02-ez-bt-wiced-module-datasheet-en.pdf)
