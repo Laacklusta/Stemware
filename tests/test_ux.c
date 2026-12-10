@@ -23,6 +23,8 @@ int main(void) {
     assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,false,2804));
     assert(sw_ux_button(&u,SW_UX_BTN_PLAY,true,3000));
     assert(sw_ux_button(&u,SW_UX_BTN_PLAY,false,3100));
+    assert(sw_ux_button(&u,SW_UX_BTN_PLAY,true,3150));
+    assert(sw_ux_button(&u,SW_UX_BTN_PLAY,false,3160));
     assert(u.mode==SW_UX_ADVANCED && u.transport==SW_UX_TRANSPORT_PLAYING);
     assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,true,3200));
     assert(sw_ux_button(&u,SW_UX_BTN_FUNCTION,false,3250));
