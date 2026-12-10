@@ -73,6 +73,17 @@ int main(void)
     sw_sp1_disk_header_t h;
     assert(sw_sp1_disk_read_header(&d,&h));
     assert(h.song_count==0u&&h.next_free_block==9u);
+
+    /* SP1F v3 allocates a four-stem level tail after audio. Validate the
+     * complete extent, not only the audio range, using overflow-safe math. */
+    assert(sw_sp1_disk_v3_extent_valid(9u, 2u, 12u, BLOCKS));
+    assert(!sw_sp1_disk_v3_extent_valid(9u, 2u, 11u, BLOCKS));
+    assert(!sw_sp1_disk_v3_extent_valid(8u, 2u, 12u, BLOCKS));
+    assert(!sw_sp1_disk_v3_extent_valid(9u, 0u, 12u, BLOCKS));
+    assert(!sw_sp1_disk_v3_extent_valid(9u, 2u, 12u, 10u));
+    assert(!sw_sp1_disk_v3_extent_valid(UINT32_MAX - 1u, UINT32_MAX,
+                                        UINT32_MAX, UINT32_MAX));
+
     uint8_t raw_header[512], raw_catalog[512];
     assert(sw_sp1_disk_read_raw_header(&d,raw_header));
     assert(memcmp(raw_header,&h,512u)==0);
