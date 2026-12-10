@@ -25,5 +25,8 @@ int main(void){
  for(uint8_t c=0;c<8;c++)assert(out[c]==(int16_t)(c+1u));
  assert(!sw_te_player_init(&p,&disk,read_sector,&song,681u));
  assert(!sw_te_player_init(&p,&disk,read_sector,&song,0u));
+ song.offset_sector=SW_TE_MAX_ALBUM_SECTORS-1u;song.length_sectors=3u;
+ assert(!sw_te_player_init(&p,&disk,read_sector,&song,341u));
+ song.offset_sector=1u;song.length_sectors=2u;
  return 0;
 }
