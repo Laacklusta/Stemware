@@ -31,6 +31,7 @@ target_sources(app PRIVATE
   ../../firmware/src/te_mix.c
   ../../firmware/src/te_render.c
   ../../firmware/src/te_library.c
+  src/te_emmc_zephyr.c
   ../../firmware/src/te_upload.c
   ../../firmware/src/te_usb.c
   ../../firmware/src/marisko_upload.c
