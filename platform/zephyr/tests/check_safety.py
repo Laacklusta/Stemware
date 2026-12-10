@@ -88,6 +88,8 @@ assert "sw_crash_journal_record_fault" in CRASH
 assert "SW_CRASH_JOURNAL_SAFE_THRESHOLD" in CRASH_HEADER
 assert "crash_journal_startup(reset_reason)" in MARISKO_MAIN
 assert "crash_journal_store_fault" in MARISKO_MAIN
+assert "crash_journal_store_fault((uint8_t)(s_guardian_fault_code & 0x0Fu))" in MARISKO_MAIN
+assert "s_crash_clear_deadline_ms = k_uptime_get() + 30000" in MARISKO_MAIN
 assert "__noinit volatile sw_crash_journal_retained_t" in MARISKO_MAIN
 assert "SW_CRASH_RETAINED_MAGIC" in MARISKO_MAIN
 assert "NRF_POWER->GPREGRET" not in MARISKO_MAIN
