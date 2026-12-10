@@ -13,8 +13,8 @@ int main(void){
  p32(d.b[0],SW_SP1_DISK_MAGIC);d.b[0][4]=SW_SP1_DISK_VERSION;p32(d.b[0]+12u,9u);
  assert(sw_storage_classify(readb,&d,BLOCKS,&sectors)==SW_STORAGE_MODE_SP1F_V3);
  memset(d.b,0,sizeof(d.b));sw_te_song_info_t song={.title="Test",.artist="Stemware",.frame_count=1u,.bpm=80.0};
- uint8_t meta[SW_TE_SECTOR_SIZE];uint32_t total=0;
- assert(sw_te_build_metadata("Classifier",&song,1u,meta,NULL,&total)&&total==3u);
+ uint8_t meta[SW_TE_SECTOR_SIZE];sw_te_song_extent_t extent;uint32_t total=0;
+ assert(sw_te_build_metadata("Classifier",&song,1u,meta,&extent,&total)&&total==3u);
  memcpy(d.b[0],meta,512);for(uint8_t i=1;i<16;i++)memcpy(d.b[i],meta+(uint32_t)i*512u,512);
  uint8_t end[SW_TE_SECTOR_SIZE];sw_te_build_end_sector(end);memcpy(d.b[47],end+15u*512u,512);
  assert(sw_storage_classify(readb,&d,BLOCKS,&sectors)==SW_STORAGE_MODE_STOCK_TE_VALID&&sectors==3u);
